@@ -193,6 +193,52 @@ export function validateEnv(config: Record<string, unknown>) {
     }
   }
 
+  // AI Project Planner. Omission is intentionally equivalent to disabled so
+  // existing deployments don't acquire new startup requirements.
+  const aiPlannerProvider = config.AI_PLANNER_PROVIDER;
+  if (
+    aiPlannerProvider !== undefined &&
+    (typeof aiPlannerProvider !== 'string' ||
+      !['disabled', 'mock', 'n8n'].includes(aiPlannerProvider))
+  ) {
+    errors.push('AI_PLANNER_PROVIDER must be disabled, mock, or n8n');
+  }
+
+  if (aiPlannerProvider === 'n8n') {
+    const webhookUrl = config.AI_N8N_WEBHOOK_URL;
+    const hmacSecret = config.AI_N8N_HMAC_SECRET;
+
+    if (typeof webhookUrl !== 'string' || webhookUrl.trim() === '') {
+      errors.push('AI_N8N_WEBHOOK_URL is required for the n8n AI planner provider');
+    } else {
+      try {
+        const url = new URL(webhookUrl);
+        const localDevelopmentUrl =
+          config.NODE_ENV !== 'production' &&
+          url.protocol === 'http:' &&
+          ['127.0.0.1', 'localhost'].includes(url.hostname);
+        if (
+          (url.protocol !== 'https:' && !localDevelopmentUrl) ||
+          url.username !== '' ||
+          url.password !== '' ||
+          url.hash !== ''
+        ) {
+          errors.push('AI_N8N_WEBHOOK_URL must be HTTPS, except localhost in non-production environments');
+        }
+      } catch {
+        errors.push('AI_N8N_WEBHOOK_URL must be a valid URL');
+      }
+    }
+
+    if (
+      typeof hmacSecret !== 'string' ||
+      hmacSecret.length < 32 ||
+      containsAsciiControl(hmacSecret, true)
+    ) {
+      errors.push('AI_N8N_HMAC_SECRET must be at least 32 non-whitespace characters for the n8n AI planner provider');
+    }
+  }
+
   // Redis port
   const redisPort = config.REDIS_PORT;
 

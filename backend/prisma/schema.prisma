@@ -12,7 +12,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  output = "../node_modules/@prisma/client/.prisma/client"
+  output   = "../node_modules/@prisma/client/.prisma/client"
 }
 
 datasource db {
@@ -70,6 +70,41 @@ enum TaskReminderStatus {
   SKIPPED
 }
 
+enum AiPlanningDraftStatus {
+  DRAFT
+  APPROVED
+}
+
+enum AiPlanningVersionSource {
+  CREATED
+  MANUAL
+  AI_GENERATED
+  AI_REFINED
+}
+
+enum AiPlanningJobAction {
+  GENERATE
+  ADD
+  IMPROVE
+  REGENERATE
+}
+
+enum AiPlanningJobStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  STALE
+}
+
+enum AiUsageScope {
+  USER
+  ORGANIZATION
+  GLOBAL
+}
+
 // ============================================================
 // USER
 // ============================================================
@@ -101,11 +136,13 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members       OrganizationMember[]
-  invitations   OrganizationInvitation[]
-  projects      Project[]
-  notifications Notification[]
-  taskReminders TaskReminder[]
+  members          OrganizationMember[]
+  invitations      OrganizationInvitation[]
+  projects         Project[]
+  notifications    Notification[]
+  taskReminders    TaskReminder[]
+  aiPlanningDrafts AiPlanningDraft[]
+  aiPlanningJobs   AiPlanningJob[]
 }
 
 // ============================================================
@@ -123,8 +160,8 @@ model OrganizationMember {
   organization Organization @relation(fields: [organizationId], references: [id])
 
   projectMemberships ProjectMember[]
-  tasksCreated       Task[]          @relation("TasksCreated")
-  taskComments       TaskComment[]   @relation("TaskCommentsAuthored")
+  tasksCreated       Task[]                   @relation("TasksCreated")
+  taskComments       TaskComment[]            @relation("TaskCommentsAuthored")
 
   @@unique([userId, organizationId])
   @@index([organizationId])
@@ -188,8 +225,10 @@ model Project {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User         @relation("ProjectsCreated", fields: [createdById], references: [id], onDelete: Restrict)
 
-  members ProjectMember[]
-  tasks   Task[]
+  members          ProjectMember[]
+  tasks            Task[]
+  aiPlanningDrafts AiPlanningDraft[]
+  aiPlanningJobs   AiPlanningJob[]
 
   @@unique([id, organizationId])
   @@index([organizationId, status])
@@ -237,18 +276,18 @@ model Task {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  comments      TaskComment[]
+  comments       TaskComment[]
   checklistItems TaskChecklistItem[]
-  activities    TaskActivity[]
-  notifications Notification[]
-  reminders     TaskReminder[]
-  dependencies  TaskDependency[] @relation("DependentTask")
-  dependents    TaskDependency[] @relation("BlockingTask")
-  project       Project            @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  parent        Task?              @relation("TaskSubtasks", fields: [parentId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Restrict)
-  subtasks      Task[]             @relation("TaskSubtasks")
-  createdBy     OrganizationMember @relation("TasksCreated", fields: [createdById, organizationId], references: [userId, organizationId], onDelete: Restrict)
-  assignee      ProjectMember?     @relation("TasksAssigned", fields: [projectId, assigneeId], references: [projectId, userId], onDelete: Restrict)
+  activities     TaskActivity[]
+  notifications  Notification[]
+  reminders      TaskReminder[]
+  dependencies   TaskDependency[]    @relation("DependentTask")
+  dependents     TaskDependency[]    @relation("BlockingTask")
+  project        Project             @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  parent         Task?               @relation("TaskSubtasks", fields: [parentId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Restrict)
+  subtasks       Task[]              @relation("TaskSubtasks")
+  createdBy      OrganizationMember  @relation("TasksCreated", fields: [createdById, organizationId], references: [userId, organizationId], onDelete: Restrict)
+  assignee       ProjectMember?      @relation("TasksAssigned", fields: [projectId, assigneeId], references: [projectId, userId], onDelete: Restrict)
 
   @@unique([id, organizationId])
   @@unique([id, organizationId, projectId])
@@ -264,12 +303,12 @@ model Task {
 
 model TaskDependency {
   organizationId String
-  projectId String
-  taskId String
+  projectId      String
+  taskId         String
   blockingTaskId String
-  createdAt DateTime @default(now())
+  createdAt      DateTime @default(now())
 
-  task Task @relation("DependentTask", fields: [taskId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Restrict)
+  task         Task @relation("DependentTask", fields: [taskId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Restrict)
   blockingTask Task @relation("BlockingTask", fields: [blockingTaskId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Restrict)
 
   @@id([taskId, blockingTaskId])
@@ -411,4 +450,102 @@ model TaskReminder {
   @@index([status, dueDate])
   @@index([recipientId, status])
   @@index([organizationId])
+}
+
+// ============================================================
+// AI PROJECT PLANNING
+// ============================================================
+
+model AiPlanningDraft {
+  id                     String                @id @default(uuid())
+  organizationId         String
+  projectId              String
+  createdById            String
+  approvedById           String?
+  status                 AiPlanningDraftStatus @default(DRAFT)
+  requirements           String
+  currentVersion         Int                   @default(1)
+  approvalIdempotencyKey String?
+  approvedTaskIds        Json?
+  approvedAt             DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project                  @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  versions     AiPlanningDraftVersion[]
+  jobs         AiPlanningJob[]
+
+  @@unique([id, organizationId])
+  @@unique([id, organizationId, projectId])
+  @@unique([organizationId, approvalIdempotencyKey])
+  @@index([organizationId, projectId, updatedAt(sort: Desc)])
+  @@index([createdById])
+  @@index([approvedById])
+}
+
+model AiPlanningDraftVersion {
+  id             String                  @id @default(uuid())
+  draftId        String
+  organizationId String
+  version        Int
+  source         AiPlanningVersionSource
+  document       Json
+  createdById    String
+  createdAt      DateTime                @default(now())
+
+  draft     AiPlanningDraft    @relation(fields: [draftId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([draftId, version])
+  @@index([organizationId, draftId, createdAt(sort: Desc)])
+  @@index([createdById])
+}
+
+model AiPlanningJob {
+  id                String              @id @default(uuid())
+  organizationId    String
+  projectId         String
+  draftId           String
+  requestedById     String
+  action            AiPlanningJobAction
+  status            AiPlanningJobStatus @default(PENDING)
+  baseVersion       Int
+  resultVersion     Int?
+  idempotencyKey    String
+  contextHash       String?
+  schemaVersion     Int                 @default(1)
+  provider          String
+  model             String?
+  inputTokens       Int?
+  outputTokens      Int?
+  errorCode         String?
+  cancelRequestedAt DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project            @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  draft        AiPlanningDraft    @relation(fields: [draftId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Cascade)
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, status, createdAt])
+  @@index([draftId, createdAt(sort: Desc)])
+  @@index([requestedById])
+}
+
+model AiUsageBucket {
+  scope            AiUsageScope
+  scopeId          String
+  bucketStart      DateTime
+  usedRequests     Int          @default(0)
+  reservedRequests Int          @default(0)
+  inFlight         Int          @default(0)
+  inputTokens      Int          @default(0)
+  outputTokens     Int          @default(0)
+  updatedAt        DateTime     @updatedAt
+
+  @@id([scope, scopeId, bucketStart])
+  @@index([bucketStart, scope])
 }

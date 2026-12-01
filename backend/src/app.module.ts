@@ -23,6 +23,7 @@ import { HealthModule } from './health/health.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { MetricsService } from './observability/metrics.service.js';
 import { createGraphqlMetricsPlugin } from './observability/graphql-metrics.plugin.js';
+import { AiPlanningModule } from './ai-planning/ai-planning.module.js';
 
 import { TaskCommentsModule } from './task-comments/task-comments.module.js';
 
@@ -63,6 +64,7 @@ import { TaskCommentsModule } from './task-comments/task-comments.module.js';
     DashboardModule,
     HealthModule,
     QueuesModule,
+    AiPlanningModule,
   ],
   controllers: [AppController],
   providers: [

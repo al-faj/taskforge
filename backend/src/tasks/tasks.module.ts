@@ -10,5 +10,6 @@ import { TaskDependenciesResolver } from './task-dependencies.resolver.js';
 @Module({
   imports: [PrismaModule, NotificationsModule, QueuesModule],
   providers: [TasksService, TasksResolver, TaskDependenciesService, TaskDependenciesResolver],
+  exports: [TasksService, TaskDependenciesService],
 })
 export class TasksModule {}

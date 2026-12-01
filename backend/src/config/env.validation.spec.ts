@@ -413,4 +413,45 @@ describe('validateEnv', () => {
       ).toThrow(/TRUST_PROXY/);
     },
   );
+
+  it('keeps the AI planner disabled by default without new required settings', () => {
+    expect(validateEnv(validConfig)).toEqual(validConfig);
+  });
+
+  it.each(['disabled', 'mock'])(
+    'accepts the %s AI planner provider without provider credentials',
+    (provider) => {
+      const config = { ...validConfig, AI_PLANNER_PROVIDER: provider };
+      expect(validateEnv(config)).toEqual(config);
+    },
+  );
+
+  it('requires a secure n8n URL and separate HMAC secret', () => {
+    expect(() => validateEnv({
+      ...validConfig,
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/planner',
+    })).toThrow(/AI_N8N_HMAC_SECRET/);
+
+    const config = {
+      ...validConfig,
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/planner',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+    };
+    expect(validateEnv(config)).toEqual(config);
+  });
+
+  it('rejects unknown AI providers and insecure non-local n8n URLs', () => {
+    expect(() => validateEnv({
+      ...validConfig,
+      AI_PLANNER_PROVIDER: 'gemini',
+    })).toThrow(/AI_PLANNER_PROVIDER/);
+    expect(() => validateEnv({
+      ...validConfig,
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_WEBHOOK_URL: 'http://n8n.example.com/webhook/planner',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+    })).toThrow(/AI_N8N_WEBHOOK_URL/);
+  });
 });

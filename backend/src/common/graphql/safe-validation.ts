@@ -56,6 +56,11 @@ export const APPROVED_FIELDS: ReadonlySet<string> = new Set([
   'completed',
   'position',
   'employeeId',
+  'document',
+  'draftId',
+  'expectedVersion',
+  'idempotencyKey',
+  'requirements',
 ]);
 
 /**

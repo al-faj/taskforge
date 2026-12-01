@@ -145,6 +145,21 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'You must be a project member to view analytics': 403,
   'Employees can view only their own analytics': 403,
   'Employee not found': 404,
+  'AI Project Planner is disabled': 404,
+  'Only admins and project managers can use AI planning': 403,
+  'AI planning is unavailable for archived projects': 403,
+  'You must be a project member to use AI planning': 403,
+  'Invalid planner document': 400,
+  'Planning draft not found': 404,
+  'Approved planning drafts cannot be changed': 409,
+  'Planning draft version changed; refresh and try again': 409,
+  'Planning draft was already approved': 409,
+  'Invalid approval idempotency key': 400,
+  'Planning draft must contain at least one task': 400,
+  'Planning draft has an active AI job': 409,
+  'Approval idempotency key is already in use': 409,
+  'Concurrent planning update detected; refresh and try again': 409,
+  'Invalid planning draft page size': 400,
 };
 
 const CODE_OF_STATUS: Record<number, string> = {
