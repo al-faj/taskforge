@@ -11,6 +11,10 @@ Deploy the static frontend behind an HTTPS-capable web server or CDN. Route API,
 GraphQL, SSE, health, and protected metrics traffic to the Nest API. Run the
 worker either separately or through the optional combined supervisor.
 Both processes require PostgreSQL and Redis connectivity.
+
+The n8n AI planner is not a production deployment feature. For its restricted
+local synthetic demonstration and private Linux Docker callback setup, see
+[AI planner n8n local demonstration](./ai-planner-n8n-local.md).
 Email delivery supports either SMTP (including local Mailpit) or Brevo's HTTPS
 transactional email API.
 

@@ -24,6 +24,8 @@ import { ObservabilityModule } from './observability/observability.module.js';
 import { MetricsService } from './observability/metrics.service.js';
 import { createGraphqlMetricsPlugin } from './observability/graphql-metrics.plugin.js';
 import { AiPlanningModule } from './ai-planning/ai-planning.module.js';
+import { AiPlanningVerificationModule } from './ai-planning/ai-planning-verification.module.js';
+import { isN8nDemoEnabled } from './ai-planning/ai-planning.constants.js';
 
 import { TaskCommentsModule } from './task-comments/task-comments.module.js';
 
@@ -65,6 +67,7 @@ import { TaskCommentsModule } from './task-comments/task-comments.module.js';
     HealthModule,
     QueuesModule,
     AiPlanningModule,
+    ...(isN8nDemoEnabled(process.env.AI_PLANNER_PROVIDER, process.env.NODE_ENV) ? [AiPlanningVerificationModule] : []),
   ],
   controllers: [AppController],
   providers: [

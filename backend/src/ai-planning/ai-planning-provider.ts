@@ -1,6 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AiPlanningJobAction, TaskPriority } from '@prisma/client';
 import { createHash } from 'node:crypto';
+import {
+  AI_N8N_MAX_RESPONSE_BYTES,
+  AI_N8N_MODEL,
+  AI_N8N_WEBHOOK_PATH,
+  isN8nDemoEnabled,
+  AI_PROVIDER_INPUT_TOKEN_RESERVATION,
+  AI_PROVIDER_MAX_OUTPUT_TOKENS,
+  AI_PROVIDER_REQUEST_TIMEOUT_MS,
+} from './ai-planning.constants.js';
+import {
+  assertSyntheticProviderInput,
+  createSignedEnvelope,
+} from './ai-planning-webhook-security.js';
 import type { PlannerDocument } from './planner-document.js';
 
 export type AiProviderInput = {
@@ -18,7 +32,29 @@ export type AiProviderResult = {
 };
 
 export interface AiPlanningProvider {
-  execute(input: AiProviderInput, signal: AbortSignal): Promise<AiProviderResult>;
+  execute(
+    input: AiProviderInput,
+    signal: AbortSignal,
+    jobId?: string,
+  ): Promise<AiProviderResult>;
+}
+
+export const AI_PLANNING_PROVIDER = Symbol('AI_PLANNING_PROVIDER');
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(
+  value: Record<string, unknown>,
+  expected: readonly string[],
+) {
+  const keys = Object.keys(value).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const sortedExpected = [...expected].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return (
+    keys.length === sortedExpected.length &&
+    keys.every((key, index) => key === sortedExpected[index])
+  );
 }
 
 function mockTask(seed: string) {
@@ -68,4 +104,122 @@ export class MockAiPlanningProvider implements AiPlanningProvider {
       outputTokens: Math.ceil(outputBytes / 4),
     };
   }
+}
+
+@Injectable()
+export class DisabledAiPlanningProvider implements AiPlanningProvider {
+  execute(): Promise<AiProviderResult> {
+    return Promise.reject(new Error('AI Project Planner is disabled'));
+  }
+}
+
+async function readBoundedJson(response: Response): Promise<unknown> {
+  const contentType = response.headers
+    .get('content-type')
+    ?.split(';', 1)[0]
+    ?.trim();
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (
+    contentType !== 'application/json' ||
+    (Number.isFinite(declaredLength) &&
+      declaredLength > AI_N8N_MAX_RESPONSE_BYTES) ||
+    !response.body
+  ) {
+    throw new Error('Invalid AI provider response');
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > AI_N8N_MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error('Invalid AI provider response');
+    }
+    chunks.push(value);
+  }
+  const body = Buffer.concat(chunks, length).toString('utf8');
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    throw new Error('Invalid AI provider response');
+  }
+}
+
+@Injectable()
+export class N8nAiPlanningProvider implements AiPlanningProvider {
+  constructor(private readonly config: ConfigService) {}
+
+  async execute(
+    input: AiProviderInput,
+    signal: AbortSignal,
+    jobId?: string,
+  ): Promise<AiProviderResult> {
+    assertSyntheticProviderInput(input);
+    if (!isN8nDemoEnabled(this.config.get<string>('AI_PLANNER_PROVIDER'), this.config.get<string>('NODE_ENV'))) {
+      throw new Error('AI provider is disabled');
+    }
+    if (!jobId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(jobId)) {
+      throw new Error('AI provider job is invalid');
+    }
+    if (signal.aborted) throw new Error('AI provider request aborted');
+    const webhookUrl = this.config.get<string>('AI_N8N_WEBHOOK_URL');
+    const secret = this.config.get<string>('AI_N8N_HMAC_SECRET');
+    const webhookAuth = this.config.get<string>('AI_N8N_WEBHOOK_AUTH_SECRET');
+    if (!webhookUrl || !secret || !webhookAuth)
+      throw new Error('AI provider is not configured');
+    const url = new URL(webhookUrl);
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port !== '5679' ||
+        url.pathname !== AI_N8N_WEBHOOK_PATH || url.search || url.hash || url.username || url.password) {
+      throw new Error('AI provider is not configured');
+    }
+    const envelope = createSignedEnvelope(input, secret, Date.now(), jobId.replaceAll('-', ''));
+    const timeoutSignal = AbortSignal.timeout(AI_PROVIDER_REQUEST_TIMEOUT_MS);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'x-taskforge-webhook-auth': webhookAuth,
+      },
+      body: JSON.stringify(envelope),
+      redirect: 'error',
+      signal: AbortSignal.any([signal, timeoutSignal]),
+    });
+    if (!response.ok) throw new Error('AI provider request failed');
+    const value = await readBoundedJson(response);
+    if (
+      !isRecord(value) ||
+      !hasExactKeys(value, [
+        'document',
+        'model',
+        'inputTokens',
+        'outputTokens',
+      ]) ||
+      value.model !== AI_N8N_MODEL ||
+      !Number.isInteger(value.inputTokens) ||
+      (value.inputTokens as number) < 0 ||
+      (value.inputTokens as number) > AI_PROVIDER_INPUT_TOKEN_RESERVATION ||
+      !Number.isInteger(value.outputTokens) ||
+      (value.outputTokens as number) < 0 ||
+      (value.outputTokens as number) > AI_PROVIDER_MAX_OUTPUT_TOKENS
+    ) {
+      throw new Error('Invalid AI provider response');
+    }
+    return value as AiProviderResult;
+  }
+}
+
+export function selectAiPlanningProvider(
+  config: ConfigService,
+  disabled: DisabledAiPlanningProvider,
+  mock: MockAiPlanningProvider,
+  n8n: N8nAiPlanningProvider,
+): AiPlanningProvider {
+  const mode = config.get<string>('AI_PLANNER_PROVIDER') ?? 'disabled';
+  if (mode === 'mock') return mock;
+  if (isN8nDemoEnabled(mode, config.get<string>('NODE_ENV'))) return n8n;
+  return disabled;
 }

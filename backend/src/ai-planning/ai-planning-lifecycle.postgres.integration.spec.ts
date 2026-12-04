@@ -22,6 +22,8 @@ import { AiPlanningJobsService } from './ai-planning-jobs.service.js';
 import { AiPlanningProcessorService } from './ai-planning-processor.service.js';
 import type { AiProviderResult } from './ai-planning-provider.js';
 import { MockAiPlanningProvider } from './ai-planning-provider.js';
+import { AiPlanningDispatchService } from './ai-planning-dispatch.service.js';
+import { AI_N8N_MODEL, AI_SYNTHETIC_REQUIREMENT, pacificBucketStart } from './ai-planning.constants.js';
 import { AiPlanningQuotaService } from './ai-planning-quota.service.js';
 import { emptyPlannerDocument } from './planner-document.js';
 
@@ -82,7 +84,7 @@ describe.skipIf(!enabled)('AI planner isolated PostgreSQL lifecycle integration'
     }
   });
 
-  async function fixture() {
+  async function fixture(requirements = 'Build a secure project plan') {
     const user = await prisma.user.create({
       data: {
         name: 'AI Lifecycle Admin',
@@ -111,7 +113,7 @@ describe.skipIf(!enabled)('AI planner isolated PostgreSQL lifecycle integration'
         organizationId: organization.id,
         projectId: project.id,
         createdById: user.id,
-        requirements: 'Build a secure project plan',
+        requirements,
         versions: {
           create: {
             version: 1,
@@ -660,6 +662,7 @@ describe.skipIf(!enabled)('AI planner isolated PostgreSQL lifecycle integration'
     for (const provider of ['disabled', 'n8n', 'unknown']) {
       const blockedConfig = new ConfigService({
         AI_PLANNER_PROVIDER: provider,
+        NODE_ENV: 'production',
       });
 
       const blockedJobs = new AiPlanningJobsService(
@@ -675,6 +678,95 @@ describe.skipIf(!enabled)('AI planner isolated PostgreSQL lifecycle integration'
     expect(await prisma.aiPlanningJob.count({
       where: { organizationId: f.organization.id },
     })).toBe(0);
+  });
+
+  it('binds a local n8n dispatch to an authorized job and rejects durable replay', async () => {
+    const f = await fixture(AI_SYNTHETIC_REQUIREMENT);
+    const demoConfig = new ConfigService({
+      AI_PLANNER_PROVIDER: 'n8n', NODE_ENV: 'test', AI_PLANNER_GLOBAL_DAILY_LIMIT: '100',
+    });
+    const demoJobs = new AiPlanningJobsService(prisma, demoConfig, quota);
+    const rateLimit = { reserve: vi.fn().mockResolvedValue({ allowed: true }) };
+    const dispatch = new AiPlanningDispatchService(prisma, demoConfig, rateLimit as never);
+    const job = await demoJobs.request(f.user.id, requestInput(f, 'n8n-dispatch-ledger'));
+    const nonce = job.id.replaceAll('-', '');
+    try {
+      await expect(dispatch.authorize(nonce)).rejects.toThrow('verification failed');
+      const fakeProvider = { execute: vi.fn(async () => {
+        const race = await Promise.allSettled([dispatch.authorize(nonce), dispatch.authorize(nonce)]);
+        const allowed = race.filter((item) => item.status === 'fulfilled');
+        expect(allowed).toHaveLength(1);
+        expect(race.filter((item) => item.status === 'rejected')).toHaveLength(1);
+        expect(allowed[0]?.value).toBeGreaterThan(Date.now());
+        const result = await new MockAiPlanningProvider().execute({
+          action: AiPlanningJobAction.GENERATE, requirements: AI_SYNTHETIC_REQUIREMENT,
+          instruction: null, baseDocument: emptyPlannerDocument(),
+        }, new AbortController().signal);
+        return { ...result, model: AI_N8N_MODEL };
+      }) };
+      const processor = new AiPlanningProcessorService(prisma, quota, fakeProvider, demoConfig);
+      await processor.process({ jobId: job.id, organizationId: f.organization.id });
+      await processor.process({ jobId: job.id, organizationId: f.organization.id });
+      expect(fakeProvider.execute).toHaveBeenCalledOnce();
+      expect(rateLimit.reserve).toHaveBeenCalledOnce();
+      expect(await prisma.aiProviderDispatch.findUniqueOrThrow({ where: { jobId: job.id } }))
+        .toMatchObject({ bucketStart: pacificBucketStart(), inputTokenBudget: 16_000 });
+      expect(await prisma.aiPlanningJob.findUniqueOrThrow({ where: { id: job.id } }))
+        .toMatchObject({ status: AiPlanningJobStatus.SUCCEEDED, reservationStatus: AiQuotaReservationStatus.SETTLED });
+      expect(await prisma.task.count({ where: { projectId: f.project.id } })).toBe(0);
+    } finally {
+      await demoJobs.cancel(f.user.id, f.organization.id, job.id);
+      // Only the explicitly isolated test fixture's durable record is cleaned up.
+      await prisma.aiProviderDispatch.deleteMany({ where: { jobId: job.id } });
+    }
+  });
+
+  it('enforces durable daily and rolling dispatch limits before Redis, and fails closed on Redis outage', async () => {
+    const f = await fixture(AI_SYNTHETIC_REQUIREMENT);
+    const demoConfig = new ConfigService({ AI_PLANNER_PROVIDER: 'n8n', NODE_ENV: 'test', AI_PLANNER_GLOBAL_DAILY_LIMIT: '100' });
+    const demoJobs = new AiPlanningJobsService(prisma, demoConfig, quota);
+    const job = await demoJobs.request(f.user.id, requestInput(f, 'n8n-durable-limits'));
+    const nonce = job.id.replaceAll('-', '');
+    const seedIds = Array.from({ length: 10 }, () => randomUUID());
+    const rateLimit = { reserve: vi.fn().mockRejectedValue(new Error('Redis unavailable')) };
+    const limited = new AiPlanningDispatchService(prisma, new ConfigService({ AI_PLANNER_PROVIDER: 'n8n', NODE_ENV: 'test', AI_PLANNER_GLOBAL_DAILY_LIMIT: '1' }), rateLimit as never);
+    const dispatch = new AiPlanningDispatchService(prisma, demoConfig, rateLimit as never);
+    try {
+      await prisma.aiProviderDispatch.createMany({ data: seedIds.map((jobId) => ({
+        jobId, dispatchedAt: new Date(), bucketStart: pacificBucketStart(), inputTokenBudget: 16_000,
+      })) });
+      const fakeProvider = { execute: vi.fn(async () => {
+        await expect(limited.authorize(nonce)).rejects.toThrow('verification failed');
+        await expect(dispatch.authorize(nonce)).rejects.toThrow('verification failed');
+        expect(rateLimit.reserve).not.toHaveBeenCalled();
+        await prisma.aiProviderDispatch.deleteMany({ where: { jobId: { in: seedIds } } });
+        await expect(dispatch.authorize(nonce)).rejects.toThrow('verification failed');
+        expect(rateLimit.reserve).toHaveBeenCalledOnce();
+        throw new Error('No authorized provider dispatch');
+      }) };
+      const processor = new AiPlanningProcessorService(prisma, quota, fakeProvider, demoConfig);
+      await processor.process({ jobId: job.id, organizationId: f.organization.id });
+      expect(rateLimit.reserve).toHaveBeenCalledOnce();
+      expect(await prisma.aiProviderDispatch.findUnique({ where: { jobId: job.id } })).toBeNull();
+      expect(await prisma.aiPlanningJob.findUniqueOrThrow({ where: { id: job.id } }))
+        .toMatchObject({ status: AiPlanningJobStatus.FAILED, reservationStatus: AiQuotaReservationStatus.SETTLED });
+    } finally {
+      await demoJobs.cancel(f.user.id, f.organization.id, job.id);
+      await prisma.aiProviderDispatch.deleteMany({ where: { jobId: { in: seedIds } } });
+    }
+  });
+
+  it('blocks an existing mock job from real-provider execution', async () => {
+    const f = await fixture();
+    const job = await jobs.request(f.user.id, requestInput(f, 'provider-mode-mismatch'));
+    const demoConfig = new ConfigService({ AI_PLANNER_PROVIDER: 'n8n', NODE_ENV: 'test' });
+    const provider = new MockAiPlanningProvider();
+    const execute = vi.spyOn(provider, 'execute');
+    const processor = new AiPlanningProcessorService(prisma, quota, provider, demoConfig);
+    await processor.process({ jobId: job.id, organizationId: f.organization.id });
+    expect(execute).not.toHaveBeenCalled();
+    expect(await prisma.aiPlanningJob.findUniqueOrThrow({ where: { id: job.id } }))
+      .toMatchObject({ status: AiPlanningJobStatus.FAILED, errorCode: 'PROVIDER_MODE_CHANGED', reservationStatus: AiQuotaReservationStatus.RELEASED });
   });
 
   it('does not expose platform-wide AI usage to organization users', async () => {

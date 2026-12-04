@@ -45,7 +45,7 @@ export class AiPlanningDraftView {
   @Field()
   updatedAt!: Date;
 
-  @Field({ nullable: true })
+  @Field(() => Date, { nullable: true })
   approvedAt?: Date | null;
 }
 
@@ -93,16 +93,16 @@ export class AiPlanningJobView {
   @Field(() => Int, { nullable: true })
   resultVersion?: number | null;
 
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   errorCode?: string | null;
 
-  @Field({ nullable: true })
+  @Field(() => Date, { nullable: true })
   cancelRequestedAt?: Date | null;
 
-  @Field({ nullable: true })
+  @Field(() => Date, { nullable: true })
   startedAt?: Date | null;
 
-  @Field({ nullable: true })
+  @Field(() => Date, { nullable: true })
   completedAt?: Date | null;
 
   @Field()

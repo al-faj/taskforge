@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "nest build",
+    "build": "pnpm run prisma:generate && nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
@@ -21,7 +21,9 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "start:worker": "node dist/worker.js",
     "start:combined": "node dist/combined.js",
-    "start:worker:dev": "nest start --entryFile worker --watch"
+    "start:worker:dev": "nest start --entryFile worker --watch",
+    "prisma:generate": "node scripts/prisma-client.mjs generate",
+    "prisma:sync": "node scripts/prisma-client.mjs sync"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",

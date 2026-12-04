@@ -567,3 +567,14 @@ model AiUsageBucket {
   @@id([scope, scopeId, bucketStart])
   @@index([bucketStart, scope])
 }
+
+// Durable local n8n dispatch ledger; deliberately survives job/draft deletion.
+model AiProviderDispatch {
+  jobId       String   @id
+  dispatchedAt DateTime @db.Timestamptz(3)
+  bucketStart DateTime @db.Timestamptz(3)
+  inputTokenBudget Int
+
+  @@index([dispatchedAt])
+  @@index([bucketStart])
+}

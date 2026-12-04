@@ -4,6 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import { securityHeaders } from './config/security-headers.js';
 import { AppModule } from './app.module.js';
 import express from 'express';
+import { AI_N8N_VERIFY_PATH, AI_N8N_MAX_ENVELOPE_BYTES, isN8nDemoEnabled } from './ai-planning/ai-planning.constants.js';
+import type { Request, Response, NextFunction } from 'express';
 import { StructuredLogger } from './observability/structured-logger.service.js';
 import type { INestApplication } from '@nestjs/common';
 import { terminateAfterStartupFailure } from './common/startup-failure.js';
@@ -29,11 +31,20 @@ async function bootstrap() {
     message: 'Application container created',
   });
 
-  // Limit incoming request body size to 1 MB.
+  const config = app.get(ConfigService);
+  const realDemo = isN8nDemoEnabled(config.get<string>('AI_PLANNER_PROVIDER'), config.get<string>('NODE_ENV'));
+  if (realDemo) {
+    app.use(AI_N8N_VERIFY_PATH, (request: Request, response: Response, next: NextFunction) => {
+      if (request.method !== 'POST' || !request.is('application/json')) {
+        response.sendStatus(415);
+        return;
+      }
+      next();
+    }, express.json({ limit: AI_N8N_MAX_ENVELOPE_BYTES, strict: true, inflate: false }));
+  }
+  // Limit other incoming request bodies to 1 MB.
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-  const config = app.get(ConfigService);
 
   const isProd = config.get<string>('NODE_ENV') === 'production';
 
@@ -69,7 +80,7 @@ async function bootstrap() {
   app.useGlobalPipes(new SafeValidationPipe({ whitelist: true }));
 
   const port = config.get<number>('PORT', 3000);
-  const host = '0.0.0.0';
+  const host = realDemo ? config.getOrThrow<string>('AI_N8N_LOCAL_BIND_HOST') : '0.0.0.0';
 
   logger.log({
     event: 'api.startup.listening',

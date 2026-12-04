@@ -4,11 +4,18 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { QueuesModule } from '../queues/queues.module.js';
 import { AI_PLANNER_QUEUE } from './ai-planning.constants.js';
 import { AiPlanningProcessorService } from './ai-planning-processor.service.js';
-import { MockAiPlanningProvider } from './ai-planning-provider.js';
+import {
+  AI_PLANNING_PROVIDER,
+  DisabledAiPlanningProvider,
+  MockAiPlanningProvider,
+  N8nAiPlanningProvider,
+  selectAiPlanningProvider,
+} from './ai-planning-provider.js';
 import { AiPlanningQueueService } from './ai-planning-queue.service.js';
 import { AiPlanningQuotaService } from './ai-planning-quota.service.js';
 import { AiPlanningRecoveryService } from './ai-planning-recovery.service.js';
 import { AiPlanningProcessor } from './ai-planning.processor.js';
+import { ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
@@ -18,7 +25,19 @@ import { AiPlanningProcessor } from './ai-planning.processor.js';
   ],
   providers: [
     AiPlanningQuotaService,
+    DisabledAiPlanningProvider,
     MockAiPlanningProvider,
+    N8nAiPlanningProvider,
+    {
+      provide: AI_PLANNING_PROVIDER,
+      inject: [
+        ConfigService,
+        DisabledAiPlanningProvider,
+        MockAiPlanningProvider,
+        N8nAiPlanningProvider,
+      ],
+      useFactory: selectAiPlanningProvider,
+    },
     AiPlanningQueueService,
     AiPlanningProcessorService,
     AiPlanningProcessor,

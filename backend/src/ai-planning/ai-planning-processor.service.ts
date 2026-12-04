@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   AiPlanningDraftStatus,
   AiPlanningJobStatus,
@@ -13,13 +14,17 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   AI_JOB_REQUESTED_EVENT,
   AI_JOB_LEASE_MS,
+  AI_N8N_MODEL,
+  AI_PROVIDER_INPUT_TOKEN_RESERVATION,
+  AI_PROVIDER_MAX_OUTPUT_TOKENS,
   AI_PROVIDER_TIMEOUT_MS,
+  isSafePacificDispatchWindow,
 } from './ai-planning.constants.js';
 import { AiPlanningQuotaService } from './ai-planning-quota.service.js';
 import { runAiSerializable } from './ai-planning-transaction.js';
 import {
+  AI_PLANNING_PROVIDER,
   type AiPlanningProvider,
-  MockAiPlanningProvider,
 } from './ai-planning-provider.js';
 import type { AiPlanningQueuePayload } from './ai-planning-queue.service.js';
 import {
@@ -34,7 +39,9 @@ type ExecutionContext = {
   projectMember: boolean;
   draftStatus: 'DRAFT' | 'APPROVED' | null;
   draftVersion: number | null;
-  job: Awaited<ReturnType<Prisma.TransactionClient['aiPlanningJob']['findUnique']>>;
+  job: Awaited<
+    ReturnType<Prisma.TransactionClient['aiPlanningJob']['findUnique']>
+  >;
 };
 
 type ClaimedJob = {
@@ -66,11 +73,10 @@ export class AiPlanningProcessorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly quota: AiPlanningQuotaService,
-    mockProvider: MockAiPlanningProvider,
+    @Inject(AI_PLANNING_PROVIDER) provider: AiPlanningProvider,
+    @Optional() private readonly config?: ConfigService,
   ) {
-    // Phase 3 intentionally exposes only the deterministic provider. The
-    // existing n8n configuration remains dormant until a later phase.
-    this.provider = mockProvider;
+    this.provider = provider;
   }
 
   private async lockContext(
@@ -111,10 +117,12 @@ export class AiPlanningProcessorService {
       `;
       projectMember = rows.length === 1;
     }
-    const drafts = await tx.$queryRaw<{
-      status: 'DRAFT' | 'APPROVED';
-      currentVersion: number;
-    }[]>`
+    const drafts = await tx.$queryRaw<
+      {
+        status: 'DRAFT' | 'APPROVED';
+        currentVersion: number;
+      }[]
+    >`
       SELECT "status", "currentVersion" FROM "AiPlanningDraft"
       WHERE "id" = ${candidate.draftId}
         AND "organizationId" = ${organizationId}
@@ -167,7 +175,9 @@ export class AiPlanningProcessorService {
     await this.quota.finish(tx, job, 'release');
   }
 
-  private async claim(payload: AiPlanningQueuePayload): Promise<ClaimedJob | null> {
+  private async claim(
+    payload: AiPlanningQueuePayload,
+  ): Promise<ClaimedJob | null> {
     return runAiSerializable(this.prisma, async (tx) => {
       const context = await this.lockContext(
         tx,
@@ -346,6 +356,26 @@ export class AiPlanningProcessorService {
         return false;
       }
 
+      const configuredProvider =
+        this.config?.get<string>('AI_PLANNER_PROVIDER') ?? 'mock';
+
+      if (job.provider !== configuredProvider) {
+        await this.terminalBeforeAttempt(
+          tx, context, AiPlanningJobStatus.FAILED, 'PROVIDER_MODE_CHANGED',
+        );
+        return false;
+      }
+
+      if (
+        configuredProvider === 'n8n' &&
+        !isSafePacificDispatchWindow(job.quotaBucketStart)
+      ) {
+        await this.terminalBeforeAttempt(
+          tx, context, AiPlanningJobStatus.FAILED, 'DAILY_QUOTA_WINDOW_EXPIRED',
+        );
+        return false;
+      }
+
       const changed = await tx.aiPlanningJob.updateMany({
         where: {
           id: claim.id,
@@ -377,6 +407,7 @@ export class AiPlanningProcessorService {
             baseDocument: claim.baseDocument,
           },
           controller.signal,
+          claim.id,
         ),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
@@ -389,21 +420,31 @@ export class AiPlanningProcessorService {
       if (
         !Number.isInteger(result.inputTokens) ||
         result.inputTokens < 0 ||
+        result.inputTokens > (this.config?.get<string>('AI_PLANNER_PROVIDER') === 'n8n' ? AI_PROVIDER_INPUT_TOKEN_RESERVATION : 1_000_000) ||
         !Number.isInteger(result.outputTokens) ||
         result.outputTokens < 0 ||
+        result.outputTokens > (this.config?.get<string>('AI_PLANNER_PROVIDER') === 'n8n' ? AI_PROVIDER_MAX_OUTPUT_TOKENS : 1_000_000) ||
         typeof result.model !== 'string' ||
         result.model.length < 1 ||
         result.model.length > 100
       ) {
         return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
       }
-      return {
-        ok: true,
-        document: validatePlannerDocument(result.document),
-        model: result.model,
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-      };
+      try {
+        const document = validatePlannerDocument(result.document);
+        if (this.config?.get<string>('AI_PLANNER_PROVIDER') === 'n8n' && (document.tasks.length === 0 || result.model !== AI_N8N_MODEL)) {
+          return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
+        }
+        return {
+          ok: true,
+          document,
+          model: result.model,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+        };
+      } catch {
+        return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
+      }
     } catch (error) {
       return {
         ok: false,
@@ -417,7 +458,10 @@ export class AiPlanningProcessorService {
     }
   }
 
-  private async finalize(claim: ClaimedJob, outcome: ProviderOutcome): Promise<void> {
+  private async finalize(
+    claim: ClaimedJob,
+    outcome: ProviderOutcome,
+  ): Promise<void> {
     await runAiSerializable(this.prisma, async (tx) => {
       const context = await this.lockContext(
         tx,

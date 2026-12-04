@@ -22,6 +22,8 @@ import {
 import {
   ACTIVE_AI_JOB_STATUSES,
   AI_JOB_REQUESTED_EVENT,
+  pacificBucketStart,
+  isN8nDemoEnabled,
   utcBucketStart,
 } from './ai-planning.constants.js';
 import { AiPlanningQuotaService } from './ai-planning-quota.service.js';
@@ -35,6 +37,7 @@ import {
   validatePlannerDocument,
   validateRefinementInstruction,
 } from './planner-document.js';
+import { assertSyntheticProviderInput } from './ai-planning-webhook-security.js';
 
 const JOB_VIEW_SELECT = {
   id: true,
@@ -64,7 +67,8 @@ export class AiPlanningJobsService {
   ) {}
 
   private assertEnabled(): void {
-    if (this.config.get<string>('AI_PLANNER_PROVIDER') !== 'mock') {
+    const mode = this.config.get<string>('AI_PLANNER_PROVIDER');
+    if (mode !== 'mock' && !isN8nDemoEnabled(mode, this.config.get<string>('NODE_ENV'))) {
       throw new NotFoundException('AI Project Planner is disabled');
     }
   }
@@ -81,7 +85,10 @@ export class AiPlanningJobsService {
     return key;
   }
 
-  private instruction(action: AiPlanningJobAction, value?: string): string | null {
+  private instruction(
+    action: AiPlanningJobAction,
+    value?: string,
+  ): string | null {
     if (action === AiPlanningJobAction.GENERATE) {
       if (value === undefined || value.trim() === '') return null;
       return validateRefinementInstruction(value);
@@ -100,9 +107,7 @@ export class AiPlanningJobsService {
     action: AiPlanningJobAction;
     instruction: string | null;
   }): string {
-    return createHash('sha256')
-      .update(JSON.stringify(input))
-      .digest('hex');
+    return createHash('sha256').update(JSON.stringify(input)).digest('hex');
   }
 
   private assertMatchingRequest(
@@ -133,7 +138,7 @@ export class AiPlanningJobsService {
       return await runAiSerializable(this.prisma, async (tx) => {
         const candidate = await tx.aiPlanningDraft.findFirst({
           where: { id: input.draftId, organizationId: input.organizationId },
-          select: { projectId: true },
+          select: { projectId: true, requirements: true },
         });
         if (!candidate) throw new NotFoundException('Planning draft not found');
 
@@ -143,11 +148,13 @@ export class AiPlanningJobsService {
           input.organizationId,
           candidate.projectId,
         );
-        const lockedDraft = await tx.$queryRaw<{
-          id: string;
-          status: AiPlanningDraftStatus;
-          currentVersion: number;
-        }[]>`
+        const lockedDraft = await tx.$queryRaw<
+          {
+            id: string;
+            status: AiPlanningDraftStatus;
+            currentVersion: number;
+          }[]
+        >`
           SELECT "id", "status", "currentVersion"
           FROM "AiPlanningDraft"
           WHERE "id" = ${input.draftId}
@@ -173,7 +180,9 @@ export class AiPlanningJobsService {
         }
 
         if (draft.status !== AiPlanningDraftStatus.DRAFT) {
-          throw new ConflictException('Approved planning drafts cannot be changed');
+          throw new ConflictException(
+            'Approved planning drafts cannot be changed',
+          );
         }
         if (draft.currentVersion !== input.expectedVersion) {
           throw new ConflictException(
@@ -203,18 +212,30 @@ export class AiPlanningJobsService {
           },
           select: { document: true },
         });
-        if (!version) throw new ConflictException('Planning draft version is unavailable');
+        if (!version)
+          throw new ConflictException('Planning draft version is unavailable');
         const baseDocument = validatePlannerDocument(version.document);
+        const providerMode =
+          this.config.get<string>('AI_PLANNER_PROVIDER') ?? 'disabled';
+        if (providerMode === 'n8n') {
+          try {
+            assertSyntheticProviderInput({
+              action: input.action,
+              requirements: candidate.requirements,
+              instruction,
+              baseDocument,
+            });
+          } catch {
+            throw new BadRequestException(
+              'Real AI provider accepts only the approved synthetic demonstration',
+            );
+          }
+        }
         const contextHash = createHash('sha256')
           .update(JSON.stringify(baseDocument))
           .digest('hex');
-        const bucketStart = utcBucketStart();
-        await this.quota.reserve(
-          tx,
-          userId,
-          input.organizationId,
-          bucketStart,
-        );
+        const bucketStart = providerMode === 'n8n' ? pacificBucketStart() : utcBucketStart();
+        await this.quota.reserve(tx, userId, input.organizationId, bucketStart);
 
         const jobId = randomUUID();
         const job = await tx.aiPlanningJob.create({
@@ -230,7 +251,7 @@ export class AiPlanningJobsService {
             requestHash,
             instruction,
             contextHash,
-            provider: 'mock',
+            provider: providerMode,
             reservationId: randomUUID(),
             quotaBucketStart: bucketStart,
           },
@@ -393,7 +414,7 @@ export class AiPlanningJobsService {
       this.prisma,
       userId,
       input.organizationId,
-      utcBucketStart(),
+      this.config.get<string>('AI_PLANNER_PROVIDER') === 'n8n' ? pacificBucketStart() : utcBucketStart(),
     );
 
     return usage.filter(({ scope }) => scope !== AiUsageScope.GLOBAL);

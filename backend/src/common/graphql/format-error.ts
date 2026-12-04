@@ -151,6 +151,8 @@ export const PUBLIC_ERROR_MESSAGES: ReadonlySet<string> = new Set([
   'AI planner user daily limit reached',
   'AI planner organization daily limit reached',
   'AI planner global daily limit reached',
+  'Real AI provider accepts only the approved synthetic demonstration',
+  'AI planning verification failed',
   // notifications.service.ts and notifications-cursor.ts
   'Notification recipient must belong to the organization',
   'Notification not found',

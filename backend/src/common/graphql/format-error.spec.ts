@@ -170,6 +170,8 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'AI planner user daily limit reached': 409,
   'AI planner organization daily limit reached': 409,
   'AI planner global daily limit reached': 409,
+  'Real AI provider accepts only the approved synthetic demonstration': 400,
+  'AI planning verification failed': 401,
 };
 
 const CODE_OF_STATUS: Record<number, string> = {
@@ -372,7 +374,11 @@ describe('errors that must be masked (production)', () => {
 
   it('plain Error with DB details', () => {
     const e = new Error('connect ECONNREFUSED db.internal:5432');
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, true)).toEqual(MASKED);
   });
 
@@ -384,7 +390,11 @@ describe('errors that must be masked (production)', () => {
         meta: { target: ['email'] },
       },
     );
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, true)).toEqual(MASKED);
   });
 
@@ -594,7 +604,11 @@ describe('development behaviour is unchanged', () => {
 
   it('unexpected errors keep their real message in development', () => {
     const e = new Error('connect ECONNREFUSED db.internal:5432');
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, false).message).toBe(e.message);
   });
 });
@@ -1090,12 +1104,23 @@ describe('custom messages through the real SafeValidationPipe (production)', () 
   });
 
   it('safely describes boolean, array, and array-size failures', async () => {
-    const invalid = await run(ChecklistRulesInput, { completed: 'yes', itemIds: 'invalid' });
-    expect(invalid.extensions?.validationErrors).toEqual(expect.arrayContaining([
-      'completed must be a boolean', 'itemIds must be an array',
-    ]));
-    const oversized = await run(ChecklistRulesInput, { completed: true, itemIds: ['a', 'b'] });
-    expect(oversized.extensions?.validationErrors).toContain('itemIds has too many items');
+    const invalid = await run(ChecklistRulesInput, {
+      completed: 'yes',
+      itemIds: 'invalid',
+    });
+    expect(invalid.extensions?.validationErrors).toEqual(
+      expect.arrayContaining([
+        'completed must be a boolean',
+        'itemIds must be an array',
+      ]),
+    );
+    const oversized = await run(ChecklistRulesInput, {
+      completed: true,
+      itemIds: ['a', 'b'],
+    });
+    expect(oversized.extensions?.validationErrors).toContain(
+      'itemIds has too many items',
+    );
   });
 
   it('every approved constraint is exercised by the test above (no untested constraint)', () => {

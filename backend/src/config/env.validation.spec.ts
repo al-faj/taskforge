@@ -167,13 +167,15 @@ describe('validateEnv', () => {
     ).toThrow(/NODE_ENV must be one of/);
   });
 
-  it.each(['0', '100001', '1.5', 'invalid'])(
+  it.each(['0', '101', '1.5', 'invalid'])(
     'should reject invalid AI planner global daily limit: %s',
     (value) => {
-      expect(() => validateEnv({
-        ...validConfig,
-        AI_PLANNER_GLOBAL_DAILY_LIMIT: value,
-      })).toThrow(/AI_PLANNER_GLOBAL_DAILY_LIMIT must be an integer/);
+      expect(() =>
+        validateEnv({
+          ...validConfig,
+          AI_PLANNER_GLOBAL_DAILY_LIMIT: value,
+        }),
+      ).toThrow(/AI_PLANNER_GLOBAL_DAILY_LIMIT must be an integer/);
     },
   );
 
@@ -436,32 +438,65 @@ describe('validateEnv', () => {
     },
   );
 
-  it('requires a secure n8n URL and separate HMAC secret', () => {
-    expect(() => validateEnv({
-      ...validConfig,
-      AI_PLANNER_PROVIDER: 'n8n',
-      AI_N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/planner',
-    })).toThrow(/AI_N8N_HMAC_SECRET/);
+  it('requires the local n8n contract and two separate secrets', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
+      }),
+    ).toThrow(/AI_N8N_HMAC_SECRET/);
 
     const config = {
       ...validConfig,
       AI_PLANNER_PROVIDER: 'n8n',
-      AI_N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/planner',
+      AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
       AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+      AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      AI_N8N_WEBHOOK_AUTH_SECRET: 'w'.repeat(32),
+      AI_N8N_LOCAL_BIND_HOST: '127.0.0.1',
+      NODE_ENV: 'test',
     };
     expect(validateEnv(config)).toEqual(config);
   });
 
-  it('rejects unknown AI providers and insecure non-local n8n URLs', () => {
-    expect(() => validateEnv({
-      ...validConfig,
-      AI_PLANNER_PROVIDER: 'gemini',
-    })).toThrow(/AI_PLANNER_PROVIDER/);
-    expect(() => validateEnv({
-      ...validConfig,
-      AI_PLANNER_PROVIDER: 'n8n',
-      AI_N8N_WEBHOOK_URL: 'http://n8n.example.com/webhook/planner',
-      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
-    })).toThrow(/AI_N8N_WEBHOOK_URL/);
+  it('rejects unknown AI providers, non-local URLs, and production real mode', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'gemini',
+      }),
+    ).toThrow(/AI_PLANNER_PROVIDER/);
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://n8n.example.com/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      }),
+    ).toThrow(/AI_N8N_WEBHOOK_URL/);
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        NODE_ENV: 'production',
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      }),
+    ).toThrow(/local non-production/);
+  });
+
+  it('rejects reused n8n webhook and internal verifier secrets', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://localhost:5679/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 's'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 's'.repeat(32),
+      }),
+    ).toThrow(/must be different/);
   });
 });

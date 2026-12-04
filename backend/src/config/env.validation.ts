@@ -13,6 +13,15 @@ function containsAsciiControl(value: string, includeSpace = false): boolean {
   });
 }
 
+function isPrivateDemoBindHost(host: string): boolean {
+  if (host === '127.0.0.1') return true;
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
+  const octets = host.split('.').map(Number);
+  if (octets.some((n, i) => n > 255 || String(n) !== host.split('.')[i])) return false;
+  const [a, b] = octets;
+  return a === 10 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168);
+}
+
 export function validateEnv(config: Record<string, unknown>) {
   const errors: string[] = [];
 
@@ -207,23 +216,34 @@ export function validateEnv(config: Record<string, unknown>) {
   if (aiPlannerProvider === 'n8n') {
     const webhookUrl = config.AI_N8N_WEBHOOK_URL;
     const hmacSecret = config.AI_N8N_HMAC_SECRET;
+    const internalVerifySecret = config.AI_N8N_INTERNAL_VERIFY_SECRET;
+    const webhookAuth = config.AI_N8N_WEBHOOK_AUTH_SECRET;
+    const bindHost = config.AI_N8N_LOCAL_BIND_HOST;
+
+    if (config.NODE_ENV !== 'development' && config.NODE_ENV !== 'test') {
+      errors.push(
+        'The n8n AI planner provider is restricted to local non-production demonstrations',
+      );
+    }
 
     if (typeof webhookUrl !== 'string' || webhookUrl.trim() === '') {
-      errors.push('AI_N8N_WEBHOOK_URL is required for the n8n AI planner provider');
+      errors.push(
+        'AI_N8N_WEBHOOK_URL is required for the n8n AI planner provider',
+      );
     } else {
       try {
         const url = new URL(webhookUrl);
-        const localDevelopmentUrl =
-          config.NODE_ENV !== 'production' &&
-          url.protocol === 'http:' &&
-          ['127.0.0.1', 'localhost'].includes(url.hostname);
         if (
-          (url.protocol !== 'https:' && !localDevelopmentUrl) ||
+          url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port !== '5679' ||
+          url.pathname !== '/webhook/taskforge-ai' ||
+          url.search !== '' ||
           url.username !== '' ||
           url.password !== '' ||
           url.hash !== ''
         ) {
-          errors.push('AI_N8N_WEBHOOK_URL must be HTTPS, except localhost in non-production environments');
+          errors.push(
+            'AI_N8N_WEBHOOK_URL must be a loopback URL with the exact /webhook/taskforge-ai path',
+          );
         }
       } catch {
         errors.push('AI_N8N_WEBHOOK_URL must be a valid URL');
@@ -235,7 +255,36 @@ export function validateEnv(config: Record<string, unknown>) {
       hmacSecret.length < 32 ||
       containsAsciiControl(hmacSecret, true)
     ) {
-      errors.push('AI_N8N_HMAC_SECRET must be at least 32 non-whitespace characters for the n8n AI planner provider');
+      errors.push(
+        'AI_N8N_HMAC_SECRET must be at least 32 non-whitespace characters for the n8n AI planner provider',
+      );
+    }
+    if (
+      typeof internalVerifySecret !== 'string' ||
+      internalVerifySecret.length < 32 ||
+      containsAsciiControl(internalVerifySecret, true)
+    ) {
+      errors.push(
+        'AI_N8N_INTERNAL_VERIFY_SECRET must be at least 32 non-whitespace characters for the n8n verifier',
+      );
+    }
+    if (typeof webhookAuth !== 'string' || webhookAuth.length < 32 || containsAsciiControl(webhookAuth, true)) {
+      errors.push('AI_N8N_WEBHOOK_AUTH_SECRET must be at least 32 non-whitespace characters');
+    }
+    if (typeof bindHost !== 'string' || !isPrivateDemoBindHost(bindHost)) {
+      errors.push('AI_N8N_LOCAL_BIND_HOST must be loopback or a private IPv4 Docker bridge address');
+    }
+    if (typeof webhookAuth === 'string' && (webhookAuth === hmacSecret || webhookAuth === internalVerifySecret)) {
+      errors.push('AI planner webhook authentication secrets must be different');
+    }
+    if (
+      typeof hmacSecret === 'string' &&
+      typeof internalVerifySecret === 'string' &&
+      hmacSecret === internalVerifySecret
+    ) {
+      errors.push(
+        'AI_N8N_HMAC_SECRET and AI_N8N_INTERNAL_VERIFY_SECRET must be different',
+      );
     }
   }
 
@@ -285,7 +334,7 @@ export function validateEnv(config: Record<string, unknown>) {
     ['WORKER_DRAIN_DELAY_SECONDS', 1, 180],
     ['OUTBOX_POLL_INTERVAL_MS', 1_000, 60_000],
     ['REMINDER_SCAN_INTERVAL_MS', 60_000, 3_600_000],
-    ['AI_PLANNER_GLOBAL_DAILY_LIMIT', 1, 100_000],
+    ['AI_PLANNER_GLOBAL_DAILY_LIMIT', 1, 100],
   ] as const) {
     const raw = config[key];
     if (
