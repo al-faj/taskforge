@@ -105,6 +105,12 @@ enum AiUsageScope {
   GLOBAL
 }
 
+enum AiQuotaReservationStatus {
+  RESERVED
+  SETTLED
+  RELEASED
+}
+
 // ============================================================
 // USER
 // ============================================================
@@ -502,37 +508,49 @@ model AiPlanningDraftVersion {
 }
 
 model AiPlanningJob {
-  id                String              @id @default(uuid())
-  organizationId    String
-  projectId         String
-  draftId           String
-  requestedById     String
-  action            AiPlanningJobAction
-  status            AiPlanningJobStatus @default(PENDING)
-  baseVersion       Int
-  resultVersion     Int?
-  idempotencyKey    String
-  contextHash       String?
-  schemaVersion     Int                 @default(1)
-  provider          String
-  model             String?
-  inputTokens       Int?
-  outputTokens      Int?
-  errorCode         String?
-  cancelRequestedAt DateTime?
-  startedAt         DateTime?
-  completedAt       DateTime?
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
+  id                  String                   @id @default(uuid())
+  organizationId      String
+  projectId           String
+  draftId             String
+  requestedById       String
+  action              AiPlanningJobAction
+  status              AiPlanningJobStatus      @default(PENDING)
+  baseVersion         Int
+  resultVersion       Int?
+  idempotencyKey      String
+  requestHash         String
+  instruction         String?
+  contextHash         String?
+  schemaVersion       Int                      @default(1)
+  provider            String
+  model               String?
+  inputTokens         Int?
+  outputTokens        Int?
+  errorCode           String?
+  reservationId       String                   @unique
+  quotaBucketStart    DateTime
+  reservationStatus   AiQuotaReservationStatus @default(RESERVED)
+  cancelRequestedAt   DateTime?
+  leaseOwner          String?
+  leaseExpiresAt      DateTime?
+  fencingToken        Int                      @default(0)
+  providerAttemptedAt DateTime?
+  providerFinishedAt  DateTime?
+  startedAt           DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 
-  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project            @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  draft        AiPlanningDraft    @relation(fields: [draftId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Cascade)
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project         @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  draft        AiPlanningDraft @relation(fields: [draftId, organizationId, projectId], references: [id, organizationId, projectId], onDelete: Cascade)
 
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, status, createdAt])
   @@index([draftId, createdAt(sort: Desc)])
   @@index([requestedById])
+  @@index([status, leaseExpiresAt])
+  @@index([reservationStatus, updatedAt])
 }
 
 model AiUsageBucket {

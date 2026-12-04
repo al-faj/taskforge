@@ -285,6 +285,7 @@ export function validateEnv(config: Record<string, unknown>) {
     ['WORKER_DRAIN_DELAY_SECONDS', 1, 180],
     ['OUTBOX_POLL_INTERVAL_MS', 1_000, 60_000],
     ['REMINDER_SCAN_INTERVAL_MS', 60_000, 3_600_000],
+    ['AI_PLANNER_GLOBAL_DAILY_LIMIT', 1, 100_000],
   ] as const) {
     const raw = config[key];
     if (

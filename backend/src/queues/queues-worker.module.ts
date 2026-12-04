@@ -8,6 +8,8 @@ import { OutboxDispatcherService } from '../outbox/outbox-dispatcher.service.js'
 import { EmailModule } from '../email/email.module.js';
 import { TaskRemindersModule } from '../task-reminders/task-reminders.module.js';
 import { WorkerHeartbeatService } from '../worker-heartbeat/worker-heartbeat.service.js';
+import { AiPlanningWorkerModule } from '../ai-planning/ai-planning-worker.module.js';
+import { aiPlannerEnabled } from '../ai-planning/ai-planning.constants.js';
 
 @Module({
   imports: [
@@ -19,6 +21,7 @@ import { WorkerHeartbeatService } from '../worker-heartbeat/worker-heartbeat.ser
     PrismaModule,
     EmailModule,
     TaskRemindersModule,
+    ...(aiPlannerEnabled() ? [AiPlanningWorkerModule] : []),
   ],
   providers: [QueuesProcessor, OutboxDispatcherService, WorkerHeartbeatService],
 })

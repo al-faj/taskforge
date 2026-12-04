@@ -33,18 +33,29 @@ function setup() {
     outboxEvent: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    aiPlanningJob: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   };
 
   const queuesService = {
     enqueueTaskEvent: vi.fn().mockResolvedValue({ id: 'task-event-job-1' }),
   };
+  const aiQueue = {
+    enqueue: vi.fn().mockResolvedValue({ id: 'ai-planner-job-1' }),
+  };
+  const aiRecovery = {
+    publicationExhausted: vi.fn().mockResolvedValue(undefined),
+  };
 
   const service = new OutboxDispatcherService(
     prisma as never,
     queuesService as never,
+    aiQueue as never,
+    aiRecovery as never,
   );
 
-  return { service, prisma, tx, queuesService };
+  return { service, prisma, tx, queuesService, aiQueue, aiRecovery };
 }
 
 describe('OutboxDispatcherService', () => {
@@ -206,6 +217,79 @@ describe('OutboxDispatcherService', () => {
           lastError: expect.stringContaining('invalid event payload'),
         }),
       }),
+    );
+  });
+
+  it('strictly routes identifiers-only AI events to the isolated queue', async () => {
+    const { service, tx, aiQueue, queuesService, prisma } = setup();
+    tx.$queryRaw.mockResolvedValue([{
+      ...EVENT,
+      eventType: 'AI_PLANNING_JOB_REQUESTED',
+      payload: {
+        jobId: '11111111-1111-4111-8111-111111111111',
+        organizationId: '22222222-2222-4222-8222-222222222222',
+      },
+    }]);
+
+    await service.dispatchBatch();
+
+    expect(aiQueue.enqueue).toHaveBeenCalledWith({
+      jobId: '11111111-1111-4111-8111-111111111111',
+      organizationId: '22222222-2222-4222-8222-222222222222',
+    });
+    expect(queuesService.enqueueTaskEvent).not.toHaveBeenCalled();
+    expect(prisma.aiPlanningJob.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: '11111111-1111-4111-8111-111111111111',
+        organizationId: '22222222-2222-4222-8222-222222222222',
+        status: 'PENDING',
+      },
+      data: { status: 'QUEUED' },
+    });
+  });
+
+  it('rejects AI outbox payloads containing confidential or extra fields', async () => {
+    const { service, tx, aiQueue, prisma } = setup();
+    tx.$queryRaw.mockResolvedValue([{
+      ...EVENT,
+      eventType: 'AI_PLANNING_JOB_REQUESTED',
+      payload: {
+        jobId: '11111111-1111-4111-8111-111111111111',
+        organizationId: '22222222-2222-4222-8222-222222222222',
+        instruction: 'must not enter Redis',
+      },
+    }]);
+
+    await service.dispatchBatch();
+
+    expect(aiQueue.enqueue).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          lastError: 'AI queue publication failed',
+        }),
+      }),
+    );
+  });
+
+  it('fails and releases an unattempted AI job after publication exhaustion', async () => {
+    const { service, tx, aiQueue, aiRecovery } = setup();
+    tx.$queryRaw.mockResolvedValue([{
+      ...EVENT,
+      attempts: 9,
+      eventType: 'AI_PLANNING_JOB_REQUESTED',
+      payload: {
+        jobId: '11111111-1111-4111-8111-111111111111',
+        organizationId: '22222222-2222-4222-8222-222222222222',
+      },
+    }]);
+    aiQueue.enqueue.mockRejectedValue(new Error('private redis detail'));
+
+    await service.dispatchBatch();
+
+    expect(aiRecovery.publicationExhausted).toHaveBeenCalledWith(
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
     );
   });
 

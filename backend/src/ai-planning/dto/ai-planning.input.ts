@@ -1,5 +1,7 @@
 import { Field, ID, InputType, Int } from '@nestjs/graphql';
+import { AiPlanningJobAction } from '@prisma/client';
 import {
+  IsEnum,
   IsInt,
   Max,
   IsOptional,
@@ -97,4 +99,67 @@ export class ListAiPlanningDraftsInput {
   @Min(1)
   @Max(100)
   first?: number;
+}
+
+@InputType()
+export class RequestAiPlanningJobInput {
+  @Field(() => ID)
+  @IsUUID()
+  organizationId!: string;
+
+  @Field(() => ID)
+  @IsUUID()
+  draftId!: string;
+
+  @Field(() => Int)
+  @IsInt()
+  @Min(1)
+  expectedVersion!: number;
+
+  @Field(() => AiPlanningJobAction)
+  @IsEnum(AiPlanningJobAction)
+  action!: AiPlanningJobAction;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @HasNoControlCharacters(true)
+  @MaxLength(2_000)
+  instruction?: string;
+
+  @Field()
+  @IsString()
+  @IsNotBlank()
+  @HasNoControlCharacters()
+  @MaxLength(128)
+  idempotencyKey!: string;
+}
+
+@InputType()
+export class ListAiPlanningJobsInput {
+  @Field(() => ID)
+  @IsUUID()
+  organizationId!: string;
+
+  @Field(() => ID)
+  @IsUUID()
+  projectId!: string;
+
+  @Field(() => Int, { nullable: true, defaultValue: 20 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  first?: number;
+}
+
+@InputType()
+export class AiPlanningUsageInput {
+  @Field(() => ID)
+  @IsUUID()
+  organizationId!: string;
+
+  @Field(() => ID)
+  @IsUUID()
+  projectId!: string;
 }

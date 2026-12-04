@@ -167,6 +167,16 @@ describe('validateEnv', () => {
     ).toThrow(/NODE_ENV must be one of/);
   });
 
+  it.each(['0', '100001', '1.5', 'invalid'])(
+    'should reject invalid AI planner global daily limit: %s',
+    (value) => {
+      expect(() => validateEnv({
+        ...validConfig,
+        AI_PLANNER_GLOBAL_DAILY_LIMIT: value,
+      })).toThrow(/AI_PLANNER_GLOBAL_DAILY_LIMIT must be an integer/);
+    },
+  );
+
   // CORS validation
 
   it.each([

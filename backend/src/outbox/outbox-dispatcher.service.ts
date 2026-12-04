@@ -1,4 +1,11 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
+import { AiPlanningJobStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,6 +14,14 @@ import {
   TaskEventPayload,
 } from '../queues/queues.service.js';
 import { runtimeTuning } from '../config/runtime-tuning.js';
+import {
+  AI_JOB_REQUESTED_EVENT,
+} from '../ai-planning/ai-planning.constants.js';
+import {
+  AiPlanningQueueService,
+  type AiPlanningQueuePayload,
+} from '../ai-planning/ai-planning-queue.service.js';
+import { AiPlanningRecoveryService } from '../ai-planning/ai-planning-recovery.service.js';
 
 interface ClaimedOutboxEvent {
   id: string;
@@ -14,6 +29,12 @@ interface ClaimedOutboxEvent {
   payload: Prisma.JsonValue;
   attempts: number;
 }
+
+type ParsedEvent =
+  | { kind: 'task'; payload: TaskEventPayload }
+  | { kind: 'ai'; payload: AiPlanningQueuePayload };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const ACTIVE_POLL_INTERVAL_MS = 250;
 const BATCH_SIZE = 25;
@@ -35,6 +56,8 @@ export class OutboxDispatcherService
   constructor(
     private readonly prisma: PrismaService,
     private readonly queuesService: QueuesService,
+    @Optional() private readonly aiQueue?: AiPlanningQueueService,
+    @Optional() private readonly aiRecovery?: AiPlanningRecoveryService,
   ) {}
 
   onModuleInit(): void {
@@ -146,6 +169,10 @@ export class OutboxDispatcherService
           SELECT "id", "eventType", "payload", "attempts"
           FROM "OutboxEvent"
           WHERE "publishedAt" IS NULL
+            AND (
+              ${this.aiQueue !== undefined}
+              OR "eventType" <> ${AI_JOB_REQUESTED_EVENT}
+            )
             AND "attempts" < ${MAX_ATTEMPTS}
             AND "nextAttemptAt" <= NOW()
             AND (
@@ -178,9 +205,24 @@ export class OutboxDispatcherService
 
   private async publishEvent(event: ClaimedOutboxEvent): Promise<void> {
     try {
-      const payload = this.parsePayload(event);
+      const parsed = this.parsePayload(event);
 
-      await this.queuesService.enqueueTaskEvent(payload);
+      if (parsed.kind === 'task') {
+        await this.queuesService.enqueueTaskEvent(parsed.payload);
+      } else {
+        if (!this.aiQueue) {
+          throw new Error('AI planner queue is disabled');
+        }
+        await this.aiQueue.enqueue(parsed.payload);
+        await this.prisma.aiPlanningJob.updateMany({
+          where: {
+            id: parsed.payload.jobId,
+            organizationId: parsed.payload.organizationId,
+            status: AiPlanningJobStatus.PENDING,
+          },
+          data: { status: AiPlanningJobStatus.QUEUED },
+        });
+      }
 
       await this.prisma.outboxEvent.updateMany({
         where: {
@@ -200,7 +242,7 @@ export class OutboxDispatcherService
     }
   }
 
-  private parsePayload(event: ClaimedOutboxEvent): TaskEventPayload {
+  private parsePayload(event: ClaimedOutboxEvent): ParsedEvent {
     const payload = event.payload;
 
     if (
@@ -212,6 +254,25 @@ export class OutboxDispatcherService
     }
 
     const data = payload as Record<string, unknown>;
+    if (event.eventType === AI_JOB_REQUESTED_EVENT) {
+      if (
+        Object.keys(data).sort().join(',') !== 'jobId,organizationId' ||
+        typeof data.jobId !== 'string' ||
+        !UUID_PATTERN.test(data.jobId) ||
+        typeof data.organizationId !== 'string' ||
+        !UUID_PATTERN.test(data.organizationId)
+      ) {
+        throw new Error(`Outbox event ${event.id} has an invalid AI event payload.`);
+      }
+      return {
+        kind: 'ai',
+        payload: {
+          jobId: data.jobId,
+          organizationId: data.organizationId,
+        },
+      };
+    }
+
     const validTypes = [
       'TASK_CREATED',
       'TASK_ASSIGNED',
@@ -233,7 +294,7 @@ export class OutboxDispatcherService
       throw new Error(`Outbox event ${event.id} has an invalid event payload.`);
     }
 
-    return data as unknown as TaskEventPayload;
+    return { kind: 'task', payload: data as unknown as TaskEventPayload };
   }
 
   private async recordFailure(
@@ -241,8 +302,11 @@ export class OutboxDispatcherService
     error: unknown,
   ): Promise<void> {
     const nextAttempts = event.attempts + 1;
-    const message =
-      error instanceof Error ? error.message : String(error);
+    const message = event.eventType === AI_JOB_REQUESTED_EVENT
+      ? 'AI queue publication failed'
+      : error instanceof Error
+        ? error.message
+        : String(error);
 
     const delayMs = Math.min(
       BASE_RETRY_DELAY_MS * 2 ** Math.max(0, nextAttempts - 1),
@@ -274,6 +338,15 @@ export class OutboxDispatcherService
           message: 'Outbox event exhausted publication attempts',
           attempts: MAX_ATTEMPTS,
         });
+        if (event.eventType === AI_JOB_REQUESTED_EVENT && this.aiRecovery) {
+          const parsed = this.parsePayload(event);
+          if (parsed.kind === 'ai') {
+            await this.aiRecovery.publicationExhausted(
+              parsed.payload.jobId,
+              parsed.payload.organizationId,
+            );
+          }
+        }
       } else {
         this.logger.warn({
           event: 'outbox.event.retry_scheduled',

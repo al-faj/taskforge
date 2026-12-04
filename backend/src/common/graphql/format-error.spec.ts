@@ -160,6 +160,16 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'Approval idempotency key is already in use': 409,
   'Concurrent planning update detected; refresh and try again': 409,
   'Invalid planning draft page size': 400,
+  'Invalid AI planning idempotency key': 400,
+  'A refinement instruction is required': 400,
+  'AI planning idempotency key was used with a different request': 409,
+  'Organization already has an active AI planning job': 409,
+  'Planning draft version is unavailable': 409,
+  'AI planning job not found': 404,
+  'Invalid AI planning job page size': 400,
+  'AI planner user daily limit reached': 409,
+  'AI planner organization daily limit reached': 409,
+  'AI planner global daily limit reached': 409,
 };
 
 const CODE_OF_STATUS: Record<number, string> = {
