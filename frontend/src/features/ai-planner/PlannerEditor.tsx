@@ -23,6 +23,23 @@ const buttonClass =
 const inputClass =
   'w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--app-focus)]'
 
+const priorityStyles: Record<TaskPriority, string> = {
+  LOW: 'bg-emerald-500/15 text-[var(--planner-priority-low)]',
+  MEDIUM: 'bg-sky-500/15 text-[var(--planner-priority-medium)]',
+  HIGH: 'bg-amber-500/15 text-[var(--planner-priority-high)]',
+  URGENT: 'bg-rose-500/15 text-[var(--planner-priority-urgent)]',
+}
+
+function PriorityBadge({ priority }: { priority: TaskPriority }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 rounded-md px-2 py-1 text-[10px] font-bold tracking-wide ${priorityStyles[priority]}`}
+    >
+      {priority}
+    </span>
+  )
+}
+
 type TaskFieldsProps = {
   task: PlannerSubtask
   disabled: boolean
@@ -156,6 +173,8 @@ function TaskFields({
 }
 
 type EditorProps = {
+  onApprovalStarted?: () => void
+  onEditorStateChange?: (id: string, dirty: boolean, busy: boolean) => void
   draft: AiPlanningDraft
   onDraftChanged: () => Promise<unknown>
 }
@@ -164,8 +183,31 @@ function DocumentEditor({
   draft,
   initialDocument,
   onDraftChanged,
+  onEditorStateChange,
+  onApprovalStarted,
 }: EditorProps & { initialDocument: PlannerDocument }) {
   const [document, setDocument] = useState(initialDocument)
+  const [expandedTasks, setExpandedTasks] = useState<string[]>(
+    () => initialDocument.tasks.slice(0, 1).map((task) => task.ref),
+  )
+
+  const [expandedSubtasks, setExpandedSubtasks] = useState<string[]>([])
+
+  function toggleSubtask(ref: string) {
+    setExpandedSubtasks((current) =>
+      current.includes(ref)
+        ? current.filter((item) => item !== ref)
+        : [...current, ref],
+    )
+  }
+
+  function toggleTask(ref: string) {
+    setExpandedTasks((current) =>
+      current.includes(ref)
+        ? current.filter((item) => item !== ref)
+        : [...current, ref],
+    )
+  }
   const [baseVersion, setBaseVersion] = useState(draft.currentVersion)
   const [baseline, setBaseline] = useState(JSON.stringify(initialDocument))
   const [error, setError] = useState('')
@@ -187,6 +229,18 @@ function DocumentEditor({
   const readOnly = draft.status !== 'DRAFT'
   const disabled = busy || stale || readOnly || approvalLocked
 
+  useEffect(() => {
+    onEditorStateChange?.(
+      draft.id,
+      dirty,
+      busy || (approvalLocked && !readOnly),
+    )
+  }, [draft.id, dirty, busy, approvalLocked, readOnly, onEditorStateChange])
+
+  useEffect(() => {
+    return () => onEditorStateChange?.(draft.id, false, false)
+  }, [draft.id, onEditorStateChange])
+
   const subtaskCount = document.tasks.reduce(
     (count, task) => count + task.subtasks.length,
     0,
@@ -202,64 +256,14 @@ function DocumentEditor({
     0,
   )
 
-  useEffect(() => {
-    if (!dirty) return
-
-    function beforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-
-    function protectNavigation(event: MouseEvent) {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey
-      ) return
-
-      const target = event.target
-
-      if (!(target instanceof Element)) return
-
-      const link = target.closest('a[href]')
-
-      if (!(link instanceof HTMLAnchorElement)) return
-
-      if (link.target && link.target !== '_self') return
-      if (link.hasAttribute('download')) return
-
-      const destination = new URL(link.href, window.location.href)
-
-      if (
-        destination.origin === window.location.origin &&
-        destination.pathname === window.location.pathname &&
-        destination.search === window.location.search
-      ) return
-
-      if (!window.confirm('You have unsaved plan changes. Leave without saving?')) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-      }
-    }
-
-    window.addEventListener('beforeunload', beforeUnload)
-    window.document.addEventListener('click', protectNavigation, true)
-
-    return () => {
-      window.removeEventListener('beforeunload', beforeUnload)
-      window.document.removeEventListener('click', protectNavigation, true)
-    }
-  }, [dirty])
-
   function reloadDocument() {
     if (busy || locked.current || approvalLocked) return
 
     if (dirty && !window.confirm('Discard unsaved changes?')) return
 
     setDocument(initialDocument)
+    setExpandedSubtasks([])
+    setExpandedTasks(initialDocument.tasks.slice(0, 1).map((task) => task.ref))
     setBaseline(JSON.stringify(initialDocument))
     setBaseVersion(draft.currentVersion)
     setError('')
@@ -430,13 +434,70 @@ function DocumentEditor({
         </p>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="text-base font-semibold">Project tasks</h4>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+                setExpandedTasks(document.tasks.map((task) => task.ref))
+                setExpandedSubtasks(
+                  document.tasks.flatMap((task) =>
+                    task.subtasks.map((subtask) => subtask.ref),
+                  ),
+                )
+              }}
+          >
+            Expand all
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+                setExpandedTasks([])
+                setExpandedSubtasks([])
+              }}
+          >
+            Collapse all
+          </button>
+        </div>
+      </div>
+
       {document.tasks.map((task, index) => (
         <article
           key={task.ref}
-          className="space-y-4 rounded-2xl border border-[var(--app-border)] p-4"
+          className="min-w-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold">Task {index + 1}</h4>
+          <div className="flex flex-wrap items-center gap-2 p-3">
+            <button
+              type="button"
+              aria-expanded={expandedTasks.includes(task.ref)}
+              onClick={() => toggleTask(task.ref)}
+              className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg p-2 text-left transition hover:bg-[var(--app-surface-hover)]"
+            >
+              <span
+                aria-hidden="true"
+                className="mt-1 shrink-0 text-[var(--app-muted)]"
+              >
+                {expandedTasks.includes(task.ref) ? '▾' : '▸'}
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] font-semibold uppercase tracking-widest text-[var(--app-muted)]">
+                  Task {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="mt-1 block break-words text-sm font-semibold">
+                  {task.title || 'Untitled task'}
+                </span>
+                <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--app-muted)]">
+                  <span>{task.subtasks.length} subtasks</span>
+                  <span>{task.checklist.length} checklist items</span>
+                  {task.dueDate && <span>Due {task.dueDate.slice(0, 10)} UTC</span>}
+                </span>
+              </span>
+              <PriorityBadge priority={task.priority} />
+            </button>
             {!readOnly && (
               <button
                 type="button"
@@ -444,6 +505,9 @@ function DocumentEditor({
                 className={`${buttonClass} text-rose-500`}
                 onClick={() => {
                   setDocument((old) => removeRootTask(old, task.ref))
+                  setExpandedTasks((current) =>
+                    current.filter((ref) => ref !== task.ref),
+                  )
                   setTaskRef('')
                   setBlockingRef('')
                 }}
@@ -453,6 +517,10 @@ function DocumentEditor({
             )}
           </div>
 
+          <div
+            hidden={!expandedTasks.includes(task.ref)}
+            className="space-y-4 border-t border-[var(--app-border)] p-4"
+          >
           <TaskFields
             task={task}
             disabled={disabled}
@@ -469,8 +537,19 @@ function DocumentEditor({
             }
           />
 
-          <div className="space-y-3 border-l-2 border-[var(--app-border)] pl-3">
-            <h4 className="text-sm font-medium">Subtasks</h4>
+          <div className="space-y-3 border-l-2 border-[var(--app-accent)] pl-4">
+            <div className="flex items-center gap-2">
+              <h4 className="text-sm font-semibold">Subtasks</h4>
+              <span className="rounded-md bg-[var(--app-accent-surface)] px-2 py-0.5 text-xs text-[var(--app-accent)]">
+                {task.subtasks.length}
+              </span>
+            </div>
+
+            {task.subtasks.length === 0 && (
+              <p className="text-xs text-[var(--app-muted)]">
+                No subtasks in this task.
+              </p>
+            )}
 
             {task.subtasks.map((subtask, subIndex) => (
               <div
@@ -478,9 +557,28 @@ function DocumentEditor({
                 className="space-y-3 rounded-xl border border-[var(--app-border)] p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">
-                    Subtask {subIndex + 1}
-                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={expandedSubtasks.includes(subtask.ref)}
+                    onClick={() => toggleSubtask(subtask.ref)}
+                    className="min-w-0 flex-1 cursor-pointer rounded-lg p-2 text-left transition hover:bg-[var(--app-surface-hover)]"
+                  >
+                    <span className="block text-xs font-medium text-[var(--app-muted)]">
+                      <span aria-hidden="true" className="mr-2">
+                        {expandedSubtasks.includes(subtask.ref) ? '▾' : '▸'}
+                      </span>
+                      Subtask {subIndex + 1}
+                    </span>
+                    <span className="mt-1 block break-words text-sm font-semibold">
+                      {subtask.title || 'Untitled subtask'}
+                    </span>
+                    <div className="mt-1">
+                      <PriorityBadge priority={subtask.priority} />
+                      <span className="ml-2 text-xs text-[var(--app-muted)]">
+                        {subtask.checklist.length} checklist items
+                      </span>
+                    </div>
+                  </button>
 
                   {!readOnly && (
                     <button
@@ -508,6 +606,10 @@ function DocumentEditor({
                   )}
                 </div>
 
+                <div
+                  hidden={!expandedSubtasks.includes(subtask.ref)}
+                  className="border-t border-[var(--app-border)] pt-3"
+                >
                 <TaskFields
                   task={subtask}
                   disabled={disabled}
@@ -528,6 +630,7 @@ function DocumentEditor({
                     }))
                   }
                 />
+                </div>
               </div>
             ))}
 
@@ -542,6 +645,7 @@ function DocumentEditor({
                 }
                 onClick={() => {
                   const subtask = createSubtask()
+                  setExpandedSubtasks((current) => [...current, subtask.ref])
                   setDocument((old) => ({
                     ...old,
                     tasks: old.tasks.map((item) =>
@@ -556,6 +660,7 @@ function DocumentEditor({
               </button>
             )}
           </div>
+          </div>
         </article>
       ))}
 
@@ -566,6 +671,7 @@ function DocumentEditor({
           disabled={disabled || document.tasks.length >= PLANNER_LIMITS.rootTasks}
           onClick={() => {
             const task = createRootTask()
+            setExpandedTasks((current) => [...current, task.ref])
             setDocument((old) => ({
               ...old,
               tasks: [...old.tasks, task],
@@ -577,7 +683,18 @@ function DocumentEditor({
       )}
 
       <section className="space-y-3 rounded-xl border border-[var(--app-border)] p-4">
-        <h4 className="text-sm font-semibold">Task dependencies</h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-base font-semibold">Task dependencies</h4>
+          <span className="rounded-md bg-[var(--app-accent-surface)] px-2 py-1 text-xs text-[var(--app-accent)]">
+            {document.dependencies.length} linked
+          </span>
+        </div>
+
+        {document.dependencies.length === 0 && (
+          <p className="rounded-lg border border-dashed border-[var(--app-border)] p-3 text-xs text-[var(--app-muted)]">
+            No dependencies added. Tasks can start independently.
+          </p>
+        )}
 
         <p className="text-xs text-[var(--app-muted)]">
           A dependent task requires its blocking task to finish first.
@@ -586,11 +703,31 @@ function DocumentEditor({
         {document.dependencies.map((edge) => (
           <div
             key={`${edge.taskRef}:${edge.blockingTaskRef}`}
-            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] p-3 text-sm"
           >
-            <span className="break-words">
-              {taskName(edge.taskRef)} depends on {taskName(edge.blockingTaskRef)}
-            </span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-muted)]">
+                  Finish first
+                </p>
+                <p className="break-words font-medium">
+                  {taskName(edge.blockingTaskRef)}
+                </p>
+              </div>
+
+              <span aria-label="before" className="text-lg text-[var(--app-accent)]">
+                →
+              </span>
+
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-muted)]">
+                  Then start
+                </p>
+                <p className="break-words font-medium">
+                  {taskName(edge.taskRef)}
+                </p>
+              </div>
+            </div>
 
             {!readOnly && (
               <button
@@ -670,12 +807,15 @@ function DocumentEditor({
       {notice && <p role="status" className="text-sm text-[var(--app-accent)]">{notice}</p>}
 
       {!readOnly && (
-        <div className="flex flex-wrap gap-3">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3 shadow-[var(--app-shadow)]">
+          <span className="mr-auto text-xs font-medium text-[var(--app-muted)]">
+            {dirty ? 'Changes not saved' : `Saved plan · V${baseVersion}`}
+          </span>
           <button
             type="button"
             disabled={disabled || !dirty}
             onClick={() => void save()}
-            className={`${buttonClass} text-[var(--app-accent)]`}
+            className={`${buttonClass} border-transparent bg-[var(--app-accent)] font-semibold text-[var(--app-bg)] hover:opacity-90`}
           >
             {busy ? 'Saving…' : 'Save plan changes'}
           </button>
@@ -696,7 +836,10 @@ function DocumentEditor({
         draft={draft}
         disabled={disabled || dirty || Boolean(validateDocument(document))}
         taskCount={document.tasks.length}
-        onApprovalLock={setApprovalLocked}
+        onApprovalLock={(value) => {
+          setApprovalLocked(value)
+          if (value) onApprovalStarted?.()
+        }}
         onDraftChanged={onDraftChanged}
       />
     </section>

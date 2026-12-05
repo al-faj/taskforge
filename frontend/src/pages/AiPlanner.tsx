@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQuery, useMutation } from '@apollo/client/react'
 import { Link, useParams } from 'react-router-dom'
@@ -43,7 +43,7 @@ const buttonClass =
   'cursor-pointer rounded-xl border border-[var(--app-accent)] px-5 py-3 text-sm font-medium text-[var(--app-accent)] transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40'
 
 const cardClass =
-  'rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-6'
+  'min-w-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 sm:p-5'
 
 function PlannerWorkspace({
   organizationId,
@@ -53,9 +53,39 @@ function PlannerWorkspace({
   project: Project
 }) {
   const [requirements, setRequirements] = useState('')
+  const [showRequirements, setShowRequirements] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const submitting = useRef(false)
+  const [editorStates, setEditorStates] = useState<
+    Record<string, { dirty: boolean; busy: boolean }>
+  >({})
+  const [generationStates, setGenerationStates] = useState<
+    Record<string, boolean>
+  >({})
+
+  const reportEditorState = useCallback(
+    (id: string, dirty: boolean, busy: boolean) => {
+      setEditorStates((current) => {
+        if (current[id]?.dirty === dirty && current[id]?.busy === busy) {
+          return current
+        }
+        return { ...current, [id]: { dirty, busy } }
+      })
+    },
+    [],
+  )
+
+  const reportGenerationState = useCallback(
+    (id: string, busy: boolean) => {
+      setGenerationStates((current) =>
+        current[id] === busy ? current : { ...current, [id]: busy },
+      )
+    },
+    [],
+  )
+  const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null)
+  const [requestedTab, setActiveTab] = useState<'DRAFT' | 'APPROVED'>('DRAFT')
 
   const {
     data,
@@ -82,6 +112,91 @@ function PlannerWorkspace({
   }>(CREATE_DRAFT)
 
   const drafts = data?.aiPlanningDrafts ?? []
+  const switchingLocked = createState.loading || drafts.some(
+    (draft) => editorStates[draft.id]?.busy || generationStates[draft.id],
+  )
+
+  const hasUnsavedChanges =
+    requirements.trim().length > 0 ||
+    drafts.some((draft) => editorStates[draft.id]?.dirty)
+
+  const navigationProtected = hasUnsavedChanges || switchingLocked
+
+  useEffect(() => {
+    if (!navigationProtected) return
+
+    function beforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    function protectNavigation(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      ) return
+
+      const target = event.target
+      if (!(target instanceof Element)) return
+
+      const link = target.closest('a[href]')
+      if (!(link instanceof HTMLAnchorElement)) return
+      if (link.target && link.target !== '_self') return
+      if (link.hasAttribute('download')) return
+
+      const destination = new URL(link.href, window.location.href)
+
+      if (
+        destination.origin === window.location.origin &&
+        destination.pathname === window.location.pathname &&
+        destination.search === window.location.search
+      ) return
+
+      if (switchingLocked) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+
+      if (!window.confirm(
+        'You have unsaved planning changes. Leave without saving?',
+      )) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    }
+
+    window.addEventListener('beforeunload', beforeUnload)
+    window.document.addEventListener('click', protectNavigation, true)
+
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      window.document.removeEventListener('click', protectNavigation, true)
+    }
+  }, [navigationProtected, switchingLocked])
+
+  const activeTab =
+    requestedTab === 'DRAFT' &&
+    selectedDraftId &&
+    drafts.some(
+      (draft) =>
+        draft.id === selectedDraftId &&
+        draft.status === 'APPROVED',
+    )
+      ? 'APPROVED'
+      : requestedTab
+
+  const activeDrafts = drafts.filter((draft) => draft.status === 'DRAFT')
+  const approvedDrafts = drafts.filter((draft) => draft.status === 'APPROVED')
+  const visibleDrafts = activeTab === 'DRAFT' ? activeDrafts : approvedDrafts
+
+  const selectedDraft =
+    visibleDrafts.find((draft) => draft.id === selectedDraftId) ??
+    visibleDrafts[0]
 
   const {
     data: jobsData,
@@ -124,7 +239,7 @@ function PlannerWorkspace({
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (submitting.current || loading || draftsError) return
+    if (submitting.current || switchingLocked || loading || draftsError) return
 
     const value = requirements.trim()
 
@@ -160,6 +275,8 @@ function PlannerWorkspace({
         throw new Error('Missing draft')
       }
 
+      setActiveTab('DRAFT')
+      setSelectedDraftId(result.data.createAiPlanningDraft.id)
       setRequirements('')
       setMessage('Draft created successfully.')
 
@@ -177,7 +294,7 @@ function PlannerWorkspace({
 
   return (
     <main className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
-      <div className="mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
 
         <header>
           <Link
@@ -191,7 +308,7 @@ function PlannerWorkspace({
             AI workspace
           </p>
 
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight">
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Plan with AI
           </h1>
 
@@ -206,11 +323,33 @@ function PlannerWorkspace({
         </header>
 
         <section className={cardClass}>
-          <h2 className="text-xl font-medium">
-            Project requirements
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Create a project plan</h2>
+              <p className="mt-1 text-xs text-[var(--app-muted)]">
+                Turn your project requirements into an actionable plan.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-expanded={showRequirements || drafts.length === 0}
+              aria-controls="planner-create-form"
+              disabled={switchingLocked || drafts.length === 0}
+              onClick={() => setShowRequirements((current) => !current)}
+              className={`${buttonClass} bg-[var(--app-accent-surface)]`}
+            >
+              {showRequirements || drafts.length === 0
+                ? 'Hide form'
+                : '+ New plan'}
+            </button>
+          </div>
 
-          <form onSubmit={handleCreate} className="mt-5 space-y-4">
+          <form
+            id="planner-create-form"
+            hidden={!showRequirements && drafts.length > 0}
+            onSubmit={handleCreate}
+            className="mt-5 space-y-4"
+          >
 
             <label
               htmlFor="planner-requirements"
@@ -222,7 +361,7 @@ function PlannerWorkspace({
             <textarea
               id="planner-requirements"
               required
-              rows={6}
+              rows={3}
               maxLength={PLANNER_LIMITS.requirementsCharacters}
               value={requirements}
               onChange={(event) => setRequirements(event.target.value)}
@@ -243,7 +382,7 @@ function PlannerWorkspace({
               type="submit"
               disabled={
                 !requirements.trim() ||
-                createState.loading ||
+                switchingLocked ||
                 loading ||
                 Boolean(draftsError)
               }
@@ -258,7 +397,40 @@ function PlannerWorkspace({
         </section>
 
         <section className={cardClass}>
-          <h2 className="text-xl font-medium">Planning drafts</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">Planning drafts</h2>
+            <span className="text-xs text-[var(--app-muted)]">
+              {drafts.length} loaded plans
+            </span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2 border-b border-[var(--app-border)] pb-3">
+            {([
+              ['DRAFT', 'Active Drafts', activeDrafts.length],
+              ['APPROVED', 'Approved Plans', approvedDrafts.length],
+            ] as const).map(([status, label, count]) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={activeTab === status}
+                disabled={switchingLocked}
+                onClick={() => {
+                  if (switchingLocked) return
+                  setActiveTab(status)
+                  const candidates =
+                    status === 'DRAFT' ? activeDrafts : approvedDrafts
+                  setSelectedDraftId(candidates[0]?.id ?? null)
+                }}
+                className={`${buttonClass} ${
+                  activeTab === status
+                    ? 'bg-[var(--app-accent-surface)]'
+                    : 'border-transparent'
+                }`}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
 
           {loading ? (
             <p role="status" className="mt-4">Loading drafts…</p>
@@ -278,11 +450,62 @@ function PlannerWorkspace({
               No drafts yet. Create your first planning draft above.
             </p>
           ) : (
-            <div className="mt-5 space-y-3">
+            <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[260px_minmax(0,1fr)]">
+              <aside aria-label="Select planning draft" className="min-w-0 space-y-2">
+                {visibleDrafts.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-[var(--app-border)] p-4 text-sm text-[var(--app-muted)]">
+                    {activeTab === 'DRAFT'
+                      ? 'No active drafts.'
+                      : 'No approved plans.'}
+                  </p>
+                )}
+                {visibleDrafts.map((draft) => (
+                  <button
+                    key={draft.id}
+                    type="button"
+                    aria-pressed={selectedDraft?.id === draft.id}
+                    disabled={switchingLocked}
+                    onClick={() => {
+                      if (!switchingLocked) {
+                        setActiveTab(draft.status)
+                        setSelectedDraftId(draft.id)
+                      }
+                    }}
+                    className={`w-full cursor-pointer rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      selectedDraft?.id === draft.id
+                        ? 'border-[var(--app-accent)] bg-[var(--app-accent-surface)]'
+                        : 'border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
+                    }`}
+                  >
+                    <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[var(--app-accent)]">
+                        {draft.status}
+                      </span>
+                      <span className="text-[var(--app-muted)]">
+                        V{draft.currentVersion}
+                      </span>
+                    </span>
+                    {editorStates[draft.id]?.dirty && (
+                      <span className="mt-2 block text-xs font-semibold text-[var(--planner-priority-high)]">
+                        Unsaved changes
+                      </span>
+                    )}
+                    <span className="mt-2 block max-h-[3.9em] overflow-hidden break-words text-sm font-medium leading-[1.3]">
+                      {draft.requirements}
+                    </span>
+                    <span className="mt-2 block text-xs text-[var(--app-muted)]">
+                      {new Date(draft.updatedAt).toLocaleDateString()}
+                    </span>
+                  </button>
+                ))}
+              </aside>
+
+              <div className="min-w-0">
               {drafts.map((draft) => (
                 <article
                   key={draft.id}
-                  className="rounded-xl border border-[var(--app-border)] p-4"
+                  hidden={selectedDraft?.id !== draft.id}
+                  className="min-w-0 rounded-xl border border-[var(--app-border)] p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs font-semibold uppercase tracking-wider text-[var(--app-accent)]">
@@ -293,9 +516,14 @@ function PlannerWorkspace({
                     </span>
                   </div>
 
-                  <p className="mt-3 whitespace-pre-wrap break-words text-sm">
-                    {draft.requirements}
-                  </p>
+                  <details className="mt-3 rounded-lg bg-[var(--app-bg)] p-3">
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Project requirements
+                    </summary>
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                      {draft.requirements}
+                    </p>
+                  </details>
 
                   <PlannerGeneration
                     draft={draft}
@@ -304,16 +532,23 @@ function PlannerWorkspace({
                     loading={jobsLoading}
                     jobsError={Boolean(jobsError) || !jobsData}
                     refetch={refetchJobs}
+                    onBusyChange={reportGenerationState}
                   />
 
                   {draft.currentVersion > 1 && (
                     <PlannerEditor
                       draft={draft}
                       onDraftChanged={refetch}
+                      onEditorStateChange={reportEditorState}
+                      onApprovalStarted={() => {
+                        setSelectedDraftId(draft.id)
+                        setActiveTab('DRAFT')
+                      }}
                     />
                   )}
                 </article>
               ))}
+              </div>
             </div>
           )}
         </section>

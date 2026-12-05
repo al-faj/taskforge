@@ -571,3 +571,60 @@ describe('Planner mutation flows', () => {
     expect(onDraftChanged).toHaveBeenCalledTimes(1)
   })
 })
+
+
+describe('Planner collapsible task cards', () => {
+  it('preserves local edits when collapsing and expanding a task', () => {
+    showEditor()
+
+    const input = screen.getByLabelText('Title')
+
+    fireEvent.change(input, {
+      target: { value: 'Updated task title' },
+    })
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Collapse all',
+    }))
+
+    expect(input).not.toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Expand all',
+    }))
+
+    expect(input).toBeVisible()
+    expect(input).toHaveValue('Updated task title')
+    expect(screen.getByRole('button', {
+      name: 'Save plan changes',
+    })).toBeEnabled()
+  })
+
+  it('preserves subtask content across expand and collapse actions', () => {
+    showEditor()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: '+ Add subtask',
+    }))
+
+    const inputs = screen.getAllByLabelText('Title')
+    const subtaskInput = inputs[1]
+
+    fireEvent.change(subtaskInput, {
+      target: { value: 'Implement validation' },
+    })
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Collapse all',
+    }))
+
+    expect(subtaskInput).not.toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Expand all',
+    }))
+
+    expect(subtaskInput).toBeVisible()
+    expect(subtaskInput).toHaveValue('Implement validation')
+  })
+})

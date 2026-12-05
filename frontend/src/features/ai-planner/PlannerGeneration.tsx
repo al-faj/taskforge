@@ -16,6 +16,7 @@ const buttonClass =
   'cursor-pointer rounded-xl border border-[var(--app-border)] px-4 py-2.5 text-sm font-medium transition hover:bg-[var(--app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40'
 
 type Props = {
+  onBusyChange?: (id: string, busy: boolean) => void
   draft: AiPlanningDraft
   onDraftChanged: () => Promise<unknown>
   projectJobs: AiPlanningJob[]
@@ -46,9 +47,18 @@ export default function PlannerGeneration({
   loading,
   jobsError,
   refetch,
+  onBusyChange,
 }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    onBusyChange?.(draft.id, busy)
+  }, [draft.id, busy, onBusyChange])
+
+  useEffect(() => {
+    return () => onBusyChange?.(draft.id, false)
+  }, [draft.id, onBusyChange])
   const locked = useRef(false)
   const request = useRef<JobRequest | null>(null)
   const refreshedJob = useRef<string | null>(null)

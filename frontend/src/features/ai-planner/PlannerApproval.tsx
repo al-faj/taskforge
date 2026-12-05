@@ -202,11 +202,16 @@ export default function PlannerApproval({
   return (
     <section
       aria-label="Plan approval"
-      className="mt-5 space-y-4 rounded-xl border border-[var(--app-border)] p-4"
+      className="mt-5 space-y-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] p-4 sm:p-5"
     >
-      <h4 className="text-base font-semibold">
-        Approve project plan
-      </h4>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-base font-semibold">
+          Approve project plan
+        </h4>
+        <span className="rounded-md bg-[var(--app-accent-surface)] px-2 py-1 text-xs font-semibold text-[var(--app-accent)]">
+          Human approval required
+        </span>
+      </div>
 
       <p className="text-sm text-[var(--app-muted)]">
         Approval creates actual tasks, subtasks, checklists and dependencies
@@ -217,7 +222,7 @@ export default function PlannerApproval({
         Saved version {draft.currentVersion} · {taskCount} root tasks
       </p>
 
-      <label className="flex items-start gap-3 text-sm">
+      <label className="flex items-start gap-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] p-3 text-sm">
         <input
           type="checkbox"
           checked={confirmed && !disabled}
@@ -249,7 +254,7 @@ export default function PlannerApproval({
           !confirmed ||
           taskCount < 1
         }
-        className={`${buttonClass} text-[var(--app-accent)]`}
+        className={`${buttonClass} border-transparent bg-[var(--app-accent)] font-semibold text-[var(--app-bg)] hover:opacity-90`}
         onClick={() => void approve()}
       >
         {busy ? 'Approving…' : 'Approve and create tasks'}

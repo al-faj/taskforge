@@ -213,3 +213,19 @@
   outline: 2px solid var(--app-accent);
   outline-offset: 3px;
 }
+
+
+/* AI Planner priority badges */
+:root, :root[data-theme='light'] {
+  --planner-priority-low: #047857;
+  --planner-priority-medium: #0369a1;
+  --planner-priority-high: #92400e;
+  --planner-priority-urgent: #be123c;
+}
+
+:root[data-theme='dark'] {
+  --planner-priority-low: #6ee7b7;
+  --planner-priority-medium: #7dd3fc;
+  --planner-priority-high: #fcd34d;
+  --planner-priority-urgent: #fda4af;
+}
