@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ProjectAnalyticsPanel } from './AnalyticsPanels'
 import { validateOptionalText, validateRequiredText } from '../utils/validation'
+import { AI_PLANNER_ENABLED } from '../features/ai-planner/feature'
 import './workspace-pages.css'
 
 const MY_ORGANIZATIONS = gql`
@@ -1221,6 +1222,14 @@ export default function Projects() {
                             <p className="mt-2 text-[11px] font-medium tracking-wide text-zinc-600 md:hidden">
                               Created {formatDate(project.createdAt)}
                             </p>
+                            {AI_PLANNER_ENABLED && canManageTeam && project.status === 'ACTIVE' && (
+                              <Link
+                                to={`/projects/${selectedOrganizationId}/${project.id}/ai-planner`}
+                                className="mr-4 mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300"
+                              >
+                                Plan with AI
+                              </Link>
+                            )}
                             {canManageTeam && (
                               <button type="button" onClick={() => setMembersProject(project)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300">
                                 <Icon name="users" size={14} /> Project Team

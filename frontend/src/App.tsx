@@ -20,6 +20,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Projects = lazy(() => import('./pages/Projects'))
+const AiPlanner = lazy(() => import('./pages/AiPlanner'))
 const Members = lazy(() => import('./pages/Members'))
 const AcceptInvitation = lazy(() => import('./pages/AcceptInvitation'))
 const Inbox = lazy(() => import('./pages/Inbox'))
@@ -58,7 +59,9 @@ function DocumentTitle() {
       '/register': 'Create account | TaskForge',
       '/accept-invitation': 'Join your team | TaskForge',
     }
-    document.title = titles[pathname] ?? 'TaskForge'
+    document.title = pathname.startsWith('/projects/') && pathname.endsWith('/ai-planner') && pathname.split('/').length === 5
+      ? 'AI Planner | TaskForge'
+      : titles[pathname] ?? 'TaskForge'
   }, [pathname])
   return null
 }
@@ -170,6 +173,17 @@ function AppRoutes() {
             <ProtectedRoute>
               <AppLayout>
                 <Projects />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/projects/:organizationId/:projectId/ai-planner"
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <AiPlanner />
               </AppLayout>
             </ProtectedRoute>
           }

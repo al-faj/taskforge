@@ -80,7 +80,11 @@ async function bootstrap() {
   app.useGlobalPipes(new SafeValidationPipe({ whitelist: true }));
 
   const port = config.get<number>('PORT', 3000);
-  const host = realDemo ? config.getOrThrow<string>('AI_N8N_LOCAL_BIND_HOST') : '0.0.0.0';
+  const host = realDemo
+    ? config.getOrThrow<string>('AI_N8N_LOCAL_BIND_HOST')
+    : process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'
+      ? '127.0.0.1'
+      : '0.0.0.0';
 
   logger.log({
     event: 'api.startup.listening',
