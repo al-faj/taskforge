@@ -1,6 +1,7 @@
 # Secure Deployment Guide
 
 Start with the [hosting plan, exact input list and release checklist](release.md).
+The existing Render Free service has its own [deployment guide](render-free.md).
 Use the production manifest below for a release. The root Compose file and
 guarded staging stack are for local development and verification.
 

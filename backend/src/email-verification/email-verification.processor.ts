@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { validateSync } from 'class-validator';
+import { runtimeTuning } from '../config/runtime-tuning.js';
 import { ForgotPasswordInput } from '../auth/dto/password-recovery.input.js';
 import {
   EMAIL_VERIFICATION_QUEUE,
@@ -11,6 +12,8 @@ import { EmailVerificationService } from './email-verification.service.js';
 
 @Processor(EMAIL_VERIFICATION_QUEUE, {
   concurrency: 2,
+  drainDelay: runtimeTuning.workerDrainDelaySeconds,
+  stalledInterval: runtimeTuning.workerStalledIntervalMs,
   limiter: {
     max: 20,
     duration: 60_000,

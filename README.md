@@ -155,7 +155,10 @@ local Docker images, a development-mode API and two synthetic organizations.
 
 ## Production deployment
 
-Start with the [hosting plan, configuration and release checklist](docs/release.md).
+For the existing zero-cost Render, Neon and Upstash setup, use the
+[Render Free deployment guide](docs/render-free.md).
+
+For a self-hosted release, see the [Compose hosting plan and checklist](docs/release.md).
 The [production manifest](deploy/production/compose.yaml) runs the frontend,
 API and persistent BullMQ worker. Provision the TLS proxy, PostgreSQL 18 with
 pgvector, authenticated Redis with TLS and Brevo separately. The root Compose
