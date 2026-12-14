@@ -1,6 +1,7 @@
 import { Field, ID, InputType, Int } from '@nestjs/graphql';
 import { AiPlanningJobAction } from '@prisma/client';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   Max,
@@ -103,6 +104,10 @@ export class ListAiPlanningDraftsInput {
 
 @InputType()
 export class RequestAiPlanningJobInput {
+  @Field(() => Boolean)
+  @IsBoolean()
+  privacyAcknowledged!: boolean;
+
   @Field(() => ID)
   @IsUUID()
   organizationId!: string;

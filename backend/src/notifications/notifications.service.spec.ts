@@ -13,6 +13,22 @@ const USER = 'user-1';
 const OTHER_USER = 'user-2';
 const TASK = 'task-1';
 
+const adminContexts = () => ({ OR: [
+  { taskId: { not: null }, task: { deletedAt: null } },
+  { generalMessageId: { not: null }, generalMessage: { deletedAt: null, project: { organizationId: ORG, status: 'ACTIVE' } } },
+  { announcementId: { not: null }, announcement: { deletedAt: null, project: { organizationId: ORG, status: 'ACTIVE' } } },
+] });
+
+const employeeContexts = () => ({ OR: [
+  { taskId: { not: null }, task: { deletedAt: null, project: { members: { some: { userId: USER, organizationId: ORG } } } } },
+  { generalMessageId: { not: null }, generalMessage: { deletedAt: null, project: {
+    organizationId: ORG, status: 'ACTIVE', members: { some: { userId: USER, organizationId: ORG } },
+  } } },
+  { announcementId: { not: null }, announcement: { deletedAt: null, project: {
+    organizationId: ORG, status: 'ACTIVE', members: { some: { userId: USER, organizationId: ORG } },
+  } } },
+] });
+
 function setup() {
   const prisma = {
     organizationMember: {
@@ -68,7 +84,7 @@ describe('NotificationsService', () => {
       expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({
         where: expect.objectContaining({
           recipientId: USER,
-          OR: [{ organizationId: ORG, task: { deletedAt: null } }],
+          OR: [{ organizationId: ORG, ...adminContexts() }],
         }),
         select: { id: true, createdAt: true }, take: 50,
       }));
@@ -86,9 +102,7 @@ describe('NotificationsService', () => {
       prisma.organizationMember.findMany.mockResolvedValue([{ organizationId: ORG, role: Role.EMPLOYEE }]);
       await service.streamChanges(USER, { createdAt: new Date(), id: '' });
       expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({
-        where: expect.objectContaining({ OR: [{ organizationId: ORG,
-          task: { deletedAt: null, project: { members: { some: { userId: USER, organizationId: ORG } } } },
-        }] }),
+        where: expect.objectContaining({ OR: [{ organizationId: ORG, ...employeeContexts() }] }),
       }));
     });
   });
@@ -152,7 +166,7 @@ describe('NotificationsService', () => {
 
       expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({
         where: expect.objectContaining({
-          task: { deletedAt: null, project: { members: { some: { userId: USER, organizationId: ORG } } } },
+          AND: expect.arrayContaining([employeeContexts()]),
         }),
       }));
     });
@@ -179,7 +193,7 @@ describe('NotificationsService', () => {
         where: {
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
+          AND: [adminContexts()],
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 11,
@@ -217,13 +231,15 @@ describe('NotificationsService', () => {
         where: {
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
-          OR: [
-            { createdAt: { lt: new Date('2026-10-20T10:00:00.000Z') } },
-            {
-              createdAt: new Date('2026-10-20T10:00:00.000Z'),
-              id: { lt: 'notification-5' },
-            },
+          AND: [
+            adminContexts(),
+            { OR: [
+              { createdAt: { lt: new Date('2026-10-20T10:00:00.000Z') } },
+              {
+                createdAt: new Date('2026-10-20T10:00:00.000Z'),
+                id: { lt: 'notification-5' },
+              },
+            ] },
           ],
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -288,7 +304,7 @@ describe('NotificationsService', () => {
         where: {
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
+          ...adminContexts(),
           readAt: null,
         },
       });
@@ -320,7 +336,7 @@ describe('NotificationsService', () => {
           id: 'notification-1',
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
+          ...adminContexts(),
           readAt: null,
         },
         data: {
@@ -346,7 +362,7 @@ describe('NotificationsService', () => {
           id: 'notification-1',
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
+          ...adminContexts(),
         },
         select: { id: true },
       });
@@ -398,7 +414,7 @@ describe('NotificationsService', () => {
         where: {
           recipientId: USER,
           organizationId: ORG,
-          task: { deletedAt: null },
+          ...adminContexts(),
           readAt: null,
         },
         data: {

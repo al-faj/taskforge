@@ -20,6 +20,8 @@ const PROJECT = 'project-1';
 function setup(role: Role | null = Role.ADMIN) {
   const tx = {
     taskComment: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findUnique: vi.fn().mockResolvedValue({ authorId: USER }),
       create: vi.fn().mockImplementation(async ({ data }) => ({
         id: 'comment-1',
         ...data,
@@ -36,6 +38,9 @@ function setup(role: Role | null = Role.ADMIN) {
     },
     organizationMember: {
       findUnique: vi.fn().mockResolvedValue({ userId: USER }),
+    },
+    taskCommentModerationEvent: {
+      create: vi.fn().mockResolvedValue({ id: 'event-1' }),
     },
     notification: {
       create: vi.fn().mockResolvedValue({ id: 'notification-1' }),
@@ -63,6 +68,11 @@ function setup(role: Role | null = Role.ADMIN) {
     },
     projectMember: {
       findUnique: vi.fn().mockResolvedValue({ id: 'project-member-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    taskCommentReport: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'report-1' }),
     },
     taskComment: {
       create: vi.fn().mockImplementation(async ({ data }) => ({
@@ -325,10 +335,11 @@ describe('TaskCommentsService', () => {
 
       const expected = comments.map((comment) => ({
         ...comment,
+        mentionedUserIds: [],
         author,
       }));
 
-      prisma.taskComment.findMany.mockResolvedValue(comments);
+      prisma.taskComment.findMany.mockResolvedValue([...comments].reverse());
 
       await expect(
         service.findByTask(USER, {
@@ -338,13 +349,14 @@ describe('TaskCommentsService', () => {
         }),
       ).resolves.toEqual({
         items: expected,
+        parents: [],
         nextCursor: null,
         hasMore: false,
       });
 
       expect(prisma.taskComment.findMany).toHaveBeenCalledWith({
         where: { organizationId: ORG, taskId: TASK },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 11,
         include: {
           author: {
@@ -360,6 +372,24 @@ describe('TaskCommentsService', () => {
           },
         },
       });
+    });
+
+    it('resolves off-page reply roots with authorized scope and redacts deleted parents', async () => {
+      const { service, prisma } = setup();
+      const author = { id: USER, name: 'Demo Owner', createdAt: new Date('2026-01-01') };
+      const reply = { id: 'reply-1', parentId: 'root-1', content: 'Reply',
+        author: { user: author }, mentionedUserIds: [], deletedAt: null };
+      const parent = { id: 'root-1', parentId: null, content: 'Secret removed text',
+        author: { user: author }, mentionedUserIds: [USER], deletedAt: new Date('2026-01-02') };
+      prisma.taskComment.findMany.mockResolvedValueOnce([reply]).mockResolvedValueOnce([parent]);
+      const result = await service.findByTask(USER, { organizationId: ORG, taskId: TASK, first: 10 });
+      expect(result.parents).toHaveLength(1);
+      expect(result.parents[0].content).toBe('[Comment removed]');
+      expect(result.parents[0].mentionedUserIds).toEqual([]);
+      expect(result.parents[0].author).toEqual(author);
+      expect(prisma.taskComment.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        where: { id: { in: ['root-1'] }, organizationId: ORG, taskId: TASK, parentId: null },
+      }));
     });
 
     it('rejects a user who is not an organization member', async () => {
@@ -475,11 +505,11 @@ describe('TaskCommentsService', () => {
             organizationId: ORG,
             taskId: TASK,
             OR: [
-              { createdAt: { gt: timestamp } },
-              { createdAt: timestamp, id: { gt: 'comment-1' } },
+              { createdAt: { lt: timestamp } },
+              { createdAt: timestamp, id: { lt: 'comment-1' } },
             ],
           },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 3,
         }),
       );
@@ -567,8 +597,8 @@ describe('TaskCommentsService', () => {
       });
 
       expect(result.items.map((comment) => comment.id)).toEqual([
-        'comment-2',
         'comment-3',
+        'comment-2',
       ]);
 
       expect(prisma.taskComment.findMany).toHaveBeenCalledWith(
@@ -577,11 +607,11 @@ describe('TaskCommentsService', () => {
             organizationId: ORG,
             taskId: TASK,
             OR: [
-              { createdAt: { gt: timestamp } },
-              { createdAt: timestamp, id: { gt: 'comment-1' } },
+              { createdAt: { lt: timestamp } },
+              { createdAt: timestamp, id: { lt: 'comment-1' } },
             ],
           },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 3,
         }),
       );
@@ -737,21 +767,19 @@ describe('TaskCommentsService', () => {
     const deleteArgs = [USER, ORG, TASK, 'comment-1'] as const;
 
     it('deletes own comment and returns true', async () => {
-      const { service, prisma } = setup();
+      const { service, prisma, tx } = setup();
 
       await expect(service.delete(...deleteArgs)).resolves.toBe(true);
 
-      expect(prisma.taskComment.delete).toHaveBeenCalledWith({
-        where: {
-          id: 'comment-1',
-          organizationId: 'org-1',
-          taskId: 'task-1',
-        },
-      });
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(tx.taskComment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'comment-1', organizationId: ORG, taskId: TASK, deletedAt: null },
+        data: expect.objectContaining({ deletedById: USER, pinnedAt: null }),
+      }));
     });
 
     it('allows an ADMIN to delete another user’s comment', async () => {
-      const { service, prisma } = setup(Role.ADMIN);
+      const { service, prisma, tx } = setup(Role.ADMIN);
       prisma.taskComment.findFirst.mockResolvedValue({
         id: 'comment-1',
         organizationId: ORG,
@@ -765,13 +793,11 @@ describe('TaskCommentsService', () => {
 
       await expect(service.delete(...deleteArgs)).resolves.toBe(true);
 
-      expect(prisma.taskComment.delete).toHaveBeenCalledWith({
-        where: {
-          id: 'comment-1',
-          organizationId: 'org-1',
-          taskId: 'task-1',
-        },
-      });
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(tx.taskComment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'comment-1', organizationId: ORG, taskId: TASK, deletedAt: null },
+        data: expect.objectContaining({ deletedById: USER, pinnedAt: null }),
+      }));
       expect(prisma.projectMember.findUnique).not.toHaveBeenCalled();
     });
 
@@ -790,7 +816,7 @@ describe('TaskCommentsService', () => {
 
       await expect(service.delete(...deleteArgs)).resolves.toBe(true);
 
-      expect(prisma.taskComment.delete).toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalled();
     });
 
     it('does not allow an EMPLOYEE to delete another user’s comment', async () => {
@@ -810,7 +836,7 @@ describe('TaskCommentsService', () => {
         'You can only modify your own comments',
       );
 
-      expect(prisma.taskComment.delete).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('requires project membership for an EMPLOYEE deleting their own comment', async () => {
@@ -821,7 +847,7 @@ describe('TaskCommentsService', () => {
         'You must be a project member to access task comments',
       );
 
-      expect(prisma.taskComment.delete).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('rejects deletion in an archived project', async () => {
@@ -841,7 +867,7 @@ describe('TaskCommentsService', () => {
         'Cannot modify comments in an archived project',
       );
 
-      expect(prisma.taskComment.delete).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('returns not found for a comment outside the requested scope', async () => {
@@ -852,7 +878,43 @@ describe('TaskCommentsService', () => {
         NotFoundException,
       );
 
-      expect(prisma.taskComment.delete).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
+  });
+});
+
+
+describe('TaskForge discussion collaboration security', () => {
+  it('restricts manager moderation to their own projects', async () => {
+    const { service, prisma } = setup(Role.MANAGER);
+    prisma.projectMember.findUnique.mockResolvedValue(null);
+    await expect(service.delete(USER, ORG, TASK, 'comment-1'))
+      .rejects.toThrow(ForbiddenException);
+  });
+
+  it('prevents employees from pinning comments', async () => {
+    const { service } = setup(Role.EMPLOYEE);
+    await expect(service.setPinned(USER, ORG, TASK, 'comment-1', true))
+      .rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects replies to deleted parents', async () => {
+    const { service, prisma } = setup();
+    prisma.taskComment.findFirst.mockResolvedValueOnce(null);
+    await expect(service.create(USER, { ...input, parentId: 'comment-deleted' }))
+      .rejects.toThrow('Reply must target a live root comment');
+  });
+
+  it('rejects mentions that are outside the project', async () => {
+    const { service, prisma } = setup();
+    prisma.projectMember.findMany.mockResolvedValue([]);
+    await expect(service.create(USER, { ...input, mentionedUserIds: ['other-user'] }))
+      .rejects.toThrow('Mentions must be project members');
+  });
+
+  it('rejects a report with an insufficient reason', async () => {
+    const { service } = setup();
+    await expect(service.report(USER, ORG, TASK, 'comment-1', 'bad'))
+      .rejects.toThrow(BadRequestException);
   });
 });

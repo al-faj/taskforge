@@ -1,4 +1,6 @@
+import { TaskStatusDonut, MemberWorkloadBars, AnalyticsActivityTimeline } from './DashboardVisuals'
 import { useState } from 'react'
+import { useAvatarDirectory } from '../components/avatar-directory'
 import { useQuery } from '@apollo/client/react'
 import { EMPLOYEE_ANALYTICS, PROJECT_ANALYTICS } from './analytics.graphql'
 
@@ -15,7 +17,7 @@ type ProjectData = {
     statusDistribution: { status: string; count: number }[]
     overdueTasks: number; health: string
     memberWorkload: { userId: string; name: string | null; assigned: number; completed: number; overdue: number }[]
-    recentActivity: { taskId: string; type: string; actorName: string | null; createdAt: string }[]
+    recentActivity: { taskId: string; type: string; actorName: string | null; actorId?: string | null; createdAt: string }[]
   }
 }
 
@@ -40,7 +42,7 @@ export function EmployeeAnalyticsPanel({ organizationId, employeeId, projectId, 
     {value && <>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         {[['Assigned', value.assigned], ['Completed', value.completed], ['Pending', value.pending], ['In progress', value.inProgress], ['Overdue', value.overdue], ['On time', value.onTimeCompleted], ['Late', value.lateCompleted], ['Timing unknown', value.timingUnknown]].map(([label, count]) =>
-          <div key={label} className="analytics-stat rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-xs text-zinc-500">{label}</p><p className="mt-1 text-xl text-white">{count}</p></div>)}
+          <div data-metric={label} key={label} className="analytics-stat rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-xs text-zinc-500">{label}</p><p className="mt-1 text-xl text-white">{count}</p></div>)}
       </div>
       <p className="mt-4 text-sm text-zinc-300">Completion rate: {value.completionRate}%</p>
       <ProgressBar percent={value.completionRate} label="Employee completion rate" />
@@ -50,10 +52,11 @@ export function EmployeeAnalyticsPanel({ organizationId, employeeId, projectId, 
   </section>
 }
 
-export function ProjectAnalyticsPanel({ organizationId, projectId, canViewMembers = false }: {
-  organizationId: string; projectId: string; canViewMembers?: boolean
+export function ProjectAnalyticsPanel({ organizationId, projectId, canViewMembers = false, viewerId }: {
+  organizationId: string; projectId: string; canViewMembers?: boolean; viewerId?: string
 }) {
   const [employeeId, setEmployeeId] = useState('')
+  const avatarDirectory = useAvatarDirectory(organizationId, viewerId)
   const { data, loading, error, refetch } = useQuery<ProjectData>(PROJECT_ANALYTICS, {
     variables: { input: { organizationId, projectId } }, skip: !organizationId || !projectId, fetchPolicy: 'cache-and-network',
   })
@@ -66,12 +69,16 @@ export function ProjectAnalyticsPanel({ organizationId, projectId, canViewMember
       <div className="mt-4 flex items-center justify-between text-sm text-zinc-300"><span>{value.progress.taskCount} root tasks · {value.health.replace('_', ' ').toLowerCase()}</span><span>{value.progress.percent}%</span></div>
       <ProgressBar percent={value.progress.percent} label="Project progress" />
       <p className="mt-3 text-xs text-zinc-500">Progress averages root tasks. Completed tasks count as 100%; otherwise nonempty checklist and subtask percentages share equal weight. An overdue work item marks the project at risk.</p>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Task status</h4><ul className="mt-2 space-y-1 text-sm text-zinc-300">{value.statusDistribution.map((item) => <li key={item.status} className="flex justify-between"><span>{item.status.replace('_', ' ').toLowerCase()}</span><span>{item.count}</span></li>)}</ul><p className="mt-2 text-xs text-rose-300">{value.overdueTasks} overdue work items</p></div>
-        <div><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Member workload</h4><ul className="mt-2 space-y-1 text-sm text-zinc-300">{value.memberWorkload.map((item) => <li key={item.userId} className="flex justify-between gap-2"><span className="truncate">{item.name ?? 'Former member'}</span><span>{item.completed}/{item.assigned} · {item.overdue} overdue</span>{canViewMembers && <button type="button" onClick={() => setEmployeeId(item.userId)} className="text-teal-400 underline">Details</button>}</li>)}</ul></div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 tf-project-chart-grid">
+        <div className="tf-project-chart-card"><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Task status</h4><TaskStatusDonut items={value.statusDistribution} /><p className="tf-overdue-indicator" data-clear={value.overdueTasks === 0}>{value.overdueTasks} overdue work items</p></div>
+        <div className="tf-project-chart-card"><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Member workload</h4><MemberWorkloadBars members={value.memberWorkload} directory={!loading && !error ? avatarDirectory : undefined} />
+      {canViewMembers && (<div className="tf-member-inspection">
+        <h4>Inspect member analytics</h4>
+        <ul className="mt-2 space-y-1 text-sm text-zinc-300">{value.memberWorkload.map((item) => <li key={item.userId} className="flex justify-between gap-2"><span className="truncate">{item.name ?? 'Former member'}</span><span>{item.completed}/{item.assigned} · {item.overdue} overdue</span>{canViewMembers && <button type="button" onClick={() => setEmployeeId(item.userId)} className="text-teal-400 underline">Details</button>}</li>)}</ul>
+      </div>)}</div>
       </div>
       {canViewMembers && employeeId && <div className="mt-5"><EmployeeAnalyticsPanel organizationId={organizationId} employeeId={employeeId} projectId={projectId} title="Member analytics" /></div>}
-      <div className="mt-5"><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Recent activity</h4>{value.recentActivity.length ? <ul className="mt-2 space-y-2 text-sm text-zinc-300">{value.recentActivity.map((item, index) => <li key={`${item.taskId}-${item.createdAt}-${index}`} className="flex flex-wrap justify-between gap-2"><span>{item.actorName ?? 'Former member'} · {item.type.replaceAll('_', ' ').toLowerCase()}</span><time dateTime={item.createdAt} className="text-zinc-500">{new Date(item.createdAt).toLocaleString()}</time></li>)}</ul> : <p className="mt-2 text-sm text-zinc-500">No recent activity.</p>}</div>
+      <div className="mt-5 tf-project-activity"><h4 className="text-xs font-medium uppercase tracking-widest text-zinc-500">Recent activity</h4>{value.recentActivity.length ? <AnalyticsActivityTimeline activities={value.recentActivity} directory={!loading && !error ? avatarDirectory : undefined} /> : <p className="mt-2 text-sm text-zinc-500">No recent activity.</p>}</div>
     </>}
   </section>
 }

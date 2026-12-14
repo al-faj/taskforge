@@ -1,3 +1,4 @@
+import { processWorkflowTaskEvent } from '../workflow-automation/workflow-engine.js';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
@@ -47,6 +48,17 @@ export class QueuesProcessor extends WorkerHost {
 
       case 'task-event': {
         const data = job.data as TaskEventPayload;
+
+        if (process.env.WORKFLOW_AUTOMATION_ENABLED === 'true') {
+          try {
+            await processWorkflowTaskEvent(this.prisma, data);
+          } catch {
+            // Do not expose database records or task content
+            // through worker logs or persisted BullMQ errors.
+            throw new Error('Workflow execution failed');
+          }
+        }
+
         this.logger.log({
           event: 'queue.task_event.processed',
           message: 'Task event processed',

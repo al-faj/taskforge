@@ -63,6 +63,10 @@ for (const key of [
   'AiPlanningJobStatus',
   'AiPlanningDraftStatus',
   'AiQuotaReservationStatus',
+  'GitHubInstallationStatus',
+  'GitHubRepositoryStatus',
+  'GitHubAccountType',
+  'GitHubRepositorySelection',
 ]) {
   if (!actual[key] ||
       JSON.stringify(actual[key]) !== JSON.stringify(expected[key])) {

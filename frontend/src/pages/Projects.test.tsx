@@ -1,3 +1,4 @@
+import type { SearchTarget } from '../lib/search-target'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { gql } from '@apollo/client'
@@ -15,6 +16,7 @@ const organizationMembers = gql`query OrganizationMembers($organizationId: ID!) 
 }`
 const projects = gql`query OrganizationProjects($organizationId: ID!, $includeArchived: Boolean!) {
   projects(organizationId: $organizationId, includeArchived: $includeArchived) {
+    organizationId
     id name description status createdAt updatedAt
   }
 }`
@@ -24,7 +26,7 @@ const projectMembers = gql`query ProjectMembers($organizationId: ID!, $projectId
   }
 }`
 
-function show(role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE', projectRows = [{ id: 'project-1', name: 'Launch', description: null, status: 'ACTIVE', createdAt: '2026-11-20T00:00:00Z', updatedAt: '2026-11-20T00:00:00Z' }]) {
+function show(role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE', projectRows = [{ id: 'project-1', name: 'Launch', description: null, status: 'ACTIVE', createdAt: '2026-11-20T00:00:00Z', updatedAt: '2026-11-20T00:00:00Z' }], searchTarget?: SearchTarget) {
   const members = [
     { id: 'member-1', role, user: { id: 'user-1', name: 'Alex', email: 'alex@example.test' } },
     { id: 'member-2', role: 'ADMIN', user: { id: 'admin-1', name: 'Admin User', email: 'admin@example.test' } },
@@ -39,20 +41,47 @@ function show(role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE', projectRows = [{ id: 'proj
   const mocks = [
     { request: { query: organizations }, result: { data: { myOrganizations: [{ id: 'org-1', name: 'QA Org', slug: 'qa-org' }] } } },
     { request: { query: organizationMembers, variables: { organizationId: 'org-1' } }, result: { data: { organizationMembers: members } } },
-    { request: { query: projects, variables: { organizationId: 'org-1', includeArchived: true } }, result: { data: { projects: projectRows } } },
+    { request: { query: projects, variables: { organizationId: 'org-1', includeArchived: true } }, result: { data: { projects: projectRows.map(project => ({
+      ...project,
+      organizationId: 'org-1',
+    })) } } },
     { request: { query: projectMembers, variables: { organizationId: 'org-1', projectId: 'project-1' } }, result: { data: { projectMembers: team } } },
   ]
-  return render(<MemoryRouter><MockedProvider mocks={mocks}><Projects /></MockedProvider></MemoryRouter>)
+  return render(<MemoryRouter><MockedProvider mocks={mocks}><Projects searchTarget={searchTarget} /></MockedProvider></MemoryRouter>)
 }
 
 describe('Project Team controls', () => {
   it('lets a manager open an authorized team and select only existing employees', async () => {
     show('MANAGER')
     fireEvent.click(await screen.findByRole('button', { name: 'Project Team' }))
-    expect(await screen.findByRole('dialog', { name: 'Project Team for Launch' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Project Team for Launch' })).toHaveAttribute('data-tf-project-dialog', 'team')
+    expect(screen.getByRole('button', { name: 'Close project team' })).toBeInTheDocument()
     expect(await screen.findByRole('option', { name: 'Available Employee (EMPLOYEE)' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Admin User|Other Manager|On Team/ })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1)
+  })
+
+  it('renders an avatar fallback for every project team member', async () => {
+    show('ADMIN')
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Project Team',
+    }))
+
+    await screen.findByText('On Team')
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Project Team for Launch',
+    })
+
+    const avatars = dialog.querySelectorAll('[data-project-member-avatar]')
+
+    expect(avatars).toHaveLength(2)
+
+    for (const avatar of avatars) {
+      expect(avatar.textContent?.trim()).toBeTruthy()
+      expect(avatar.querySelector('img')).not.toBeInTheDocument()
+    }
   })
 
   it('allows an admin to appoint an existing manager through Project Team', async () => {
@@ -74,10 +103,68 @@ describe('Project Team controls', () => {
       { id: 'project-2', name: 'Legacy', description: null, status: 'ARCHIVED', createdAt: '2026-11-19T00:00:00Z', updatedAt: '2026-11-19T00:00:00Z' },
     ])
     expect(await screen.findByRole('heading', { name: 'Launch' })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter projects by status' }), { target: { value: 'ARCHIVED' } })
+    const statusFilter = screen.getByRole('combobox', { name: 'Filter projects by status' })
+
+    fireEvent.click(statusFilter)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+    fireEvent.keyDown(statusFilter, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+    fireEvent.click(statusFilter)
+    fireEvent.click(screen.getByRole('option', { name: 'Archived' }))
     expect(screen.queryByRole('heading', { name: 'Launch' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Legacy' })).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'missing' } })
     expect(screen.queryByRole('heading', { name: 'Legacy' })).not.toBeInTheDocument()
+  })
+})
+
+
+describe('Project search destination', () => {
+  it('shows the exact selected project and excludes other projects', async () => {
+    show('ADMIN', [
+      {
+        id: 'project-1',
+        name: 'Launch',
+        description: null,
+        status: 'ACTIVE',
+        createdAt: '2026-11-20T00:00:00Z',
+        updatedAt: '2026-11-20T00:00:00Z',
+      },
+      {
+        id: 'project-2',
+        name: 'Another project',
+        description: null,
+        status: 'ACTIVE',
+        createdAt: '2026-11-20T00:00:00Z',
+        updatedAt: '2026-11-20T00:00:00Z',
+      },
+    ], {
+      kind: 'projects',
+      organizationId: 'org-1',
+      id: 'project-1',
+    })
+
+    expect(await screen.findByRole('heading', {
+      name: 'Launch',
+    })).toBeInTheDocument()
+
+    expect(screen.queryByRole('heading', {
+      name: 'Another project',
+    })).not.toBeInTheDocument()
+  })
+})
+
+
+describe('Project dialog presentation', () => {
+  it('opens and closes the compact create form without changing workspace state', async () => {
+    show('ADMIN')
+    fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+    const dialog = screen.getByRole('dialog', { name: 'Create a project' })
+    expect(dialog).toHaveAttribute('data-tf-project-dialog', 'form')
+    fireEvent.click(screen.getByRole('button', { name: 'Close project form' }))
+    expect(screen.queryByRole('dialog', { name: 'Create a project' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Launch' })).toBeInTheDocument()
   })
 })

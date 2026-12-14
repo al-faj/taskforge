@@ -17,6 +17,7 @@ import {
   setTokens,
 } from '../lib/auth-tokens'
 import { getRefreshedUser, pendingRotatedToken, refreshSession } from '../lib/session-refresh'
+import { clearAttempt as clearGitHubAttempt } from '../features/github/github-oauth'
 
 export type User = {
   id: string
@@ -90,6 +91,8 @@ const LOGOUT_MUTATION = gql`
 export type AuthContextValue = {  user: User | null
   isAuthenticated: boolean
   isInitializing: boolean
+  sessionRecoveryRequired: boolean
+  retrySessionRestore: () => void
   login: (email: string, password: string) => Promise<void>
   register: (
     name: string,
@@ -104,24 +107,37 @@ export type AuthContextValue = {  user: User | null
     invitationToken: string,
   ) => Promise<void>
   logout: () => Promise<void>
+  applyProfile: (profile: User, version: number) => void
   refreshAccessToken: () => Promise<boolean>
   sessionExpired: boolean
 }
 
 
 // Share one refresh request across StrictMode effect executions.
-let restoreSessionPromise: Promise<User | null> | null = null
+type RestoreResult = {
+  user: User | null
+  unavailable: boolean
+}
+
+let restoreSessionPromise: Promise<RestoreResult> | null = null
 let restoreVersion = -1
 
-function restoreSession(): Promise<User | null> {
+function restoreSession(): Promise<RestoreResult> {
   if (restoreSessionPromise && restoreVersion === getSessionVersion()) {
     return restoreSessionPromise
   }
 
-  if (!getRefreshToken()) return Promise.resolve(null)
+  if (!getRefreshToken()) {
+    return Promise.resolve({ user: null, unavailable: false })
+  }
   const version = getSessionVersion()
   restoreVersion = version
-  restoreSessionPromise = refreshSession(version).then(outcome => outcome === 'success' && getSessionVersion() === version ? getRefreshedUser() : null)
+  restoreSessionPromise = refreshSession(version).then<RestoreResult>(outcome => ({
+    user: outcome === 'success' && getSessionVersion() === version
+      ? getRefreshedUser()
+      : null,
+    unavailable: outcome === 'unavailable' && getSessionVersion() === version,
+  }))
     .finally(() => { if (restoreVersion === version) restoreSessionPromise = null })
 
   return restoreSessionPromise
@@ -131,6 +147,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [sessionRecoveryRequired, setSessionRecoveryRequired] = useState(false)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
 
   const [runLogin] = useMutation<LoginResult>(LOGIN_MUTATION)
   const [runRegister] = useMutation<RegisterResult>(REGISTER_MUTATION)
@@ -145,13 +163,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const version = getSessionVersion()
 
     void restoreSession()
-      .then((payload) => {
+      .then((result) => {
         if (active && version === getSessionVersion()) {
-          setUser(payload)
+          setUser(result.user)
+          setSessionRecoveryRequired(
+            result.unavailable && Boolean(getRefreshToken()),
+          )
         }
       })
       .finally(() => {
-        if (active) {
+        if (active && version === getSessionVersion()) {
           setIsInitializing(false)
         }
       })
@@ -159,11 +180,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [restoreAttempt])
+
+  const retrySessionRestore = useCallback(() => {
+    if (!sessionRecoveryRequired) return
+
+    setIsInitializing(true)
+    setSessionRecoveryRequired(false)
+    setRestoreAttempt(attempt => attempt + 1)
+  }, [sessionRecoveryRequired])
 
   useEffect(() => onSessionExpired(() => {
+    clearGitHubAttempt()
     setUser(null)
     setSessionExpired(true)
+    setSessionRecoveryRequired(false)
+    setIsInitializing(false)
     void apolloClient.clearStore()
   }), [])
 
@@ -183,6 +215,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTokens(data.login.accessToken, data.login.refreshToken)
       setUser(data.login.user)
       setSessionExpired(false)
+      setSessionRecoveryRequired(false)
+      setIsInitializing(false)
 
       await apolloClient.clearStore()
     },
@@ -239,10 +273,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const version = getSessionVersion()
     const refreshToken = getRefreshToken()
     const rotatedToken = pendingRotatedToken(version)
+    clearGitHubAttempt()
     clearTokens()
     const logoutVersion = getSessionVersion()
     setUser(null)
     setSessionExpired(false)
+    setSessionRecoveryRequired(false)
+    setIsInitializing(false)
     await apolloClient.clearStore()
 
     try {
@@ -262,12 +299,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAccessToken = useCallback(async () => {
     const version = getSessionVersion()
-    const payload = await restoreSession()
-    if (payload && version === getSessionVersion()) {
-      setUser(payload)
+    const result = await restoreSession()
+    if (result.user && version === getSessionVersion()) {
+      setUser(result.user)
+      setSessionRecoveryRequired(false)
       return true
     }
     return false
+  }, [])
+
+  const applyProfile = useCallback((profile: User, version: number) => {
+    if (version !== getSessionVersion()) return
+
+    setUser(current =>
+      current?.id === profile.id && version === getSessionVersion()
+        ? { ...current, name: profile.name, email: profile.email }
+        : current,
+    )
   }, [])
 
   const value = useMemo(
@@ -280,7 +328,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerWithInvitation,
       logout,
       refreshAccessToken,
+      applyProfile,
       sessionExpired,
+      sessionRecoveryRequired,
+      retrySessionRestore,
     }),
     [
       user,
@@ -290,7 +341,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerWithInvitation,
       logout,
       refreshAccessToken,
+      applyProfile,
       sessionExpired,
+      sessionRecoveryRequired,
+      retrySessionRestore,
     ],
   )
 

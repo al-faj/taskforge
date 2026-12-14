@@ -26,10 +26,12 @@ import {
   AI_PLANNING_PROVIDER,
   type AiPlanningProvider,
 } from './ai-planning-provider.js';
+import { validateProviderDocument } from './ai-planning-provider-validation.js';
 import type { AiPlanningQueuePayload } from './ai-planning-queue.service.js';
 import {
   type PlannerDocument,
   PLANNER_LIMITS,
+  PlannerDocumentValidationError,
   validatePlannerDocument,
 } from './planner-document.js';
 
@@ -431,7 +433,11 @@ export class AiPlanningProcessorService {
         return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
       }
       try {
-        const document = validatePlannerDocument(result.document);
+        const document = validateProviderDocument(
+          claim.action,
+          claim.baseDocument,
+          result.document,
+        );
         if (this.config?.get<string>('AI_PLANNER_PROVIDER') === 'n8n' && (document.tasks.length === 0 || result.model !== AI_N8N_MODEL)) {
           return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
         }
@@ -442,7 +448,16 @@ export class AiPlanningProcessorService {
           inputTokens: result.inputTokens,
           outputTokens: result.outputTokens,
         };
-      } catch {
+      } catch (error) {
+        this.logger.warn({
+          event: 'ai_planner.provider.output_rejected',
+          message: 'AI provider document validation failed',
+          job_id: claim.id,
+          reason_code:
+            error instanceof PlannerDocumentValidationError
+              ? error.reason
+              : 'PROVIDER_DOCUMENT_VALIDATION_FAILED',
+        });
         return { ok: false, errorCode: 'PROVIDER_OUTPUT_INVALID' };
       }
     } catch (error) {

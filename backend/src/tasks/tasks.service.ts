@@ -1,3 +1,4 @@
+import { validateTaskSchedule } from './task-schedule.js';
 import {
   BadRequestException,
   ConflictException,
@@ -377,6 +378,8 @@ export class TasksService {
         throw new BadRequestException('Subtasks cannot have subtasks');
       }
     }
+    validateTaskSchedule(input.startDate, input.dueDate);
+
     const task = await tx.task.create({
       data: {
         organizationId,
@@ -385,6 +388,9 @@ export class TasksService {
         description: input.description?.trim() || null,
         priority: input.priority ?? TaskPriority.MEDIUM,
         dueDate: input.dueDate,
+        ...(input.startDate !== undefined && {
+          startDate: input.startDate,
+        }),
         createdById: userId,
         assigneeId: input.assigneeId,
         ...(parentId ? { parentId } : {}),
@@ -406,6 +412,15 @@ export class TasksService {
           taskId: task.id,
           actorId: userId,
           eventType: 'TASK_CREATED',
+          workflow: {
+            version: 1,
+            projectId: task.projectId,
+            priority: task.priority,
+            assigneeId: task.assigneeId ?? null,
+            previousStatus: null,
+            newStatus: null,
+            alreadyNotified: [],
+          },
           occurredAt,
         },
       },
@@ -543,6 +558,7 @@ export class TasksService {
       priority?: TaskPriority;
       assigneeId?: string | null;
       dueDate?: Date | null;
+      startDate?: Date | null;
     } = {};
 
     if (input.title !== undefined) {
@@ -565,6 +581,17 @@ export class TasksService {
       data.dueDate = input.dueDate;
     }
 
+    if (input.startDate !== undefined) {
+      data.startDate = input.startDate;
+    }
+
+    if (data.startDate !== undefined || data.dueDate !== undefined) {
+      validateTaskSchedule(
+        data.startDate !== undefined ? data.startDate : task.startDate,
+        data.dueDate !== undefined ? data.dueDate : task.dueDate,
+      );
+    }
+
     if (Object.keys(data).length === 0) {
       throw new BadRequestException('Provide at least one field to update');
     }
@@ -580,7 +607,10 @@ export class TasksService {
         ...(data.description !== undefined && { description: task.description }),
         ...(data.priority !== undefined && { priority: task.priority }),
         ...(data.assigneeId !== undefined && { assigneeId: task.assigneeId }),
-        ...(data.dueDate !== undefined && { dueDate: task.dueDate }),
+        ...((data.startDate !== undefined || data.dueDate !== undefined) && {
+          startDate: task.startDate,
+          dueDate: task.dueDate,
+        }),
       };
       let updatedTask;
       try {
@@ -594,6 +624,9 @@ export class TasksService {
 
       const isSubtask = Boolean((task as typeof task & { parentId?: string | null }).parentId);
       const changedFields = [
+        data.startDate !== undefined &&
+        data.startDate?.getTime() !== task.startDate?.getTime()
+          ? 'startDate' : null,
         input.title !== undefined && data.title !== task.title ? 'title' : null,
         input.description !== undefined && data.description !== task.description ? 'description' : null,
       ].filter((field): field is string => field !== null);
@@ -632,6 +665,17 @@ export class TasksService {
               taskId: updatedTask.id,
               actorId: userId,
               eventType: 'TASK_ASSIGNED',
+              workflow: {
+                version: 1,
+                projectId: updatedTask.projectId,
+                priority: null,
+                assigneeId: updatedTask.assigneeId ?? null,
+                previousStatus: null,
+                newStatus: null,
+                alreadyNotified: updatedTask.assigneeId && updatedTask.assigneeId !== userId
+                  ? [updatedTask.assigneeId]
+                  : [],
+              },
               occurredAt,
             },
           },
@@ -729,6 +773,17 @@ export class TasksService {
               taskId: updatedTask.id,
               actorId: userId,
               eventType: 'TASK_ASSIGNED',
+              workflow: {
+                version: 1,
+                projectId: updatedTask.projectId,
+                priority: null,
+                assigneeId: updatedTask.assigneeId ?? null,
+                previousStatus: null,
+                newStatus: null,
+                alreadyNotified: updatedTask.assigneeId && updatedTask.assigneeId !== userId
+                  ? [updatedTask.assigneeId]
+                  : [],
+              },
               occurredAt,
             },
           },
@@ -791,6 +846,15 @@ export class TasksService {
       [TaskStatus.DONE]: [],
     };
 
+    if (
+      input.expectedStatus != null &&
+      input.expectedStatus !== task.status
+    ) {
+      throw new ConflictException(
+        'Task status changed; refresh and try again',
+      );
+    }
+
     if (!allowedTransitions[task.status].includes(status)) {
       throw new BadRequestException('Invalid task status transition');
     }
@@ -851,6 +915,19 @@ export class TasksService {
             taskId: updatedTask.id,
             actorId: userId,
             eventType: 'TASK_STATUS_CHANGED',
+            workflow: {
+              version: 1,
+              projectId: updatedTask.projectId,
+              priority: null,
+              assigneeId: updatedTask.assigneeId ?? null,
+              previousStatus: task.status,
+              newStatus: status,
+              alreadyNotified: [
+                ...(task.createdById !== userId ? [task.createdById] : []),
+                ...(task.status === TaskStatus.IN_REVIEW && task.assigneeId && task.assigneeId !== userId && task.assigneeId !== task.createdById
+                  ? [task.assigneeId] : []),
+              ],
+            },
             occurredAt,
           },
         },

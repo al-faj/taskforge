@@ -1,0 +1,204 @@
+/* TF_DISCUSSIONS_SEAMLESS_SIDEBAR_V7
+ * Seamless app: channel rail reaches the global header; a single, keyboard-
+ * accessible clickable seam collapses the channels (no additional grid gap).
+ * Chat/Project Hub retain independent resize and context tabs.
+ */
+@media (min-width: 1200px) {
+  .tf-discussions-page {
+    --tf-channel-width: 220px;
+    --tf-chat-toolbar-height: 52px;
+  }
+  .tf-discussions-page:has(.tf-discussions-shell--channels-collapsed) {
+    --tf-channel-width: 56px;
+  }
+
+  /* Toolbar is only above Chat + Project Hub, not above Conversations. */
+  html body .tf-discussions-page:has(> .tf-discussions-shell) > .tf-discussions-heading {
+    position: absolute !important;
+    inset: 0 0 auto var(--tf-channel-width) !important;
+    width: auto !important;
+    height: var(--tf-chat-toolbar-height) !important;
+    min-height: var(--tf-chat-toolbar-height) !important;
+    padding: 5px 16px !important;
+    margin: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    background: var(--app-surface);
+    border-left: 0 !important;
+    border-bottom: 1px solid var(--app-border);
+    z-index: 8;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors {
+    width: auto; max-width: 100%;
+    min-width: 0; display: flex; align-items: center; justify-content: flex-end;
+    gap: 8px; margin: 0 0 0 auto;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors select {
+    max-width: 195px;
+  }
+
+  /* Two actual panels with one overlay seam; no separate 12px sidebar track. */
+  html body .tf-discussions-page .tf-discussions-shell,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai,
+  html body .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) {
+    position: relative !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: calc(100dvh - 60px) !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    display: grid !important;
+    grid-template-columns: var(--tf-channel-width) minmax(0, var(--tf-chat-track,52fr)) 8px minmax(0, var(--tf-hub-track,48fr)) !important;
+    grid-template-rows: var(--tf-chat-toolbar-height) minmax(0,1fr) !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+    align-items: stretch;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat:has(> .tf-discussions-main > .tf-general) {
+    grid-template-columns: var(--tf-channel-width) minmax(0,1fr) !important;
+    grid-template-rows: var(--tf-chat-toolbar-height) minmax(0,1fr) !important;
+  }
+
+  /* Conversations begins *at the navbar*, and keeps its own scrolling. */
+  .tf-discussions-page .tf-discussions-shell > .tf-discussions-channels {
+    grid-column: 1 !important;
+    grid-row: 1 / 3 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    min-width: 0;
+    border-right: 0 !important;
+    background: var(--app-surface);
+  }
+  .tf-discussions-page .tf-discussions-channels-top {
+    padding: 14px 15px 13px;
+    border-bottom: 1px solid var(--app-border);
+  }
+  .tf-discussions-page .tf-discussions-channels-top strong {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .tf-discussions-page .tf-discussions-shell > .tf-discussions-main {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    border-left: 0 !important;
+  }
+  /* Remove duplicate 'Project conversation · Task thread' / Forge AI strip.
+     The channel title and the right-side Forge AI tab already supply these. */
+  .tf-discussions-page .tf-discussions-main > .tf-discussions-conversation-actions {
+    display: none !important;
+  }
+  .tf-discussions-page .tf-discussions-shell > .tf-discussions-splitter {
+    display: block;
+    grid-column: 3 !important;
+    grid-row: 2 !important;
+    width: 8px !important;
+    min-width: 8px !important;
+    height: 100%;
+    border: 0 !important;
+    background: transparent !important;
+    z-index: 6;
+  }
+  .tf-discussions-page .tf-discussions-shell > .tf-discussions-hub-region {
+    grid-column: 4 !important;
+    grid-row: 2 !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    border-left: 0 !important;
+  }
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-splitter,
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-hub-region {
+    display: none !important;
+  }
+
+  /* Single seam between Channels and Chat: full-height 1px stroke with a
+     16px clickable hit area overlaying panels, never an extra visual column. */
+  .tf-discussions-page .tf-discussions-shell > .tf-discussions-sidebar-edge {
+    position: absolute !important;
+    display: block !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    inset: 0 auto 0 calc(var(--tf-channel-width) - 8px) !important;
+    width: 16px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    z-index: 12;
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 50% !important;
+    transform: translateX(-50%) !important;
+    width: 1px !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    background: var(--app-border) !important;
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge:hover::before,
+  .tf-discussions-page .tf-discussions-sidebar-edge:focus-visible::before {
+    background: var(--app-accent) !important;
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge > span {
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 19px; height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--app-border);
+    color: var(--app-muted);
+    background: var(--app-surface);
+    font-size: 17px;
+    box-shadow: 0 3px 10px #0002;
+    opacity: .48;
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge:hover > span,
+  .tf-discussions-page .tf-discussions-sidebar-edge:focus-visible > span {
+    opacity: 1; color: var(--app-text);
+    border-color: var(--app-accent);
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge:focus-visible {
+    outline: 2px solid var(--app-focus) !important;
+    outline-offset: -2px !important;
+  }
+
+  /* One fine resize stroke between Chat and Project Hub, not a thick rail. */
+  .tf-discussions-page .tf-discussions-splitter::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 0;
+    transform: translateX(-50%);
+    width: 1px !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    background: var(--app-border) !important;
+  }
+  .tf-discussions-page .tf-discussions-splitter:hover::after,
+  .tf-discussions-page .tf-discussions-splitter:focus-visible::after {
+    background: var(--app-accent) !important;
+  }
+  .tf-discussions-page .tf-discussions-splitter:focus-visible {
+    outline: 2px solid var(--app-focus);
+    outline-offset: -2px;
+  }
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task-list {
+    padding-top: 13px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-discussions-page .tf-discussions-sidebar-edge > span,
+  .tf-discussions-page .tf-discussions-splitter::after {
+    transition: none !important;
+  }
+}

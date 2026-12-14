@@ -100,7 +100,7 @@ describe('AnalyticsService', () => {
     expect(result.health).toBe('AT_RISK');
     expect(result.progress).toEqual({ projectId: project, taskCount: 1, percent: 100 });
     expect(result.memberWorkload).toContainEqual({ userId: employee, name: 'Teammate', assigned: 2, completed: 1, overdue: 1 });
-    expect(result.recentActivity).toEqual([{ taskId: 'task-1', type: 'TASK_CREATED', actorName: 'Teammate', createdAt: old }]);
+    expect(result.recentActivity).toEqual([{ taskId: 'task-1', type: 'TASK_CREATED', actorId: employee, actorName: 'Teammate', createdAt: old }]);
     expect(prisma.taskActivity.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: org, task: { projectId: project, organizationId: org } }, take: 10 }));
   });
 

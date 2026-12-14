@@ -10,6 +10,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 
 describe('InvitationsService.inviteMember', () => {
   const memberFindUnique = vi.fn();
+  const transaction = vi.fn();
   const memberFindFirst = vi.fn();
   const inviteFindFirst = vi.fn();
   const inviteCreate = vi.fn();
@@ -19,6 +20,11 @@ describe('InvitationsService.inviteMember', () => {
   const emailSend = vi.fn();
 
   const prisma = {
+    $transaction: transaction,
+    $queryRaw: async () => {
+      const member = await memberFindUnique();
+      return member ? [member] : [];
+    },
     organizationMember: {
       findUnique: memberFindUnique,
       findFirst: memberFindFirst,
@@ -47,6 +53,7 @@ describe('InvitationsService.inviteMember', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    transaction.mockImplementation((fn: (tx: PrismaService) => Promise<unknown>) => fn(prisma));
 
     configGet.mockImplementation((key: string) => {
       if (key === 'NODE_ENV') return 'development';
@@ -72,6 +79,15 @@ describe('InvitationsService.inviteMember', () => {
     );
 
     service = new InvitationsService(prisma, config, emailService as any);
+  });
+
+  it('does not send email if the transaction fails to commit', async () => {
+    transaction.mockImplementation(async (fn: (tx: PrismaService) => Promise<unknown>) => {
+      await fn(prisma);
+      throw new ConflictException('Concurrent update detected, please retry');
+    });
+    await expect(service.inviteMember('u1', input())).rejects.toBeInstanceOf(ConflictException);
+    expect(emailSend).not.toHaveBeenCalled();
   });
 
   it('ADMIN can invite any role', async () => {

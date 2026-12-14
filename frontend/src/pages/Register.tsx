@@ -1,7 +1,8 @@
+import PasswordInput from '../components/PasswordInput'
+import { AuthShowcase } from '../components/AuthShowcase'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { Logo } from '../components/Logo'
 import {
   validateFullName,
   validateEmail,
@@ -91,12 +92,12 @@ export default function Register() {
         await register(normalizedName, normalizedEmail, password, normalizedOrganization)
       }
 
-      navigate('/login', {
+      navigate('/verify-email', {
         replace: true,
         state: {
           message: isInvitationRegistration
-            ? 'Your account has been created and you have joined the invited organization. Please sign in.'
-            : 'Account created successfully. Please sign in.',
+            ? 'Your account has been created. Verify your email to access the invited organization.'
+            : 'Account created successfully. Please verify your email address.',
         },
       })
     } catch {
@@ -111,18 +112,16 @@ export default function Register() {
   }
 
   return (
-    <main className="auth-page relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050505] px-5 py-10 text-zinc-300 selection:bg-teal-500/30">
+    <main className="auth-page tf-auth-split relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050505] px-5 py-10 text-zinc-300 selection:bg-teal-500/30">
       <div className="bg-grid-pattern absolute inset-0 -z-10" />
       <div className="absolute left-1/2 top-0 -z-10 h-[600px] w-[1000px] -translate-x-1/2 bg-teal-500/10 blur-[150px] animate-float rounded-[100%]" />
       <div className="absolute inset-0 bg-noise -z-10 mix-blend-overlay" />
 
+      <AuthShowcase />
       <section className="w-full max-w-md">
 
         {/* Naya Reusable Logo, Size Bada */}
-        <Link to="/" className="mb-8 flex items-center justify-center gap-3 transition-transform hover:scale-105">
-          <Logo className="size-28" />
-          <span className="text-[24px] font-semibold tracking-tight text-white">TaskForge</span>
-        </Link>
+
 
         <div className="relative overflow-hidden rounded-3xl border border-white/6 bg-[#0a0a0a] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
           <div className="emerald-bg absolute inset-0" />
@@ -212,13 +211,14 @@ type FieldProps = {
 }
 
 function Field({ id, label, value, onChange, placeholder, type = 'text', autoComplete, minLength, maxLength, inputMode, required = true, error }: FieldProps) {
+  const FieldInput = type === 'password' ? PasswordInput : 'input'
   return (
     <div>
       <label htmlFor={id} className="mb-2 block text-[13px] font-medium text-zinc-300">
         {label}
         {required && <span className="ml-1 text-rose-500">*</span>}
       </label>
-      <input
+      <FieldInput
         id={id}
         name={id}
         type={type}

@@ -1,3 +1,4 @@
+import './AiPlannerPremium.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQuery, useMutation } from '@apollo/client/react'
@@ -14,10 +15,12 @@ import {
   CREATE_DRAFT,
   LIST_DRAFTS,
   LIST_JOBS,
+  GET_USAGE,
 } from '../features/ai-planner/ai-planner.graphql'
 import type {
   AiPlanningDraft,
   AiPlanningJob,
+  AiPlanningUsage,
 } from '../features/ai-planner/types'
 import {
   PLANNER_LIMITS,
@@ -111,14 +114,33 @@ function PlannerWorkspace({
     createAiPlanningDraft: AiPlanningDraft
   }>(CREATE_DRAFT)
 
+  const {
+    data: usageData,
+    error: usageError,
+    refetch: refetchUsage,
+  } = useQuery<{ aiPlanningUsage: AiPlanningUsage[] }>(GET_USAGE, {
+    variables: {
+      input: {
+        organizationId,
+        projectId: project.id,
+      },
+    },
+    fetchPolicy: 'no-cache',
+    pollInterval: 60000,
+    notifyOnNetworkStatusChange: false,
+  })
+
   const drafts = data?.aiPlanningDrafts ?? []
   const switchingLocked = createState.loading || drafts.some(
     (draft) => editorStates[draft.id]?.busy || generationStates[draft.id],
   )
 
+  const hasDirtyDrafts = drafts.some(
+    (draft) => editorStates[draft.id]?.dirty,
+  )
+
   const hasUnsavedChanges =
-    requirements.trim().length > 0 ||
-    drafts.some((draft) => editorStates[draft.id]?.dirty)
+    requirements.trim().length > 0 || hasDirtyDrafts
 
   const navigationProtected = hasUnsavedChanges || switchingLocked
 
@@ -226,6 +248,24 @@ function PlannerWorkspace({
     (job) => isActiveJob(job.status),
   )
 
+  const wasProjectBusy = useRef(false)
+
+  useEffect(() => {
+    if (jobsLoading || jobsError || !jobsData) return
+
+    if (wasProjectBusy.current && !projectBusy) {
+      void refetchUsage().catch(() => undefined)
+    }
+
+    wasProjectBusy.current = projectBusy
+  }, [
+    projectBusy,
+    jobsLoading,
+    jobsError,
+    jobsData,
+    refetchUsage,
+  ])
+
   useEffect(() => {
     if (projectBusy && !jobsError) {
       startPolling(2000)
@@ -239,7 +279,13 @@ function PlannerWorkspace({
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (submitting.current || switchingLocked || loading || draftsError) return
+    if (
+      submitting.current ||
+      switchingLocked ||
+      hasDirtyDrafts ||
+      loading ||
+      draftsError
+    ) return
 
     const value = requirements.trim()
 
@@ -293,10 +339,10 @@ function PlannerWorkspace({
   }
 
   return (
-    <main className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
-      <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
+    <main className="tf-planner-page min-h-screen text-[var(--app-text)]">
+      <div className="tf-planner-content mx-auto space-y-5">
 
-        <header>
+        <header className="tf-planner-header">
           <Link
             to="/projects"
             className="cursor-pointer text-sm text-[var(--app-accent)] hover:underline"
@@ -308,11 +354,14 @@ function PlannerWorkspace({
             AI workspace
           </p>
 
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="tf-planner-title mt-2 text-3xl font-semibold tracking-tight">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z" />
+              </svg>
             Plan with AI
           </h1>
 
-          <p className="mt-3 text-sm text-[var(--app-muted)]">
+          <p className="tf-planner-project mt-3">
             {project.name}
           </p>
 
@@ -322,7 +371,7 @@ function PlannerWorkspace({
           </p>
         </header>
 
-        <section className={cardClass}>
+        <section className={`${cardClass} tf-planner-card`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Create a project plan</h2>
@@ -373,7 +422,7 @@ function PlannerWorkspace({
               {[...requirements].length}/3000
             </p>
 
-            <p className="text-xs text-[var(--app-muted)]">
+            <p className="tf-planner-privacy text-xs text-[var(--app-muted)]">
               Do not include passwords, API keys or confidential information.
               Creating a draft does not create actual project tasks.
             </p>
@@ -382,6 +431,7 @@ function PlannerWorkspace({
               type="submit"
               disabled={
                 !requirements.trim() ||
+                hasDirtyDrafts ||
                 switchingLocked ||
                 loading ||
                 Boolean(draftsError)
@@ -391,12 +441,18 @@ function PlannerWorkspace({
               {createState.loading ? 'Creating…' : 'Create planning draft'}
             </button>
 
+            {hasDirtyDrafts && (
+              <p className="text-xs text-[var(--planner-priority-high)]">
+                Save or discard existing plan changes before creating a new draft.
+              </p>
+            )}
+
             {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
             {message && <p role="status" className="text-sm text-[var(--app-accent)]">{message}</p>}
           </form>
         </section>
 
-        <section className={cardClass}>
+        <section className={`${cardClass} tf-planner-card`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">Planning drafts</h2>
             <span className="text-xs text-[var(--app-muted)]">
@@ -404,7 +460,7 @@ function PlannerWorkspace({
             </span>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2 border-b border-[var(--app-border)] pb-3">
+          <div className="tf-planner-tabs mt-4 flex flex-wrap gap-2">
             {([
               ['DRAFT', 'Active Drafts', activeDrafts.length],
               ['APPROVED', 'Approved Plans', approvedDrafts.length],
@@ -435,7 +491,7 @@ function PlannerWorkspace({
           {loading ? (
             <p role="status" className="mt-4">Loading drafts…</p>
           ) : draftsError ? (
-            <div role="alert" className="mt-4 space-y-3">
+            <div role="alert" className="tf-planner-error mt-4 space-y-3">
               <p>Could not load planning drafts.</p>
               <button
                 type="button"
@@ -446,7 +502,7 @@ function PlannerWorkspace({
               </button>
             </div>
           ) : drafts.length === 0 ? (
-            <p className="mt-5 text-sm text-[var(--app-muted)]">
+            <p className="tf-planner-empty mt-5 text-sm text-[var(--app-muted)]">
               No drafts yet. Create your first planning draft above.
             </p>
           ) : (
@@ -478,7 +534,7 @@ function PlannerWorkspace({
                     }`}
                   >
                     <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[var(--app-accent)]">
+                      <span data-plan-status={draft.status}>
                         {draft.status}
                       </span>
                       <span className="text-[var(--app-muted)]">
@@ -508,7 +564,7 @@ function PlannerWorkspace({
                   className="min-w-0 rounded-xl border border-[var(--app-border)] p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--app-accent)]">
+                    <span data-plan-status={draft.status}>
                       {draft.status}
                     </span>
                     <span className="text-xs text-[var(--app-muted)]">
@@ -533,6 +589,13 @@ function PlannerWorkspace({
                     jobsError={Boolean(jobsError) || !jobsData}
                     refetch={refetchJobs}
                     onBusyChange={reportGenerationState}
+                    usage={usageData?.aiPlanningUsage}
+                    usageUnavailable={Boolean(usageError) || !usageData}
+                    onUsageRefresh={refetchUsage}
+                    editorBlocked={Boolean(
+                      editorStates[draft.id]?.dirty ||
+                      editorStates[draft.id]?.busy
+                    )}
                   />
 
                   {draft.currentVersion > 1 && (
@@ -540,6 +603,17 @@ function PlannerWorkspace({
                       draft={draft}
                       onDraftChanged={refetch}
                       onEditorStateChange={reportEditorState}
+                      generationLocked={Boolean(
+                        generationStates[draft.id] ||
+                        jobsLoading ||
+                        jobsError ||
+                        !jobsData ||
+                        projectJobs.some(
+                          (job) =>
+                            job.draftId === draft.id &&
+                            isActiveJob(job.status)
+                        )
+                      )}
                       onApprovalStarted={() => {
                         setSelectedDraftId(draft.id)
                         setActiveTab('DRAFT')

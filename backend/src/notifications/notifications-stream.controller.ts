@@ -1,3 +1,5 @@
+import { PrismaService } from '../prisma/prisma.service.js';
+import { isCurrentAuthVersion } from '../auth/auth-version.js';
 import { ConflictException, Controller, Get, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request, Response } from 'express';
@@ -8,13 +10,17 @@ export class NotificationsStreamController {
   private readonly active = new Map<string, number>();
   private total = 0;
 
-  constructor(private readonly jwt: JwtService, private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly notifications: NotificationsService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get('stream')
   async stream(@Req() request: Request, @Res() response: Response) {
     const [type, token, extra] = (request.headers.authorization ?? '').split(' ');
     if (type !== 'Bearer' || !token || extra) throw new UnauthorizedException('Invalid or expired access token');
-    let payload: { sub?: unknown; exp?: unknown };
+    let payload: { sub?: unknown; exp?: unknown; av?: unknown };
     try {
       payload = await this.jwt.verifyAsync(token, { algorithms: ['HS256'] });
     } catch {
@@ -25,6 +31,22 @@ export class NotificationsStreamController {
       throw new UnauthorizedException('Invalid or expired access token');
     }
     const userId = payload.sub;
+
+    const sessionIsCurrent = () => isCurrentAuthVersion(
+      this.prisma,
+      userId,
+      payload.av,
+    );
+
+    try {
+      if (!await sessionIsCurrent()) {
+        throw new UnauthorizedException();
+      }
+    } catch {
+      throw new UnauthorizedException(
+        'Invalid or expired access token',
+      );
+    }
     if (this.total >= 100 || (this.active.get(userId) ?? 0) >= 3) {
       throw new ConflictException('Notification stream limit reached');
     }
@@ -57,7 +79,19 @@ export class NotificationsStreamController {
       if (closed || busy) return;
       busy = true;
       try {
+        if (!await sessionIsCurrent()) {
+          close();
+          return;
+        }
+
+        if (closed) return;
+
         const rows = await this.notifications.streamChanges(userId, cursor);
+
+        if (rows.length && !await sessionIsCurrent()) {
+          close();
+          return;
+        }
         if (closed) return;
         if (rows.length) {
           const last = rows.at(-1)!;

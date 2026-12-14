@@ -18,7 +18,10 @@ export class AiPlanningVerificationController {
     @Body() envelope: unknown,
   ) {
     const verified = await this.security.verify(authorization, envelope);
-    const dispatchBy = await this.dispatch.authorize((envelope as AiSignedEnvelope).nonce);
+    const dispatchBy = await this.dispatch.authorize(
+      (envelope as AiSignedEnvelope).nonce,
+      verified.input,
+    );
     return { ...verified, dispatchBy };
   }
 }

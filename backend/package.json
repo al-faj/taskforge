@@ -20,6 +20,7 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "start:worker": "node dist/worker.js",
+    "start:verifier": "node dist/verifier.js",
     "start:combined": "node dist/combined.js",
     "start:worker:dev": "nest start --entryFile worker --watch",
     "prisma:generate": "node scripts/prisma-client.mjs generate",
@@ -28,6 +29,7 @@
   "dependencies": {
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
+    "@aws-sdk/client-s3": "3.1189.0",
     "@nestjs/apollo": "^14.0.3",
     "@nestjs/bullmq": "^12.0.0",
     "@nestjs/common": "^12.2.0",
@@ -49,7 +51,8 @@
     "ioredis": "^6.0.0",
     "nodemailer": "^10.2.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "sharp": "0.35.6"
   },
   "pnpm": {
     "overrides": {
@@ -62,7 +65,8 @@
       "ajv>fast-uri": "3.1.9",
       "superagent>qs": "6.16.1",
       "vite@8.3.1": "8.3.3",
-      "@nestjs/cli>minimatch": "11.0.1"
+      "@nestjs/cli>minimatch": "11.0.10",
+      "@nestjs/graphql>ws": "8.23.0"
     }
   },
   "devDependencies": {

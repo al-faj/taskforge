@@ -12,6 +12,7 @@ import {
 import {
   LIST_DRAFTS,
   LIST_JOBS,
+  GET_USAGE,
 } from '../features/ai-planner/ai-planner.graphql'
 
 vi.mock('../auth/useAuth', () => ({
@@ -71,6 +72,46 @@ function show(
   drafts: AiPlanningDraft[] = [],
 ) {
   const mocks: MockedResponse[] = [
+    {
+      request: {
+        query: GET_USAGE,
+        variables: {
+          input: {
+            organizationId: 'org-1',
+            projectId: 'project-1',
+          },
+        },
+      },
+      maxUsageCount: 20,
+      result: {
+        data: {
+          aiPlanningUsage: [
+            {
+              __typename: 'AiPlanningUsageView',
+              scope: 'USER',
+              limit: 3,
+              usedRequests: 3,
+              reservedRequests: 0,
+              inFlight: 0,
+              inputTokens: 100,
+              outputTokens: 200,
+              bucketStart: '2026-12-05T00:00:00.000Z',
+            },
+            {
+              __typename: 'AiPlanningUsageView',
+              scope: 'ORGANIZATION',
+              limit: 5,
+              usedRequests: 3,
+              reservedRequests: 0,
+              inFlight: 0,
+              inputTokens: 100,
+              outputTokens: 200,
+              bucketStart: '2026-12-05T00:00:00.000Z',
+            },
+          ],
+        },
+      },
+    },
     {
       request: {
         query: ORGANIZATION_MEMBERS,
@@ -331,5 +372,103 @@ describe('AI Planner workspace behavior', () => {
 
     expect(input).toBeVisible()
     expect(input).toHaveValue('Organize a research conference')
+  })
+})
+
+
+describe('AI Planner draft creation safety', () => {
+  it('blocks new draft creation while another draft has unsaved changes', async () => {
+    show('ADMIN', 'ACTIVE', true, 'org-1', [
+      planFixture('draft-1', 'Existing project', 'DRAFT'),
+    ])
+
+    const title = await screen.findByDisplayValue('Existing project')
+
+    fireEvent.change(title, {
+      target: { value: 'Unsaved project changes' },
+    })
+
+    fireEvent.click(screen.getByRole('button', {
+      name: '+ New plan',
+    }))
+
+    fireEvent.change(screen.getByLabelText('What do you want to build?'), {
+      target: { value: 'Create a new project' },
+    })
+
+    const createButton = screen.getByRole('button', {
+      name: 'Create planning draft',
+    })
+
+    expect(createButton).toBeDisabled()
+
+    expect(screen.getByText(
+      'Save or discard existing plan changes before creating a new draft.',
+    )).toBeVisible()
+
+    fireEvent.change(title, {
+      target: { value: 'Existing project' },
+    })
+
+    expect(createButton).toBeEnabled()
+  })
+})
+
+describe('AI Planner daily quota', () => {
+  it('displays exhausted quota and blocks further AI requests', async () => {
+    show('ADMIN', 'ACTIVE', true, 'org-1', [
+      planFixture('draft-1', 'Existing project', 'DRAFT'),
+    ])
+
+    expect(await screen.findByText(
+      'Daily AI request limit reached (3/3). Your existing plan is safe.',
+    )).toBeVisible()
+
+    expect(screen.getByText('0 requests remaining')).toBeVisible()
+    expect(screen.getByText('3/3 used')).toBeVisible()
+    expect(screen.getByText('3/5 used')).toBeVisible()
+
+    expect(await screen.findByRole('button', {
+      name: 'Generate AI plan',
+    })).toBeDisabled()
+
+    for (const name of [
+      'Add tasks',
+      'Improve plan',
+      'Regenerate plan',
+      'Submit AI refinement',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+  })
+
+  it('blocks initial AI generation when daily quota is exhausted', async () => {
+    show('ADMIN', 'ACTIVE', true, 'org-1', [
+      {
+        ...planFixture('draft-1', 'Existing project', 'DRAFT'),
+        currentVersion: 1,
+        document: JSON.stringify({
+          schemaVersion: 1,
+          tasks: [],
+          dependencies: [],
+        }),
+      },
+    ])
+
+    expect(await screen.findByText(
+      'Daily AI request limit reached (3/3). Your existing plan is safe.',
+    )).toBeVisible()
+
+    expect(await screen.findByRole('button', {
+      name: 'Generate AI plan',
+    })).toBeDisabled()
+
+    expect(screen.getByRole('checkbox', {
+      name: /I confirm that the project requirements contain no/i,
+    })).toBeDisabled()
+
+    expect(screen.queryByRole('region', {
+      name: 'AI plan refinement',
+    })).not.toBeInTheDocument()
   })
 })

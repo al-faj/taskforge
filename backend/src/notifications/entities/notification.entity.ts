@@ -13,8 +13,20 @@ export class Notification {
   @Field(() => ID)
   organizationId!: string;
 
-  @Field(() => ID)
-  taskId!: string;
+  @Field(() => ID, { nullable: true })
+  taskId!: string | null;
+
+  @Field(() => ID, { nullable: true })
+  projectId!: string | null;
+
+  @Field(() => ID, { nullable: true })
+  generalMessageId!: string | null;
+
+  @Field(() => ID, { nullable: true })
+  announcementId!: string | null;
+
+  @Field(() => ID, { nullable: true })
+  parentMessageId!: string | null;
 
   @Field(() => NotificationType)
   type!: NotificationType;

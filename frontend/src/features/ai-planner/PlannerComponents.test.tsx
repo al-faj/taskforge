@@ -95,7 +95,14 @@ function showEditor(value = draft()) {
 
 function showGeneration(
   jobs: AiPlanningJob[] = [],
-  value = draft({ currentVersion: 1 }),
+  value = draft({
+      currentVersion: 1,
+      document: JSON.stringify({
+        schemaVersion: 1,
+        tasks: [],
+        dependencies: [],
+      }),
+    }),
   jobsError = false,
 ) {
   return render(
@@ -238,6 +245,13 @@ describe('Planner generation', () => {
   it('enables initial generation for a new draft', () => {
     showGeneration()
 
+    expect(screen.getByRole('button', {
+      name: 'Generate AI plan',
+    })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+
     expect(
       screen.getByRole('button', { name: 'Generate AI plan' }),
     ).toBeEnabled()
@@ -280,6 +294,13 @@ describe('Planner generation', () => {
   it('allows retry after a failed generation', () => {
     showGeneration([job({ status: 'FAILED' })])
 
+    expect(screen.getByRole('button', {
+      name: 'Generate AI plan',
+    })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+
     expect(screen.getByText('Generation failed')).toBeInTheDocument()
 
     expect(
@@ -296,7 +317,14 @@ describe('Planner generation', () => {
   })
 
   it('fails closed when job status is unavailable', () => {
-    showGeneration([], draft({ currentVersion: 1 }), true)
+    showGeneration([], draft({
+      currentVersion: 1,
+      document: JSON.stringify({
+        schemaVersion: 1,
+        tasks: [],
+        dependencies: [],
+      }),
+    }), true)
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not verify generation status.',
@@ -346,7 +374,14 @@ describe('Human approval', () => {
 
 describe('Planner mutation flows', () => {
   it('submits a version-bound generation request with an idempotency key', async () => {
-    const value = draft({ currentVersion: 1 })
+    const value = draft({
+      currentVersion: 1,
+      document: JSON.stringify({
+        schemaVersion: 1,
+        tasks: [],
+        dependencies: [],
+      }),
+    })
     const refetch = vi.fn(async () => undefined)
 
     const match = vi.fn((variables) => {
@@ -357,6 +392,7 @@ describe('Planner mutation flows', () => {
         input.draftId === 'draft-1' &&
         input.expectedVersion === 1 &&
         input.action === 'GENERATE' &&
+        input.privacyAcknowledged === true &&
         typeof input.idempotencyKey === 'string' &&
         input.idempotencyKey.length > 0
       )
@@ -384,6 +420,8 @@ describe('Planner mutation flows', () => {
         />
       </MockedProvider>,
     )
+
+    fireEvent.click(screen.getByRole('checkbox'))
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Generate AI plan' }),
@@ -414,7 +452,14 @@ describe('Planner mutation flows', () => {
         },
       }]}>
         <PlannerGeneration
-          draft={draft({ currentVersion: 1 })}
+          draft={draft({
+      currentVersion: 1,
+      document: JSON.stringify({
+        schemaVersion: 1,
+        tasks: [],
+        dependencies: [],
+      }),
+    })}
           projectJobs={[job()]}
           loading={false}
           jobsError={false}
@@ -626,5 +671,233 @@ describe('Planner collapsible task cards', () => {
 
     expect(subtaskInput).toBeVisible()
     expect(subtaskInput).toHaveValue('Implement validation')
+  })
+})
+
+describe('AI refinement controls', () => {
+  it.each([
+    ['GENERATE', 'Generate AI plan'],
+    ['ADD', 'Submit AI refinement'],
+    ['IMPROVE', 'Submit AI refinement'],
+    ['REGENERATE', 'Submit AI refinement'],
+  ])('keeps %s submission disabled until privacy is acknowledged', (
+    action,
+    submitLabel,
+  ) => {
+    const value = action === 'GENERATE'
+      ? draft({
+          currentVersion: 1,
+          document: JSON.stringify({
+            schemaVersion: 1,
+            tasks: [],
+            dependencies: [],
+          }),
+        })
+      : draft()
+
+    showGeneration([], value)
+
+    if (action !== 'GENERATE') {
+      const actionLabels = {
+        ADD: 'Add tasks',
+        IMPROVE: 'Improve plan',
+        REGENERATE: 'Regenerate plan',
+      } as const
+
+      fireEvent.click(screen.getByRole('button', {
+        name: actionLabels[action as keyof typeof actionLabels],
+      }))
+
+      fireEvent.change(screen.getByLabelText('Custom instructions'), {
+        target: { value: 'Refine project activities' },
+      })
+    }
+
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: submitLabel })).toBeDisabled()
+  })
+
+  it('disables initial generation for an existing plan', () => {
+    showGeneration([], draft())
+
+    expect(screen.getByRole('button', {
+      name: 'Generate AI plan',
+    })).toBeDisabled()
+
+    expect(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })).toBeDisabled()
+  })
+
+  it('requires instructions and privacy acknowledgement', () => {
+    showGeneration([], draft())
+
+    const submit = screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })
+
+    expect(submit).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Custom instructions'), {
+      target: { value: 'Add deployment activities' },
+    })
+
+    expect(submit).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+    expect(submit).toBeEnabled()
+  })
+
+  it('requires renewed confirmation when changing actions', () => {
+    showGeneration([], draft())
+
+    fireEvent.change(screen.getByLabelText('Custom instructions'), {
+      target: { value: 'Improve deployment activities' },
+    })
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Improve plan',
+    }))
+
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+
+    expect(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })).toBeDisabled()
+  })
+
+  it('blocks refinement when the editor contains unsaved changes', () => {
+    render(
+      <MockedProvider>
+        <PlannerGeneration
+          draft={draft()}
+          projectJobs={[]}
+          loading={false}
+          jobsError={false}
+          editorBlocked={true}
+          refetch={refresh}
+          onDraftChanged={refresh}
+        />
+      </MockedProvider>,
+    )
+
+    expect(screen.getByLabelText('Custom instructions')).toBeDisabled()
+
+    expect(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })).toBeDisabled()
+
+    expect(screen.getByText(
+      'Save or discard your changes before refining the plan.',
+    )).toBeVisible()
+  })
+
+  it.each([
+    ['ADD', 'Add tasks'],
+    ['IMPROVE', 'Improve plan'],
+    ['REGENERATE', 'Regenerate plan'],
+  ])('submits a version-bound %s request', async (action, label) => {
+    const refetch = vi.fn(async () => undefined)
+
+    const match = vi.fn((variables) => {
+      const input = variables.input
+
+      return (
+        input.organizationId === 'org-1' &&
+        input.draftId === 'draft-1' &&
+        input.expectedVersion === 2 &&
+        input.action === action &&
+        input.instruction === 'Refine project activities' &&
+        input.privacyAcknowledged === true &&
+        typeof input.idempotencyKey === 'string' &&
+        input.idempotencyKey.length > 0
+      )
+    })
+
+    render(
+      <MockedProvider mocks={[{
+        request: {
+          query: REQUEST_JOB,
+          variables: match,
+        },
+        result: {
+          data: {
+            requestAiPlanningJob: job({
+              action,
+              baseVersion: 2,
+              status: 'PENDING',
+            }),
+          },
+        },
+      }]}>
+        <PlannerGeneration
+          draft={draft()}
+          projectJobs={[]}
+          loading={false}
+          jobsError={false}
+          refetch={refetch}
+          onDraftChanged={refresh}
+        />
+      </MockedProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', {
+      name: label,
+    }))
+
+    fireEvent.change(screen.getByLabelText('Custom instructions'), {
+      target: { value: 'Refine project activities' },
+    })
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    }))
+
+    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1))
+
+    expect(match).toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('Version-bound AI privacy confirmation', () => {
+  it('invalidates confirmation when the saved version changes', () => {
+    const view = (version: number) => (
+      <MockedProvider>
+        <PlannerGeneration
+          draft={draft({ currentVersion: version })}
+          projectJobs={[]}
+          loading={false}
+          jobsError={false}
+          refetch={refresh}
+          onDraftChanged={refresh}
+        />
+      </MockedProvider>
+    )
+
+    const { rerender } = render(view(2))
+
+    fireEvent.change(screen.getByLabelText('Custom instructions'), {
+      target: { value: 'Improve project activities' },
+    })
+
+    fireEvent.click(screen.getByRole('checkbox'))
+
+    expect(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })).toBeEnabled()
+
+    rerender(view(3))
+
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+
+    expect(screen.getByRole('button', {
+      name: 'Submit AI refinement',
+    })).toBeDisabled()
   })
 })

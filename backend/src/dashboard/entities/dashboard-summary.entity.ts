@@ -19,4 +19,13 @@ export class DashboardSummary {
 
   @Field(() => Int)
   overdueTasks!: number;
+
+  @Field(() => Int)
+  inReviewTasks!: number;
+
+  @Field(() => Int)
+  highPriorityPendingTasks!: number;
+
+  @Field(() => Int)
+  upcomingDeadlineTasks!: number;
 }

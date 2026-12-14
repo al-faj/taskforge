@@ -6,16 +6,20 @@ import {
   AI_N8N_MAX_RESPONSE_BYTES,
   AI_N8N_MODEL,
   AI_N8N_WEBHOOK_PATH,
-  isN8nDemoEnabled,
+  isN8nEnabled,
   AI_PROVIDER_INPUT_TOKEN_RESERVATION,
   AI_PROVIDER_MAX_OUTPUT_TOKENS,
   AI_PROVIDER_REQUEST_TIMEOUT_MS,
 } from './ai-planning.constants.js';
 import {
-  assertSyntheticProviderInput,
+  assertConfiguredProviderInput,
   createSignedEnvelope,
 } from './ai-planning-webhook-security.js';
 import type { PlannerDocument } from './planner-document.js';
+import {
+  postPinnedN8nJson,
+  validateProductionN8nUrl,
+} from './ai-planning-endpoint-security.js';
 
 export type AiProviderInput = {
   action: AiPlanningJobAction;
@@ -49,8 +53,10 @@ function hasExactKeys(
   value: Record<string, unknown>,
   expected: readonly string[],
 ) {
-  const keys = Object.keys(value).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
-  const sortedExpected = [...expected].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const sortedExpected = [...expected].sort((a, b) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
   return (
     keys.length === sortedExpected.length &&
     keys.every((key, index) => key === sortedExpected[index])
@@ -157,11 +163,25 @@ export class N8nAiPlanningProvider implements AiPlanningProvider {
     signal: AbortSignal,
     jobId?: string,
   ): Promise<AiProviderResult> {
-    assertSyntheticProviderInput(input);
-    if (!isN8nDemoEnabled(this.config.get<string>('AI_PLANNER_PROVIDER'), this.config.get<string>('NODE_ENV'))) {
+    const generalPlanning =
+      this.config.get<string>('AI_N8N_GENERAL_PLANNING') === 'true';
+
+    assertConfiguredProviderInput(input, generalPlanning);
+    if (
+      !isN8nEnabled(
+        this.config.get<string>('AI_PLANNER_PROVIDER'),
+        this.config.get<string>('NODE_ENV'),
+        this.config.get<string>('AI_N8N_PRODUCTION_ENABLED'),
+      )
+    ) {
       throw new Error('AI provider is disabled');
     }
-    if (!jobId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(jobId)) {
+    if (
+      !jobId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        jobId,
+      )
+    ) {
       throw new Error('AI provider job is invalid');
     }
     if (signal.aborted) throw new Error('AI provider request aborted');
@@ -170,26 +190,75 @@ export class N8nAiPlanningProvider implements AiPlanningProvider {
     const webhookAuth = this.config.get<string>('AI_N8N_WEBHOOK_AUTH_SECRET');
     if (!webhookUrl || !secret || !webhookAuth)
       throw new Error('AI provider is not configured');
-    const url = new URL(webhookUrl);
-    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port !== '5679' ||
-        url.pathname !== AI_N8N_WEBHOOK_PATH || url.search || url.hash || url.username || url.password) {
-      throw new Error('AI provider is not configured');
+    const environment = this.config.get<string>('NODE_ENV');
+    let url: URL;
+    if (environment === 'production') {
+      const origins = this.config.get<string>(
+        'AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST',
+      );
+      if (!origins) throw new Error('AI provider is not configured');
+      try {
+        url = validateProductionN8nUrl(webhookUrl, origins);
+      } catch {
+        throw new Error('AI provider is not configured');
+      }
+    } else {
+      url = new URL(webhookUrl);
+      if (
+        url.protocol !== 'http:' ||
+        url.hostname !== '127.0.0.1' ||
+        url.port !== '5679' ||
+        url.pathname !== AI_N8N_WEBHOOK_PATH ||
+        url.search ||
+        url.hash ||
+        url.username ||
+        url.password
+      ) {
+        throw new Error('AI provider is not configured');
+      }
     }
-    const envelope = createSignedEnvelope(input, secret, Date.now(), jobId.replaceAll('-', ''));
+    const envelope = createSignedEnvelope(
+      input,
+      secret,
+      Date.now(),
+      jobId.replaceAll('-', ''),
+      generalPlanning,
+    );
     const timeoutSignal = AbortSignal.timeout(AI_PROVIDER_REQUEST_TIMEOUT_MS);
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        'x-taskforge-webhook-auth': webhookAuth,
-      },
-      body: JSON.stringify(envelope),
-      redirect: 'error',
-      signal: AbortSignal.any([signal, timeoutSignal]),
-    });
-    if (!response.ok) throw new Error('AI provider request failed');
-    const value = await readBoundedJson(response);
+    const requestHeaders = {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'x-taskforge-webhook-auth': webhookAuth,
+    };
+    const body = JSON.stringify(envelope);
+    const combinedSignal = AbortSignal.any([signal, timeoutSignal]);
+    let value: unknown;
+    if (environment === 'production') {
+      const originAllowlist = this.config.getOrThrow<string>(
+        'AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST',
+      );
+      const ipAllowlist = this.config.getOrThrow<string>(
+        'AI_N8N_WEBHOOK_IP_ALLOWLIST',
+      );
+      value = await postPinnedN8nJson({
+        url,
+        originAllowlist,
+        ipAllowlist,
+        headers: requestHeaders,
+        body,
+        signal: combinedSignal,
+      });
+    } else {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: requestHeaders,
+        body,
+        redirect: 'error',
+        signal: combinedSignal,
+      });
+      if (!response.ok) throw new Error('AI provider request failed');
+      value = await readBoundedJson(response);
+    }
     if (
       !isRecord(value) ||
       !hasExactKeys(value, [
@@ -219,7 +288,15 @@ export function selectAiPlanningProvider(
   n8n: N8nAiPlanningProvider,
 ): AiPlanningProvider {
   const mode = config.get<string>('AI_PLANNER_PROVIDER') ?? 'disabled';
-  if (mode === 'mock') return mock;
-  if (isN8nDemoEnabled(mode, config.get<string>('NODE_ENV'))) return n8n;
+  const environment = config.get<string>('NODE_ENV');
+  if (mode === 'mock' && environment !== 'production') return mock;
+  if (
+    isN8nEnabled(
+      mode,
+      environment,
+      config.get<string>('AI_N8N_PRODUCTION_ENABLED'),
+    )
+  )
+    return n8n;
   return disabled;
 }

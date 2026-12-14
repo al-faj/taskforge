@@ -1,0 +1,110 @@
+/* Shared field interaction tokens. No glowing ring or layout shift. */
+:root {
+  --app-field-focus: #7063a9;
+  --app-field-error: var(--app-danger, #be123c);
+  --app-field-transition: 150ms;
+}
+:root[data-theme="dark"] {
+  --app-field-focus: #9185bf;
+}
+
+/* Text-entry controls only; leave buttons, checkboxes, radio and sliders alone. */
+:root[data-theme] body :is(
+  input:not(:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])),
+  textarea, select, [contenteditable="true"]
+):not(:disabled) {
+  transition-property: border-color, background-color, color;
+  transition-duration: var(--app-field-transition);
+  transition-timing-function: ease;
+}
+:root[data-theme] body :is(
+  input:not(:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])),
+  textarea, select, [contenteditable="true"]
+):not(:disabled):focus {
+  border-color: var(--app-field-focus) !important;
+  outline: 1px solid var(--app-field-focus) !important;
+  outline-offset: -1px !important;
+  box-shadow: none !important;
+}
+:root[data-theme] body :is(
+  input:not(:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])),
+  textarea, select, [contenteditable="true"]
+):is([aria-invalid="true"], :user-invalid):not(:disabled):focus {
+  border-color: var(--app-field-error) !important;
+  outline-color: var(--app-field-error) !important;
+}
+/* Keep the existing theme-aware autofill surface, not an external glow. */
+:root[data-theme] body input:is(:autofill, :-webkit-autofill):not(:disabled):focus {
+  box-shadow: 0 0 0 1000px var(--app-surface) inset !important;
+}
+
+/* Composite editors own the single focus boundary; inner textarea has no duplicate ring. */
+:root[data-theme] body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):focus-within {
+  border-color: var(--app-field-focus) !important;
+  outline: 1px solid var(--app-field-focus) !important;
+  outline-offset: -1px !important;
+  box-shadow: none !important;
+}
+:root[data-theme] body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell) textarea:not(:disabled):focus {
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+:root[data-theme] body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):has(textarea:is([aria-invalid="true"], :user-invalid):focus) {
+  border-color: var(--app-field-error) !important;
+  outline-color: var(--app-field-error) !important;
+}
+
+.tf-password-field {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+:root[data-theme] body .tf-password-field > .tf-password-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline-end: 48px !important;
+}
+:root[data-theme] body .tf-password-field > .tf-password-toggle {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--app-muted);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+:root[data-theme] body .tf-password-field > .tf-password-toggle:hover:not(:disabled) { color: var(--app-text); }
+:root[data-theme] body .tf-password-field > .tf-password-toggle:disabled { cursor: not-allowed; opacity: .5; }
+:root[data-theme] body .tf-password-field > .tf-password-toggle:focus-visible {
+  outline: 2px solid var(--app-field-focus);
+  outline-offset: -2px;
+}
+.tf-password-input::-ms-reveal, .tf-password-input::-ms-clear { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] body :is(input, textarea, select, [contenteditable="true"]) { transition: none !important; }
+}
+@media (forced-colors: active) {
+  :root[data-theme] body :is(
+  input:not(:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])),
+  textarea, select, [contenteditable="true"]
+):not(:disabled):focus,
+  :root[data-theme] body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):focus-within,
+  :root[data-theme] body .tf-password-field > .tf-password-toggle:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px !important;
+  }
+}

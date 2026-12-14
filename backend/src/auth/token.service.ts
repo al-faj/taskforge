@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
@@ -12,24 +12,48 @@ export class TokenService {
     private prisma: PrismaService,
   ) {}
 
-  signAccessToken(userId: string) {
-    return this.jwt.signAsync({ sub: userId });
+  signAccessToken(userId: string, authVersion: number) {
+    return this.jwt.signAsync({
+      sub: userId,
+      av: authVersion,
+    });
   }
 
   private hash(token: string) {
     return createHash('sha256').update(token).digest('hex');
   }
 
-  async issueRefreshToken(userId: string) {
+  async issueRefreshToken(
+    userId: string,
+    expectedVersion: number,
+  ) {
     const token = randomBytes(32).toString('hex');
     const days = Number(this.config.get('REFRESH_TOKEN_TTL_DAYS') ?? 7);
 
-    await this.prisma.refreshToken.create({
-      data: {
-        userId,
-        tokenHash: this.hash(token),
-        expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
-      },
+    await this.prisma.$transaction(async tx => {
+      const users = await tx.$queryRaw<{ authVersion: number }[]>`
+        SELECT "authVersion"
+        FROM "User"
+        WHERE id = ${userId}
+        FOR UPDATE
+      `;
+
+      if (
+        users.length !== 1 ||
+        users[0].authVersion !== expectedVersion
+      ) {
+        throw new UnauthorizedException(
+          'Invalid email or password',
+        );
+      }
+
+      await tx.refreshToken.create({
+        data: {
+          userId,
+          tokenHash: this.hash(token),
+          expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
+        },
+      });
     });
 
     return token;
@@ -68,18 +92,35 @@ export class TokenService {
 
   async rotateRefreshToken(
     token: string,
+    expectedVersion: number,
   ): Promise<{ userId: string; refreshToken: string } | null> {
     const tokenHash = this.hash(token);
-    const now = new Date();
 
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.refreshToken.findUnique({
         where: { tokenHash },
       });
 
-      if (!row || row.expiresAt <= now) {
+      if (!row || row.expiresAt <= new Date()) {
         return null;
       }
+
+      // Use the same user-row lock as password recovery.
+      const users = await tx.$queryRaw<{ authVersion: number }[]>`
+        SELECT "authVersion"
+        FROM "User"
+        WHERE id = ${row.userId}
+        FOR UPDATE
+      `;
+
+      if (
+        users.length !== 1 ||
+        users[0].authVersion !== expectedVersion
+      ) {
+        return null;
+      }
+
+      const now = new Date();
 
       // Conditional deletion ensures the same token cannot be
       // successfully consumed by two concurrent transactions.

@@ -33,7 +33,7 @@ describe('analytics GraphQL panels', () => {
       progress: { projectId: project, taskCount: 2, percent: 75 }, health: 'AT_RISK', overdueTasks: 1,
       statusDistribution: [{ status: 'TODO', count: 1 }, { status: 'DONE', count: 1 }],
       memberWorkload: [{ userId: user, name: 'Alex', assigned: 2, completed: 1, overdue: 1 }],
-      recentActivity: [{ taskId: 'task-1', type: 'TASK_CREATED', actorName: 'Alex', createdAt: '2026-11-20T00:00:00Z' }],
+      recentActivity: [{ taskId: 'task-1', type: 'TASK_CREATED', actorName: 'Alex', actorId: null, createdAt: '2026-11-20T00:00:00Z' }],
     } } } }]}><ProjectAnalyticsPanel organizationId={org} projectId={project} /></MockedProvider>)
     expect(await screen.findByRole('progressbar', { name: 'Project progress' })).toHaveAttribute('aria-valuenow', '75')
     expect(screen.getByText('2 root tasks · at risk')).toBeInTheDocument()

@@ -31,20 +31,34 @@ export const ACTIVE_AI_JOB_STATUSES = [
 ] as const;
 
 export function aiPlannerEnabled(): boolean {
-  return process.env.AI_PLANNER_PROVIDER === 'mock' ||
-    isN8nDemoEnabled(process.env.AI_PLANNER_PROVIDER, process.env.NODE_ENV);
+  return (
+    (process.env.AI_PLANNER_PROVIDER === 'mock' &&
+      process.env.NODE_ENV !== 'production') ||
+    isN8nEnabled(
+      process.env.AI_PLANNER_PROVIDER,
+      process.env.NODE_ENV,
+      process.env.AI_N8N_PRODUCTION_ENABLED,
+    )
+  );
 }
 
-export function isN8nDemoEnabled(mode: unknown, environment: unknown): boolean {
-  return mode === 'n8n' && (environment === 'development' || environment === 'test');
+export function isN8nEnabled(
+  mode: unknown,
+  environment: unknown,
+  productionEnabled: unknown,
+): boolean {
+  return (
+    mode === 'n8n' &&
+    (environment === 'development' ||
+      environment === 'test' ||
+      (environment === 'production' && productionEnabled === 'true'))
+  );
 }
 
 export function utcBucketStart(now = new Date()): Date {
-  return new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  ));
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
 }
 
 const PACIFIC_DATE_FORMAT = new Intl.DateTimeFormat('en-CA', {

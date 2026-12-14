@@ -18,6 +18,18 @@ export class TaskComment {
   @Field()
   content!: string;
 
+  @Field(() => ID, { nullable: true })
+  parentId!: string | null;
+
+  @Field(() => [ID])
+  mentionedUserIds!: string[];
+
+  @Field(() => Date, { nullable: true })
+  deletedAt!: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  pinnedAt!: Date | null;
+
   @Field()
   createdAt!: Date;
 

@@ -53,8 +53,29 @@ const EMPTY_DOCUMENT: PlannerDocument = {
 const REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const PRIORITIES = new Set(Object.values(TaskPriority));
 
-function invalid(): never {
-  throw new BadRequestException('Invalid planner document');
+export type PlannerValidationReason =
+  | 'INVALID_STRUCTURE'
+  | 'INVALID_STRING'
+  | 'INVALID_DATE'
+  | 'INVALID_REFERENCE'
+  | 'INVALID_PRIORITY'
+  | 'CHECKLIST_LIMIT'
+  | 'SUBTASK_LIMIT'
+  | 'DUPLICATE_REFERENCE'
+  | 'INVALID_DEPENDENCY'
+  | 'DUPLICATE_DEPENDENCY'
+  | 'CYCLIC_DEPENDENCY'
+  | 'DOCUMENT_LIMIT'
+  | 'TOTAL_ITEM_LIMIT';
+
+export class PlannerDocumentValidationError extends BadRequestException {
+  constructor(readonly reason: PlannerValidationReason) {
+    super('Invalid planner document');
+  }
+}
+
+function invalid(reason: PlannerValidationReason = 'INVALID_STRUCTURE'): never {
+  throw new PlannerDocumentValidationError(reason);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,14 +98,14 @@ function cleanString(
   maximum: number,
   allowMultiline = false,
 ): string {
-  if (typeof value !== 'string') invalid();
+  if (typeof value !== 'string') invalid('INVALID_STRING');
   const clean = value.trim();
   if (
     clean === '' ||
     unicodeCodePointLength(clean) > maximum ||
     containsUnsupportedControlCharacters(clean, allowMultiline)
   ) {
-    invalid();
+    invalid('INVALID_STRING');
   }
   return clean;
 }
@@ -96,22 +117,22 @@ function nullableDescription(value: unknown): string | null {
 
 function nullableDate(value: unknown): string | null {
   if (value === null) return null;
-  if (typeof value !== 'string') invalid();
+  if (typeof value !== 'string') invalid('INVALID_DATE');
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString() !== value) {
-    invalid();
+    invalid('INVALID_DATE');
   }
   return value;
 }
 
 function reference(value: unknown): string {
-  if (typeof value !== 'string' || !REF_PATTERN.test(value)) invalid();
+  if (typeof value !== 'string' || !REF_PATTERN.test(value)) invalid('INVALID_REFERENCE');
   return value;
 }
 
 function checklist(value: unknown): PlannerChecklistItem[] {
   if (!Array.isArray(value) || value.length > PLANNER_LIMITS.checklistItemsPerTask) {
-    invalid();
+    invalid('CHECKLIST_LIMIT');
   }
   return value.map((entry) => {
     if (!isRecord(entry)) invalid();
@@ -131,7 +152,7 @@ function baseTask(value: unknown): PlannerSubtask {
     'checklist',
   ]);
   if (typeof value.priority !== 'string' || !PRIORITIES.has(value.priority as TaskPriority)) {
-    invalid();
+    invalid('INVALID_PRIORITY');
   }
   return {
     ref: reference(value.ref),
@@ -155,7 +176,7 @@ function rootTask(value: unknown): PlannerRootTask {
     'subtasks',
   ]);
   if (!Array.isArray(value.subtasks) || value.subtasks.length > PLANNER_LIMITS.subtasksPerRoot) {
-    invalid();
+    invalid('SUBTASK_LIMIT');
   }
   const { subtasks, ...base } = value;
   return {
@@ -180,13 +201,13 @@ function assertReferencesAndCycles(document: PlannerDocument): void {
   let checklistItems = 0;
 
   for (const task of document.tasks) {
-    if (allRefs.has(task.ref)) invalid();
+    if (allRefs.has(task.ref)) invalid('DUPLICATE_REFERENCE');
     allRefs.add(task.ref);
     rootRefs.add(task.ref);
     checklistItems += task.checklist.length;
     subtasks += task.subtasks.length;
     for (const subtask of task.subtasks) {
-      if (allRefs.has(subtask.ref)) invalid();
+      if (allRefs.has(subtask.ref)) invalid('DUPLICATE_REFERENCE');
       allRefs.add(subtask.ref);
       checklistItems += subtask.checklist.length;
     }
@@ -196,7 +217,7 @@ function assertReferencesAndCycles(document: PlannerDocument): void {
     subtasks > PLANNER_LIMITS.totalSubtasks ||
     checklistItems > PLANNER_LIMITS.totalChecklistItems
   ) {
-    invalid();
+    invalid('TOTAL_ITEM_LIMIT');
   }
 
   const edges = new Set<string>();
@@ -207,10 +228,10 @@ function assertReferencesAndCycles(document: PlannerDocument): void {
       !rootRefs.has(edge.taskRef) ||
       !rootRefs.has(edge.blockingTaskRef)
     ) {
-      invalid();
+      invalid('INVALID_DEPENDENCY');
     }
     const key = `${edge.taskRef}\u0000${edge.blockingTaskRef}`;
-    if (edges.has(key)) invalid();
+    if (edges.has(key)) invalid('DUPLICATE_DEPENDENCY');
     edges.add(key);
     graph.set(edge.taskRef, [
       ...(graph.get(edge.taskRef) ?? []),
@@ -221,7 +242,7 @@ function assertReferencesAndCycles(document: PlannerDocument): void {
   const visiting = new Set<string>();
   const visited = new Set<string>();
   const visit = (node: string): void => {
-    if (visiting.has(node)) invalid();
+    if (visiting.has(node)) invalid('CYCLIC_DEPENDENCY');
     if (visited.has(node)) return;
     visiting.add(node);
     for (const next of graph.get(node) ?? []) visit(next);
@@ -238,7 +259,7 @@ export function emptyPlannerDocument(): PlannerDocument {
 export function validatePlannerDocument(input: unknown): PlannerDocument {
   let parsed: unknown = input;
   if (typeof input === 'string') {
-    if (Buffer.byteLength(input, 'utf8') > PLANNER_LIMITS.documentBytes) invalid();
+    if (Buffer.byteLength(input, 'utf8') > PLANNER_LIMITS.documentBytes) invalid('DOCUMENT_LIMIT');
     try {
       parsed = JSON.parse(input) as unknown;
     } catch {
@@ -254,7 +275,7 @@ export function validatePlannerDocument(input: unknown): PlannerDocument {
     parsed.tasks.length > PLANNER_LIMITS.rootTasks ||
     parsed.dependencies.length > PLANNER_LIMITS.rootDependencies
   ) {
-    invalid();
+    invalid('DOCUMENT_LIMIT');
   }
   const document: PlannerDocument = {
     schemaVersion: 1,

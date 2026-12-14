@@ -1,3 +1,6 @@
+import { clearRefreshCooldown } from './refresh-cooldown'
+import { notifySessionChanged } from './session-change'
+
 let accessToken: string | null = null
 let sessionExpiryListener: (() => void) | null = null
 let sessionVersion = 0
@@ -5,8 +8,10 @@ let sessionVersion = 0
 const REFRESH_TOKEN_KEY = 'workbench_refresh_token'
 
 export function setTokens(access: string, refresh: string) {
+  clearRefreshCooldown()
   sessionVersion += 1
   accessToken = access
+  notifySessionChanged()
 
   try {
     sessionStorage.setItem(REFRESH_TOKEN_KEY, refresh)
@@ -19,6 +24,7 @@ export function rotateTokens(access: string, refresh: string, expectedVersion: n
   if (sessionVersion !== expectedVersion || getRefreshToken() !== expectedRefresh) return false
   try { sessionStorage.setItem(REFRESH_TOKEN_KEY, refresh) } catch { return false }
   accessToken = access
+  clearRefreshCooldown()
   return true
 }
 
@@ -35,8 +41,10 @@ export function getRefreshToken(): string | null {
 }
 
 export function clearTokens() {
+  clearRefreshCooldown()
   sessionVersion += 1
   accessToken = null
+  notifySessionChanged()
 
   try {
     sessionStorage.removeItem(REFRESH_TOKEN_KEY)

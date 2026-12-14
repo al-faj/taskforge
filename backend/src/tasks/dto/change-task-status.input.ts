@@ -1,5 +1,5 @@
 import { Field, ID, InputType } from '@nestjs/graphql';
-import { IsEnum, IsUUID } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { TaskStatus } from '@prisma/client';
 
 @InputType()
@@ -15,4 +15,10 @@ export class ChangeTaskStatusInput {
   @Field(() => TaskStatus)
   @IsEnum(TaskStatus)
   status!: TaskStatus;
+
+  @Field(() => TaskStatus, { nullable: true })
+  @IsOptional()
+  @IsEnum(TaskStatus)
+  expectedStatus?: TaskStatus;
+
 }

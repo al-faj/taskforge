@@ -1,3 +1,4 @@
+import { EmailVerificationQueueModule } from '../email-verification/email-verification-queue.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
@@ -12,6 +13,7 @@ import { TokenService } from './token.service.js';
   imports: [
     PrismaModule,
     UsersModule,
+    EmailVerificationQueueModule,
     OrganizationsModule,
     JwtModule.registerAsync({
       global: true,

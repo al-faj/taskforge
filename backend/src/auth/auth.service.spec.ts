@@ -48,6 +48,7 @@ describe('AuthService', () => {
     name: 'Ahmad',
     email: 'ahmad@example.com',
     passwordHash: 'hashed-password',
+    authVersion: 0,
     createdAt: new Date(),
   };
 
@@ -368,8 +369,8 @@ describe('AuthService', () => {
         'ahmad@example.com',
       );
 
-      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id);
-      expect(tokenService.issueRefreshToken).toHaveBeenCalledWith(user.id);
+      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id, user.authVersion);
+      expect(tokenService.issueRefreshToken).toHaveBeenCalledWith(user.id, user.authVersion);
 
       expect(result).toEqual({
         accessToken: 'access-token',
@@ -434,9 +435,10 @@ describe('AuthService', () => {
         'old-refresh-token',
       );
       expect(usersService.findById).toHaveBeenCalledWith(user.id);
-      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id);
+      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id, user.authVersion);
       expect(tokenService.rotateRefreshToken).toHaveBeenCalledWith(
         'old-refresh-token',
+        user.authVersion,
       );
 
       expect(tokenService.getRefreshTokenUserId.mock.invocationCallOrder[0])
@@ -496,9 +498,10 @@ describe('AuthService', () => {
         service.refresh('old-refresh-token'),
       ).rejects.toThrow('Token storage failed');
 
-      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id);
+      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user.id, user.authVersion);
       expect(tokenService.rotateRefreshToken).toHaveBeenCalledWith(
         'old-refresh-token',
+        user.authVersion,
       );
     });
 

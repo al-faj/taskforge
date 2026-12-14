@@ -74,7 +74,7 @@ function sanitize(value: unknown, depth = 0): unknown {
 export class StructuredLogger implements LoggerService {
   private levels: LogLevel[] | undefined;
 
-  constructor(private readonly processName: 'api' | 'worker') {}
+  constructor(private readonly processName: 'api' | 'worker' | 'ai-verifier') {}
 
   log(message: unknown, ...optionalParams: unknown[]): void {
     this.write('info', message, optionalParams);

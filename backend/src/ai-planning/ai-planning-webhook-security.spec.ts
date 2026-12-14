@@ -21,8 +21,12 @@ const input = {
   baseDocument: emptyPlannerDocument(),
 };
 
-function setup(consumeNonce = vi.fn().mockResolvedValue(true)) {
+function setup(
+  consumeNonce = vi.fn().mockResolvedValue(true),
+  generalPlanning = false,
+) {
   const config = new ConfigService({
+    AI_N8N_GENERAL_PLANNING: String(generalPlanning),
     AI_N8N_HMAC_SECRET: webhookSecret,
     AI_N8N_INTERNAL_VERIFY_SECRET: internalSecret,
   });
@@ -181,5 +185,80 @@ describe('AI planning signed webhook verification', () => {
         now,
       ),
     ).rejects.toThrow('verification failed');
+  });
+});
+
+describe('General-purpose signed webhook verification', () => {
+  const generalInput = {
+    ...input,
+    requirements: 'Organize a fictional research conference',
+  };
+
+  it('verifies canonical general-purpose payloads when enabled', async () => {
+    const { service, consumeNonce } = setup(
+      vi.fn().mockResolvedValue(true),
+      true,
+    );
+
+    const envelope = createSignedEnvelope(
+      generalInput,
+      webhookSecret,
+      now,
+      randomBytes(16).toString('hex'),
+      true,
+    );
+
+    await expect(
+      service.verify(`Bearer ${internalSecret}`, envelope, now),
+    ).resolves.toEqual({
+      authorized: true,
+      input: generalInput,
+    });
+
+    expect(consumeNonce).toHaveBeenCalledOnce();
+  });
+
+  it('rejects correctly signed general payloads when disabled', async () => {
+    const { service, consumeNonce } = setup();
+
+    const envelope = createSignedEnvelope(
+      generalInput,
+      webhookSecret,
+      now,
+      randomBytes(16).toString('hex'),
+      true,
+    );
+
+    await expect(
+      service.verify(`Bearer ${internalSecret}`, envelope, now),
+    ).rejects.toThrow('verification failed');
+
+    expect(consumeNonce).not.toHaveBeenCalled();
+  });
+
+  it('rejects tampered general-purpose payloads before nonce consumption', async () => {
+    const { service, consumeNonce } = setup(
+      vi.fn().mockResolvedValue(true),
+      true,
+    );
+
+    const envelope = createSignedEnvelope(
+      generalInput,
+      webhookSecret,
+      now,
+      randomBytes(16).toString('hex'),
+      true,
+    );
+
+    envelope.body = Buffer.from(canonicalJson({
+      ...generalInput,
+      requirements: 'Modified project requirements',
+    })).toString('base64');
+
+    await expect(
+      service.verify(`Bearer ${internalSecret}`, envelope, now),
+    ).rejects.toThrow('verification failed');
+
+    expect(consumeNonce).not.toHaveBeenCalled();
   });
 });

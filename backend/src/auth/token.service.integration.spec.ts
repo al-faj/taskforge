@@ -81,11 +81,11 @@ describe.skipIf(!enabled)('TokenService PostgreSQL integration', () => {
 
   it('allows exactly one of two concurrent rotations to succeed', async () => {
     const user = await createTestUser();
-    const originalToken = await tokenService.issueRefreshToken(user.id);
+    const originalToken = await tokenService.issueRefreshToken(user.id, user.authVersion);
 
     const results = await Promise.all([
-      tokenService.rotateRefreshToken(originalToken),
-      tokenService.rotateRefreshToken(originalToken),
+      tokenService.rotateRefreshToken(originalToken, user.authVersion),
+      tokenService.rotateRefreshToken(originalToken, user.authVersion),
     ]);
 
     expect(results.filter((result) => result !== null)).toHaveLength(1);
@@ -114,7 +114,7 @@ describe.skipIf(!enabled)('TokenService PostgreSQL integration', () => {
 
   it('preserves the original token if inserting the replacement fails', async () => {
     const user = await createTestUser();
-    const originalToken = await tokenService.issueRefreshToken(user.id);
+    const originalToken = await tokenService.issueRefreshToken(user.id, user.authVersion);
 
     await prisma.$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION public."${functionName}"()
@@ -135,7 +135,7 @@ describe.skipIf(!enabled)('TokenService PostgreSQL integration', () => {
     `);
 
     await expect(
-      tokenService.rotateRefreshToken(originalToken),
+      tokenService.rotateRefreshToken(originalToken, user.authVersion),
     ).rejects.toThrow();
 
     // Remove the trigger before checking/cleaning up records.

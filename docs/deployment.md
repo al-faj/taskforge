@@ -1,9 +1,8 @@
 # Secure Deployment Guide
 
-This document describes a production-oriented deployment model for the current
-repository. It does not assert that a production deployment exists. The root
-Compose file is a loopback-bound development stack; the guarded staging stack
-is for local verification, not a production template.
+Start with the [hosting plan, exact input list and release checklist](release.md).
+Use the production manifest below for a release. The root Compose file and
+guarded staging stack are for local development and verification.
 
 ## Architecture
 
@@ -12,9 +11,11 @@ GraphQL, SSE, health, and protected metrics traffic to the Nest API. Run the
 worker either separately or through the optional combined supervisor.
 Both processes require PostgreSQL and Redis connectivity.
 
-The n8n AI planner is not a production deployment feature. For its restricted
-local synthetic demonstration and private Linux Docker callback setup, see
-[AI planner n8n local demonstration](./ai-planner-n8n-local.md).
+The n8n AI planner is disabled in production unless its explicit gate and all
+endpoint protections validate. See the
+[production n8n AI planner runbook](./ai-planner-n8n-production.md). The older
+[local synthetic demonstration](./ai-planner-n8n-local.md) remains available
+for loopback-only tests.
 Email delivery supports either SMTP (including local Mailpit) or Brevo's HTTPS
 transactional email API.
 
@@ -22,7 +23,114 @@ PostgreSQL is authoritative. Redis carries BullMQ jobs, cache state, and worker
 heartbeats. Losing Redis can delay work, but business records and the
 transactional outbox remain in PostgreSQL for recovery.
 
-## Configuration
+## Production Compose profile
+
+The [production manifest](../deploy/production/compose.yaml) runs one API, one
+BullMQ worker and one static frontend on a single private Docker host. It assumes
+a host TLS proxy, separately provisioned PostgreSQL and Redis, and Brevo for
+transactional mail. The data services can run privately on the same VPS or
+on managed infrastructure.
+It publishes only loopback upstreams. Provision the proxy, certificates, data
+services, backups, secret store and image registry separately. This profile
+does not establish high availability or perform migrations on startup.
+
+### Release inputs
+
+- Record the reviewed source revision, lockfiles, migration list, image digests,
+  previous compatible release and secret version references. Include untracked
+  source and migrations in review before building from a clean checkout.
+- Build the backend once from `backend/Dockerfile` with context `backend`. Use
+  the same runtime digest for API and worker. Build `frontend/Dockerfile` with
+  context `frontend` and the public build argument
+  `VITE_GRAPHQL_URL=https://api.example.com/graphql`, substituting the actual
+  origin. Never put secrets in Vite variables. Check the resulting bundle
+  against the intended host. Changing a runtime variable cannot retarget it.
+- Supply the [production input template](../deploy/production/.env.example)
+  through the secret manager. Image names exclude tags and digests. Each
+  digest is the 64 hexadecimal characters after `sha256:` in the registry
+  manifest reference. Keep filled files outside the checkout with mode 0600.
+  Shell variables override Compose env files. Use a clean deployment environment.
+  Never log resolved Compose output, process environments or container inspection data.
+- Use PostgreSQL 18 with **pgvector** installed. The embeddings migration
+  requires the `vector` extension even when AI is disabled. Arrange for the DBA
+  to enable it or grant the migration role permission to create it. Use
+  authenticated, certificate-validated TLS for both database URLs. Use a
+  least-privilege application role in both runtime URLs. Inject the separate
+  direct DDL connection only into the migration job.
+- Use a dedicated, authenticated, persistent Redis instance with TLS, AOF,
+  `appendfsync everysec`, `noeviction` and capacity alerts. Confirm the Redis
+  ACL supports BullMQ and the cache. Never share queues between environments.
+- Set independent high-entropy signing and metrics secrets. Set `FRONTEND_URL`
+  to the exact HTTPS web origin without a trailing slash. Compose reuses it for
+  CORS. Supply the trusted proxy peer as seen by the container, restrict
+  upstream access to that proxy and overwrite incoming forwarding headers.
+- Route the web origin to `127.0.0.1:8080` and the API origin to
+  `127.0.0.1:3000`. Forward authorization and preflight requests. Disable
+  proxy buffering for `/notifications/stream` and allow long-lived connections.
+  Keep health and metrics endpoints private. Exclude query strings, tokens,
+  cookies and request bodies from logs.
+
+### Provider gates
+
+The profile requires Brevo on **both** processes. Confirm the sender identity
+and account status, then check provider acceptance and receipt for an approved
+test mailbox in a separate test environment before enabling real traffic.
+The application's SMTP alternative requires changing the profile for both
+processes to supply the SMTP settings below and removing the Brevo requirements.
+Keep GitHub App/OAuth/webhooks, n8n planning, Gemini processing and workflow
+automation disabled until separately configured and verified. The discussion
+attachment path for S3 and malware scanning is development-only. Leave it off
+in production. Never use synthetic credentials as a live verification result.
+
+### Preflight and cutover
+
+Run from the repository root with deployment inputs injected. The first command
+validates Compose without printing interpolated secrets.
+
+```bash
+docker compose -f deploy/production/compose.yaml config --quiet
+```
+
+Follow the build and release sequence below. Use a separate release job with
+the matching backend source, pnpm dependencies and direct database credentials.
+The minimal runtime image has no Prisma CLI. Check the database identity before
+any migration. A pending migration can produce a nonzero initial status.
+Investigate drift, failed migrations or unexpected history before proceeding.
+Require a clean status after migration.
+
+```bash
+(cd backend && pnpm exec prisma migrate status)
+# Only after backup, SQL review and approval for the intended target
+(cd backend && pnpm exec prisma migrate deploy)
+(cd backend && pnpm exec prisma migrate status)
+```
+
+Only during an authorized rollout, with traffic held at the edge, start the
+approved images and run the local gate. Use Node.js 22 on the host and provide
+`METRICS_ACCESS_TOKEN` through the secret store.
+
+```bash
+docker compose -f deploy/production/compose.yaml pull
+docker compose -f deploy/production/compose.yaml up -d --no-build --wait --wait-timeout 180
+docker compose -f deploy/production/compose.yaml ps
+node deploy/production/check-health.mjs
+```
+
+The [gate](../deploy/production/check-health.mjs) exits nonzero on a failed
+login-page fetch, liveness, dependency readiness, inactive worker, anonymous
+metrics access or failed authenticated scrape. A worker endpoint can return
+HTTP 200 with an inactive status. Check the JSON value. A shared Redis heartbeat
+can outlive an old worker for 150 seconds. Confirm the new worker started and
+repeat the gate after that interval. Check queue progress or a controlled job
+before shifting traffic. Separately verify public-facing TLS, CORS, streaming,
+authentication and tenant permissions through the approved private test route.
+
+## Backend configuration reference
+
+These are application settings across supported deployment models. For
+the production Compose profile, use the [mandatory and optional input
+list](release.md#exact-configuration-for-this-profile). It fixes the mail
+provider, TLS and feature gates and derives CORS from the frontend origin.
 
 Use a deployment secret manager. Do not commit environment files or copy local
 staging credentials.
@@ -47,6 +155,10 @@ staging credentials.
 | `BREVO_SENDER_NAME`                                             | Sender display name; defaults to `TaskForge`                             |
 | `TRUST_PROXY`                                                   | Explicit trusted proxy ranges; omit unless the proxy path is controlled  |
 | `VITE_GRAPHQL_URL`                                              | Public GraphQL URL compiled into the frontend artifact                   |
+| `AI_PLANNER_PROVIDER`, `AI_N8N_PRODUCTION_ENABLED`              | Fail-closed n8n selection and explicit production enablement gate        |
+| `AI_N8N_WEBHOOK_URL`, `AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST`         | Fixed private HTTPS webhook and exact allowed origin                     |
+| `AI_N8N_WEBHOOK_IP_ALLOWLIST`                                   | CIDRs permitted after DNS resolution; prefer a single-host prefix        |
+| `AI_N8N_VERIFIER_BIND_HOST`, `AI_N8N_VERIFIER_PORT`             | Dedicated verifier listener, private network only                        |
 
 The backend validates required values at startup. Production requires a metrics
 token. Never set `TRUST_PROXY=true`; configure only known proxy hops or ranges.
@@ -87,8 +199,8 @@ log.
    lockfile using pnpm 10.34.5 and Node.js 22.
 2. Generate Prisma Client, then run backend/frontend lint, tests, type checking,
    and production builds as described in [testing](testing.md).
-3. Build immutable backend, worker, and frontend artifacts. Supply the final
-   `VITE_GRAPHQL_URL` while building the frontend.
+3. Build two immutable images. Reuse the backend image for the API and worker
+   and supply the final `VITE_GRAPHQL_URL` while building the frontend.
 4. Back up PostgreSQL and verify the restore procedure. Test migrations first
    against an isolated, sanitized copy of representative data.
 5. Run `pnpm exec prisma migrate status`, review every pending SQL migration,
@@ -188,14 +300,27 @@ Stalled-job checks run every 60 seconds in combined mode and every
 
 See [performance](performance.md) for measured local benchmarks.
 
-### Rollback
+## Rollback
 
-Restore the previous verified compatible artifact and API startup command.
-Restore the separately hosted worker where available.
-Without a worker, background processing remains unavailable.
-
-Verify database readiness, Redis connectivity and pending outbox work.
-Do not reset databases or delete queues during rollback.
+1. Hold traffic for failed readiness, missing heartbeat, unexpected error rates,
+   broken login or tenant access anomalies. Isolate affected tenants immediately
+   if access control is suspect. Record request IDs, digests and migration state.
+2. Pause writers and job consumers if schema, queue compatibility or duplicate
+   effects are uncertain. Preserve PostgreSQL, Redis and outbox state. Capture a
+   recovery point and identify in-flight jobs and provider acknowledgments.
+3. If the schema and job payloads remain backward compatible, select the
+   previous verified manifest, API/worker digest, frontend digest and compatible
+   secret references. Keep current security rotations intact. Repeat the quiet
+   validation, pull, startup and health commands above with the same project
+   name. Verify the running digests and frontend API origin.
+4. If incompatible, keep traffic paused. Use a reviewed forward repair or
+   restore a verified backup to a **separate** database under the recovery plan.
+   Reconcile post-backup writes, queued jobs, outbox records and sent email
+   before switching connections. Never reset the database, delete volumes,
+   clear queues or blindly replay messages.
+5. Confirm migration compatibility, heartbeat renewal, login, tenant isolation,
+   task reads, SSE and queue progress. Restore traffic gradually and monitor
+   errors, saturation and outbox age. Escalate if any gate still fails.
 
 ## Health and monitoring
 

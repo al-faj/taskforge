@@ -91,11 +91,11 @@ describe.skipIf(!enabled)('AI planning isolated PostgreSQL integration', () => {
     const url = new URL(urlText);
     if (
       !['localhost', '127.0.0.1'].includes(url.hostname) ||
-      url.port !== '5433' ||
-      url.pathname !== '/taskforge_ai_planning_test'
+      url.port !== '55432' ||
+      url.pathname !== '/taskforge_phase5_test'
     ) {
       throw new Error(
-        'Safety check failed: test must target localhost:5433/taskforge_ai_planning_test.',
+        'Safety check failed: test must target localhost:55432/taskforge_phase5_test.',
       );
     }
     prisma = new PrismaService();

@@ -15,10 +15,6 @@ const USER = 'user-1';
 const PID = 'proj-1';
 
 function setup(role: Role | null) {
-  const tx = {
-    task: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-    projectMember: { delete: vi.fn().mockResolvedValue({ id: 'pm-1' }) },
-  };
   const prisma = {
     organizationMember: {
       findFirst: vi.fn().mockResolvedValue(role ? { role } : null),
@@ -49,8 +45,31 @@ function setup(role: Role | null) {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       count: vi.fn().mockResolvedValue(0),
     },
-    $transaction: vi.fn().mockImplementation(async (cb) => cb(tx)),
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   };
+  // Mirror the locked reads without pretending to simulate PostgreSQL locks.
+  prisma.$transaction.mockImplementation(async (cb) => cb(prisma));
+  prisma.$queryRaw.mockImplementation(async (parts: TemplateStringsArray) => {
+    const sql = parts.join('?');
+    if (sql.includes('FROM "OrganizationMember"') && sql.includes('SELECT "role"')) {
+      const member = await prisma.organizationMember.findFirst();
+      return member ? [member] : [];
+    }
+    if (sql.includes('FROM "OrganizationMember"')) {
+      const member = await prisma.organizationMember.findUnique();
+      return member ? [{ id: 'target-membership' }] : [];
+    }
+    if (sql.includes('FROM "ProjectMember"')) {
+      const member = await prisma.projectMember.findFirst();
+      return member ? [member] : [];
+    }
+    if (sql.includes('FROM "Project"')) {
+      const project = await prisma.project.findFirst();
+      return project ? [{ id: PID }] : [];
+    }
+    throw new Error('Unexpected lock query');
+  });
   const cache = {
     getOrganizationVersion: vi.fn().mockResolvedValue(0),
     incrementOrganizationVersion: vi.fn().mockResolvedValue(undefined),
@@ -156,7 +175,11 @@ describe('ProjectsService', () => {
 
     it('ADMIN can use the organization-wide project cache', async () => {
       const { service, prisma, cache } = setup(Role.ADMIN);
-      const cachedProjects = [{ ...active, name: 'Cached project' }];
+      const cachedProjects = [{ ...active, name: 'Cached project',
+          description: null,
+          createdById: USER,
+          createdAt: new Date('2026-12-01T10:00:00.000Z'),
+          updatedAt: new Date('2026-12-02T10:00:00.000Z') }];
       cache.getJson.mockResolvedValue(cachedProjects);
 
       await expect(service.list(USER, ORG)).resolves.toEqual(cachedProjects);
@@ -268,6 +291,37 @@ describe('ProjectsService', () => {
       const { service, prisma } = setup(Role.EMPLOYEE);
       prisma.project.findFirst.mockResolvedValue(active);
       await expect(service.get(USER, ORG, PID)).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('transactional authorization', () => {
+    it('locks the caller role and project before an administrative write', async () => {
+      const { service, prisma, cache } = setup(Role.ADMIN);
+      prisma.project.findFirst.mockResolvedValue(active);
+      await service.update(USER, { organizationId: ORG, projectId: PID, name: 'Updated' });
+      expect(prisma.$transaction).toHaveBeenCalledOnce();
+      const queries = prisma.$queryRaw.mock.calls.map(([parts]) => (parts as TemplateStringsArray).join('?'));
+      expect(queries[0]).toContain('FROM "OrganizationMember"');
+      expect(queries[0]).toContain('FOR SHARE');
+      expect(queries[1]).toContain('FROM "Project"');
+      expect(queries[1]).toContain('FOR UPDATE');
+      expect(prisma.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(prisma.project.update.mock.invocationCallOrder[0]);
+      expect(cache.incrementOrganizationVersion).toHaveBeenCalledOnce();
+    });
+
+    it('does not write or invalidate cache when the locked role is missing', async () => {
+      const { service, prisma, cache } = setup(Role.ADMIN);
+      prisma.$queryRaw.mockResolvedValueOnce([]);
+      await expect(service.archive(USER, ORG, PID)).rejects.toThrow(ForbiddenException);
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(cache.incrementOrganizationVersion).not.toHaveBeenCalled();
+    });
+
+    it('does not invalidate cache when the transaction fails', async () => {
+      const { service, prisma, cache } = setup(Role.ADMIN);
+      prisma.$transaction.mockRejectedValueOnce(new Error('Synthetic rollback'));
+      await expect(service.create(USER, { organizationId: ORG, name: 'New' })).rejects.toThrow('Synthetic rollback');
+      expect(cache.incrementOrganizationVersion).not.toHaveBeenCalled();
     });
   });
 
@@ -506,7 +560,7 @@ describe('ProjectsService', () => {
       expect(prisma.task.count).toHaveBeenCalledWith({ where: { projectId: PID, organizationId: ORG, assigneeId: 'u-target' } });
       expect(prisma.projectMember.delete).toHaveBeenCalledOnce();
       expect(prisma.task.updateMany).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalledOnce();
     });
 
     it('rejects removal while any tasks still belong to the project member', async () => {

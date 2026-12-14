@@ -167,7 +167,7 @@ export default function PlannerApproval({
 
   if (approval || draft.status === 'APPROVED') {
     return (
-      <section className="mt-5 space-y-2 rounded-xl border border-[var(--app-accent)] p-4">
+      <section data-tf-plan-approved="true" className="mt-5 space-y-2 rounded-xl border border-[var(--app-accent)] p-4">
         <h4 className="font-semibold text-[var(--app-accent)]">
           Plan approved
         </h4>
@@ -255,7 +255,8 @@ export default function PlannerApproval({
           taskCount < 1
         }
         className={`${buttonClass} border-transparent bg-[var(--app-accent)] font-semibold text-[var(--app-bg)] hover:opacity-90`}
-        onClick={() => void approve()}
+        data-tf-planner-primary="true"
+onClick={() => void approve()}
       >
         {busy ? 'Approving…' : 'Approve and create tasks'}
       </button>

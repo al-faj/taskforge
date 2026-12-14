@@ -5,6 +5,7 @@ import Home from './Home'
 import { THEME_KEY } from '../theme'
 
 const auth = vi.hoisted(() => ({
+  user: null as { id: string; name: string; email: string } | null,
   isAuthenticated: false,
   isInitializing: false,
   logout: vi.fn(),
@@ -16,14 +17,28 @@ describe('Home navigation', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.dataset.theme = 'dark'
+    auth.user = null
     auth.isAuthenticated = false
     auth.isInitializing = false
     auth.logout.mockReset()
   })
 
+  it('can pause and resume the illustrative workspace animation', () => {
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Pause workspace preview',
+    }))
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Play workspace preview',
+    }))
+    expect(screen.getByRole('button', {
+      name: 'Pause workspace preview',
+    })).toBeInTheDocument()
+  })
+
   it('keeps landing sections and account calls to action available', () => {
     render(<MemoryRouter><Home /></MemoryRouter>)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Make space for')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ship projects faster with AI that keeps your team in sync')
     expect(screen.getByRole('link', { name: /Start your workspace/ })).toHaveAttribute('href', '/register')
     expect(screen.getAllByRole('link', { name: 'Product' })[0]).toHaveAttribute('href', '#features')
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
@@ -59,6 +74,21 @@ describe('Home navigation', () => {
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Go to dashboard/ })).toHaveAttribute('href', '/dashboard')
     expect(container.querySelector('.home-nav-actions a[href="/login"]')).not.toBeInTheDocument()
+  })
+
+  it('opens and dismisses the authenticated account disclosure', () => {
+    auth.isAuthenticated = true
+    auth.user = { id: 'user-1', name: 'Alex', email: 'alex@example.test' }
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const trigger = screen.getByRole('button', { name: 'Account options' })
+    expect(screen.queryByText('alex@example.test')).not.toBeInTheDocument()
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('alex@example.test')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Account settings' })).toHaveAttribute('href', '/settings')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveFocus()
   })
 
   it('does not show guest actions while authentication is restoring and logs out once', async () => {

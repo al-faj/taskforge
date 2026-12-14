@@ -1,0 +1,36 @@
+.tf-forge-actual-ai {
+  margin: 14px 14px 20px;
+  padding: 16px;
+  border: 1px solid rgba(163, 132, 255, .23);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(129, 83, 218, .095), rgba(16, 17, 29, .34));
+  color: var(--app-text, #e9e6f4);
+}
+.tf-forge-actual-ai .tf-forge-future-title { display: flex; align-items: center; gap: 9px; }
+.tf-forge-actual-ai .tf-forge-future-title > span { color: #b8a2ff; font-size: 18px; }
+.tf-forge-actual-ai h3 { margin: 0; font-size: 12px; font-weight: 650; }
+.tf-forge-ai-description, .tf-forge-consent-state p { color: var(--app-muted, #a5a1b3); font-size: 11px; line-height: 1.6; }
+.tf-forge-ai-consent { display: flex; gap: 9px; margin: 13px 0; font-size: 11px; line-height: 1.55; color: var(--app-muted, #aaa5bb); }
+.tf-forge-ai-consent input { flex: none; width: 14px; height: 14px; margin: 2px 0 0; accent-color: #9476eb; cursor: pointer; }
+.tf-forge-ai-consent strong { color: var(--app-text, #fff); }
+.tf-forge-ai-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.tf-forge-ai-actions button, .tf-forge-ai-enable, .tf-forge-ai-ask, .tf-forge-ai-sources button {
+  min-width: 0; min-height: 34px; padding: 8px 9px; border: 1px solid rgba(168, 156, 206, .25);
+  border-radius: 9px; color: var(--app-text, #ebe8fa); background: rgba(95, 83, 130, .14);
+  cursor: pointer; font: inherit; font-size: 11px; text-align: center;
+  transition: background .15s ease, border-color .15s ease;
+}
+.tf-forge-ai-actions button:hover, .tf-forge-ai-ask:hover, .tf-forge-ai-enable:hover, .tf-forge-ai-sources button:hover { background: rgba(124, 93, 210, .23); border-color: rgba(185, 159, 255, .55); }
+.tf-forge-actual-ai button:disabled { opacity: .45; cursor: not-allowed; }
+.tf-forge-ai-question-label { display: block; font-size: 11px; font-weight: 600; margin: 15px 0 7px; }
+.tf-forge-ai-question { box-sizing: border-box; display: block; width: 100%; resize: vertical; min-height: 56px; padding: 10px; color: var(--app-text, #f5f4fa); background: var(--app-surface, #171821); border: 1px solid rgba(169, 159, 198, .24); border-radius: 9px; outline: none; font: inherit; font-size: 12px; }
+.tf-forge-ai-question:focus { border-color: #9879ee; box-shadow: 0 0 0 2px rgba(140, 100, 235, .13); }
+.tf-forge-ai-ask, .tf-forge-ai-enable { display: block; width: 100%; margin: 9px 0; background: rgba(123, 87, 225, .4); border-color: rgba(182, 150, 249, .42); }
+.tf-forge-ai-answer { margin-top: 16px; padding: 13px; border: 1px solid rgba(162, 146, 213, .24); border-radius: 11px; background: rgba(10, 12, 18, .25); }
+.tf-forge-ai-answer-text { margin: 12px 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tf-forge-ai-evidence { font-size: 10px; color: var(--app-muted, #a5a3b5); line-height: 1.6; }
+.tf-forge-ai-sources { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; border-top: 1px solid rgba(153, 142, 189, .2); margin-top: 12px; }
+.tf-forge-ai-sources > strong { flex-basis: 100%; font-size: 11px; }
+.tf-forge-ai-sources > small { flex-basis: 100%; color: var(--app-muted, #aaa); font-size: 10px; }
+.tf-forge-ai-sources button { min-height: 30px; }
+@media (prefers-reduced-motion: reduce) { .tf-forge-actual-ai button { transition: none; } }

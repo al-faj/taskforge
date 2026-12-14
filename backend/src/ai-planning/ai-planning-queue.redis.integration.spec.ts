@@ -14,7 +14,7 @@ describe.skipIf(!enabled)('AI planner isolated Redis queue integration', () => {
   beforeAll(() => {
     if (
       process.env.REDIS_HOST !== '127.0.0.1' ||
-      process.env.REDIS_PORT !== '6380' ||
+      process.env.REDIS_PORT !== '56379' ||
       process.env.REDIS_USERNAME ||
       process.env.REDIS_PASSWORD
     ) {

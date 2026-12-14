@@ -1,0 +1,81 @@
+# Private upstreams for a TLS proxy on the same host. Data services are external.
+name: taskforge_production
+
+x-restricted: &restricted
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=64m,mode=1777,nosuid,nodev
+  restart: unless-stopped
+  stop_grace_period: 30s
+  pids_limit: 256
+
+x-app: &app
+  <<: *restricted
+  image: "${BACKEND_IMAGE:?Supply backend repository}@sha256:${BACKEND_DIGEST:?Supply backend digest hex}"
+  environment:
+    NODE_ENV: production
+    PORT: "3000"
+    DATABASE_URL: ${DATABASE_URL:?Supply runtime database URL}
+    DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Supply direct runtime URL}
+    JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Supply JWT secret}
+    JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+    REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+    METRICS_ACCESS_TOKEN: ${METRICS_ACCESS_TOKEN:?Supply independent metrics token}
+    FRONTEND_URL: ${FRONTEND_URL:?Supply exact HTTPS origin}
+    CORS_ORIGINS: ${FRONTEND_URL:?Supply exact HTTPS origin}
+    TRUST_PROXY: ${TRUST_PROXY:?Supply verified proxy peer IP or restricted CIDR}
+    REDIS_HOST: ${REDIS_HOST:?Supply private Redis hostname}
+    REDIS_PORT: ${REDIS_PORT:?Supply TLS port}
+    REDIS_USERNAME: ${REDIS_USERNAME:-default}
+    REDIS_PASSWORD: ${REDIS_PASSWORD:?Supply Redis password}
+    REDIS_TLS: "true"
+    EMAIL_PROVIDER: brevo
+    BREVO_API_KEY: ${BREVO_API_KEY:?Supply transactional mail key}
+    BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:?Supply verified sender}
+    BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-TaskForge}
+    GITHUB_INTEGRATION_ENABLED: "false"
+    GITHUB_WEBHOOK_ENABLED: "false"
+    AI_PLANNER_PROVIDER: disabled
+    AI_ASSISTANT_ENABLED: "false"
+    WORKFLOW_AUTOMATION_ENABLED: "false"
+    DISCUSSION_ATTACHMENTS_ENABLED: "false"
+
+services:
+  backend:
+    <<: *app
+    mem_limit: 1g
+    memswap_limit: 1g
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/health/ready"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    mem_limit: 768m
+    memswap_limit: 768m
+    # The shared image's HTTP listener only exists in the API process.
+    healthcheck:
+      disable: true
+
+  frontend:
+    <<: *restricted
+    image: "${FRONTEND_IMAGE:?Supply frontend repository}@sha256:${FRONTEND_DIGEST:?Supply frontend digest hex}"
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 128
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

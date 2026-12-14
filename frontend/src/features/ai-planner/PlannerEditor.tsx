@@ -173,6 +173,7 @@ function TaskFields({
 }
 
 type EditorProps = {
+  generationLocked?: boolean
   onApprovalStarted?: () => void
   onEditorStateChange?: (id: string, dirty: boolean, busy: boolean) => void
   draft: AiPlanningDraft
@@ -184,6 +185,7 @@ function DocumentEditor({
   initialDocument,
   onDraftChanged,
   onEditorStateChange,
+  generationLocked = false,
   onApprovalStarted,
 }: EditorProps & { initialDocument: PlannerDocument }) {
   const [document, setDocument] = useState(initialDocument)
@@ -227,15 +229,15 @@ function DocumentEditor({
   const dirty = serialized !== baseline
   const stale = draft.currentVersion !== baseVersion
   const readOnly = draft.status !== 'DRAFT'
-  const disabled = busy || stale || readOnly || approvalLocked
+  const disabled = busy || stale || readOnly || approvalLocked || generationLocked
 
   useEffect(() => {
     onEditorStateChange?.(
       draft.id,
       dirty,
-      busy || (approvalLocked && !readOnly),
+      busy || stale || (approvalLocked && !readOnly),
     )
-  }, [draft.id, dirty, busy, approvalLocked, readOnly, onEditorStateChange])
+  }, [draft.id, dirty, busy, stale, approvalLocked, readOnly, onEditorStateChange])
 
   useEffect(() => {
     return () => onEditorStateChange?.(draft.id, false, false)
@@ -814,7 +816,8 @@ function DocumentEditor({
           <button
             type="button"
             disabled={disabled || !dirty}
-            onClick={() => void save()}
+            data-tf-planner-primary="true"
+onClick={() => void save()}
             className={`${buttonClass} border-transparent bg-[var(--app-accent)] font-semibold text-[var(--app-bg)] hover:opacity-90`}
           >
             {busy ? 'Saving…' : 'Save plan changes'}

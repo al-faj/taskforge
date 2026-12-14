@@ -19,6 +19,8 @@ import { AiPlanningRedisService } from './ai-planning-redis.service.js';
 import type { AiProviderInput } from './ai-planning-provider.js';
 import { emptyPlannerDocument } from './planner-document.js';
 
+import { validateProviderInput } from './ai-planning-provider-validation.js';
+
 export type AiSignedEnvelope = {
   timestamp: string;
   nonce: string;
@@ -71,6 +73,22 @@ export function canonicalJson(value: unknown): string {
   throw new Error('Unsupported JSON value');
 }
 
+export function assertConfiguredProviderInput(
+  input: unknown,
+  generalPlanning = false,
+): asserts input is AiProviderInput {
+  if (!generalPlanning) {
+    assertSyntheticProviderInput(input);
+    return;
+  }
+
+  const validated = validateProviderInput(input);
+
+  if (canonicalJson(validated) !== canonicalJson(input)) {
+    throw new Error('Invalid AI planning provider input');
+  }
+}
+
 export function assertSyntheticProviderInput(
   input: unknown,
 ): asserts input is AiProviderInput {
@@ -111,8 +129,9 @@ export function createSignedEnvelope(
   secret: string,
   now = Date.now(),
   nonce = randomBytes(16).toString('hex'),
+  generalPlanning = false,
 ): AiSignedEnvelope {
-  assertSyntheticProviderInput(input);
+  assertConfiguredProviderInput(input, generalPlanning);
   const timestamp = String(now);
   if (!TIMESTAMP_PATTERN.test(timestamp) || !NONCE_PATTERN.test(nonce)) {
     throw new Error('Invalid signed envelope metadata');
@@ -232,7 +251,10 @@ export class AiPlanningWebhookSecurityService {
       ) {
         invalid();
       }
-      assertSyntheticProviderInput(parsed);
+      assertConfiguredProviderInput(
+        parsed,
+        this.config.get<string>('AI_N8N_GENERAL_PLANNING') === 'true',
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
       invalid();

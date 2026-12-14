@@ -1,3 +1,4 @@
+import { getRefreshCooldownSeconds, markRefreshRateLimited } from './refresh-cooldown'
 import { clearTokens, getRefreshToken, getSessionVersion, notifySessionExpired, rotateTokens } from './auth-tokens'
 
 export type RefreshOutcome = 'success' | 'expired' | 'unavailable' | 'stale'
@@ -32,12 +33,28 @@ export function refreshSession(expectedVersion = getSessionVersion()): Promise<R
   if (pending?.version === expectedVersion) return pending.promise
   const token = getRefreshToken()
   if (!token) return Promise.resolve('expired')
+  if (getRefreshCooldownSeconds() > 0) {
+    return Promise.resolve('unavailable')
+  }
+
+  const rateLimited = (): RefreshOutcome => {
+    if (
+      expectedVersion !== getSessionVersion() ||
+      getRefreshToken() !== token
+    ) {
+      return 'stale'
+    }
+
+    markRefreshRateLimited()
+    return 'unavailable'
+  }
   const entry: PendingRefresh = { version: expectedVersion, promise: null as unknown as Promise<RefreshOutcome>, rotatedToken: null, logoutHandlesRotation: false }
   const promise = fetch(endpoint, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ query: 'mutation Refresh($input: RefreshTokenInput!) { refresh(input: $input) { accessToken refreshToken user { id name email } } }', variables: { input: { refreshToken: token } } }),
   }).then(async (response): Promise<RefreshOutcome> => {
-    if (response.status >= 500 || response.status === 429) return 'unavailable'
+    if (response.status === 429) return rateLimited()
+    if (response.status >= 500) return 'unavailable'
     const result = await response.json() as { data?: { refresh?: { accessToken: string, refreshToken: string, user: { id: string, name: string, email: string } } }, errors?: { extensions?: { code?: string } }[] }
     const payload = result.data?.refresh
     if (payload) {
@@ -51,6 +68,9 @@ export function refreshSession(expectedVersion = getSessionVersion()): Promise<R
       }
       refreshedUser = payload.user
       return 'success'
+    }
+    if (result.errors?.some(item => item.extensions?.code === 'TOO_MANY_REQUESTS')) {
+      return rateLimited()
     }
     if (result.errors?.some(item => item.extensions?.code === 'UNAUTHENTICATED') || response.status === 401) {
       if (expectedVersion !== getSessionVersion() || getRefreshToken() !== token) return 'stale'

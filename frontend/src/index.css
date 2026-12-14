@@ -1,88 +1,84 @@
+@import "@fontsource-variable/geist";
 @import "tailwindcss";
 
-:root, :root[data-theme='light'] {
-  --app-bg: #f5f8f8;
+:root,
+:root[data-theme='light'] {
+  --app-bg: #fafafc;
+  --app-sidebar: #f3f3f7;
   --app-surface: #ffffff;
-  --app-surface-hover: #eef5f4;
-  --app-text: #15222a;
-  --app-muted: #4c6470;
-  --app-border: #dce8e5;
-  --app-accent: #08766d;
-  --app-accent-surface: #dff3ed;
-  --app-nav-hover: #075e58;
-  --app-control-hover: #e5f0ee;
-  --app-focus: #08766d;
-  --app-shadow: 0 12px 30px -22px rgba(20, 46, 49, .28);
+  --app-surface-hover: #f5f4f9;
+  --app-text: #17171c;
+  --app-muted: #686875;
+  --app-border: #e5e4ec;
+  --app-accent: #6355cc;
+  --app-accent-text: #5145a6;
+  --app-accent-hover: #5145a6;
+  --app-accent-surface: #efedfa;
+  --app-secondary: #8095ed;
+  --app-success: #14734a;
+  --app-warning: #92400e;
+  --app-danger: #be123c;
+  --app-on-accent: #ffffff;
+  --app-nav-hover: #5145a6;
+  --app-control-hover: #eceaf5;
+  --app-focus: #6355cc;
+  --app-primary-gradient: linear-gradient(135deg, #594bc0, #7062d6);
+  --app-shadow: 0 12px 34px -28px rgba(34, 28, 73, .34);
+  --app-radius: 12px;
+  --app-control-height: 38px;
+  --planner-priority-low: #047857;
+  --planner-priority-medium: #0369a1;
+  --planner-priority-high: #92400e;
+  --planner-priority-urgent: #be123c;
   color-scheme: light;
+
+  --color-teal-200: #5145a6;
+  --color-teal-300: #5145a6;
+  --color-teal-400: #6355cc;
+  --color-teal-500: #6355cc;
+  --color-teal-600: #5145a6;
+  --color-teal-700: #453990;
 }
 
 :root[data-theme='dark'] {
-  --app-bg: #101a22;
-  --app-surface: #17252e;
-  --app-surface-hover: #20333d;
-  --app-text: #f4f8f7;
-  --app-muted: #b7c9cd;
-  --app-border: #2a4048;
-  --app-accent: #63d4c1;
-  --app-accent-surface: #123f3d;
-  --app-nav-hover: #9aeadb;
-  --app-control-hover: #263a43;
-  --app-focus: #74e0cd;
-  --app-shadow: 0 16px 36px -24px rgba(0, 0, 0, .72);
+  --app-bg: #080808;
+  --app-sidebar: #111113;
+  --app-surface: #18181d;
+  --app-surface-hover: #212127;
+  --app-text: #f5f5f7;
+  --app-muted: #a1a1aa;
+  --app-border: #2a2a31;
+  --app-accent: #8271e8;
+  --app-accent-text: #b7b1fc;
+  --app-accent-hover: #a4b5f9;
+  --app-accent-surface: #292343;
+  --app-secondary: #a4b5f9;
+  --app-success: #7bd9a5;
+  --app-warning: #fcd34d;
+  --app-danger: #fda4af;
+  --app-on-accent: #080808;
+  --app-nav-hover: #b7b1fc;
+  --app-control-hover: #282732;
+  --app-focus: #a4b5f9;
+  --app-primary-gradient: linear-gradient(135deg, #8271e8, #a4b5f9);
+  --app-shadow: 0 18px 42px -32px rgba(0, 0, 0, .88);
+  --planner-priority-low: #6ee7b7;
+  --planner-priority-medium: #7dd3fc;
+  --planner-priority-high: #fcd34d;
+  --planner-priority-urgent: #fda4af;
   color-scheme: dark;
+
+  --color-teal-200: #d8d3ff;
+  --color-teal-300: #b7b1fc;
+  --color-teal-400: #a4b5f9;
+  --color-teal-500: #8271e8;
+  --color-teal-600: #6355cc;
+  --color-teal-700: #5145a6;
 }
-
-.theme-toggle {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--app-border);
-  border-radius: 9px;
-  background: transparent;
-  color: var(--app-muted);
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
-}
-
-.theme-toggle:hover {
-  border-color: color-mix(in srgb, var(--app-accent) 35%, var(--app-border));
-  background: var(--app-control-hover);
-  color: var(--app-nav-hover);
-}
-
-.theme-toggle:focus-visible {
-  outline: 2px solid var(--app-focus);
-  outline-offset: 2px;
-}
-
-/* Interactive controls show intent while disabled controls remain distinct. */
-@layer base {
-  button:not(:disabled),
-  a[href],
-  select:not(:disabled),
-  input[type="checkbox"]:not(:disabled),
-  input[type="radio"]:not(:disabled),
-  input[type="submit"]:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]),
-  [role="tab"]:not([aria-disabled="true"]) { cursor: pointer; }
-
-  button:disabled,
-  select:disabled,
-  input[type="checkbox"]:disabled,
-  input[type="radio"]:disabled,
-  input[type="submit"]:disabled { cursor: not-allowed; }
-
-  :is(button, a[href], select, input[type="checkbox"], input[type="radio"], [role="button"], [role="tab"]):focus-visible {
-    outline: 2px solid var(--app-focus);
-    outline-offset: 2px;
-  }
-}
-
 
 @layer base {
   :root {
-    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
     color: var(--app-text);
     background: var(--app-bg);
     font-synthesis: none;
@@ -91,141 +87,1473 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html { background: var(--app-bg); }
+
   body {
     min-width: 320px;
     min-height: 100vh;
     margin: 0;
+    overflow-x: hidden;
     background: var(--app-bg);
     color: var(--app-text);
-    font-size: 16px;
-    line-height: 1.6;
-    letter-spacing: -0.01em;
-    overflow-x: hidden;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: -.006em;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: inherit;
     margin-top: 0;
     color: inherit;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
+    font-family: inherit;
+    line-height: 1.22;
+    letter-spacing: -.025em;
   }
 
   p { margin-top: 0; }
-
-  ::selection { background: var(--app-accent-surface); color: var(--app-text); }
-
-  input, select, textarea { accent-color: var(--app-accent); }
-  :is(input, select, textarea):focus-visible { outline: 2px solid var(--app-focus); outline-offset: 2px; }
-  :is(button, input, select, textarea):disabled { opacity: .6; }
+  input, select, textarea { accent-color: var(--app-accent); font: inherit; }
+  :is(button, input, select, textarea):disabled { opacity: .56; }
 }
 
-/* Premium Scrollbar */
+button:not(:disabled):not([aria-disabled='true']),
+a[href]:not([aria-disabled='true']),
+select:not(:disabled),
+input:is([type='checkbox'], [type='radio'], [type='submit']):not(:disabled),
+summary,
+[role='button']:not([aria-disabled='true']),
+[role='tab']:not([aria-disabled='true']) { cursor: pointer; }
+
+:is(button, input, select, textarea):disabled,
+[aria-disabled='true'] { cursor: not-allowed; }
+
+:where(button, a[href], input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
+::selection { background: var(--app-accent-surface); color: var(--app-text); }
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--app-text);
+  caret-color: var(--app-text);
+  box-shadow: 0 0 0 1000px var(--app-surface) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--app-border); border-radius: 999px; border: 2px solid var(--app-bg); }
+::-webkit-scrollbar-thumb { border: 2px solid var(--app-bg); border-radius: 999px; background: var(--app-border); }
 ::-webkit-scrollbar-thumb:hover { background: var(--app-muted); }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-}
-
-/* Animated Background Grid (for whole page) */
-.bg-grid-pattern {
-  background-size: 50px 50px;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  mask-image: radial-gradient(ellipse at 50% 50%, black 20%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, black 20%, transparent 70%);
-  animation: grid-move 20s linear infinite;
-}
-
-@keyframes grid-move {
-  0% { background-position: 0 0; }
-  100% { background-position: 50px 50px; }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0) scale(1); opacity: 0.4; }
-  50% { transform: translateY(-20px) scale(1.05); opacity: 0.6; }
-}
-
-.animate-float {
-  animation: float 8s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  100% { transform: translateX(100%); }
-}
-
-.bg-noise {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-  opacity: 0.03;
-  pointer-events: none;
-}
-
-/* NAYA: Visible Camouflage Grid */
-.camo-grid {
-  background-size: 32px 32px;
-  background-image:
-    linear-gradient(to right, rgba(52, 211, 153, 0.15) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(52, 211, 153, 0.15) 1px, transparent 1px);
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
-}
-
-/* Deep Emerald Gradient Base */
-.emerald-bg {
-  background: linear-gradient(135deg, #061210 0%, #0a0a0a 50%, #061210 100%);
-}
-
-/* Authentication keeps its existing layout, but shares the calm, readable
-   surface language used by the public and workspace views. */
-.auth-page { background: var(--app-bg) !important; color: var(--app-text) !important; }
-.auth-page .bg-grid-pattern, .auth-page .bg-noise, .auth-page .emerald-bg, .auth-page .camo-grid-dense { display: none; }
-.auth-page [class*="bg-[#0a0a0a]"], .auth-page [class*="bg-[#0c1322]"], .auth-page [class*="bg-[#080d18]"] { background: var(--app-surface) !important; }
-.auth-page [class*="border-white"] { border-color: var(--app-border) !important; }
-.auth-page [class*="text-white"], .auth-page [class*="text-zinc-200"], .auth-page [class*="text-slate-200"] { color: var(--app-text) !important; }
-.auth-page [class*="text-zinc-500"], .auth-page [class*="text-zinc-600"], .auth-page [class*="text-slate-400"], .auth-page [class*="text-slate-500"] { color: var(--app-muted) !important; }
-.auth-page [class*="text-teal-"], .auth-page [class*="text-cyan-"] { color: var(--app-accent) !important; }
-.auth-page input, .auth-page textarea { min-height: 46px; border-radius: 10px !important; background: var(--app-surface) !important; color: var(--app-text) !important; font-size: 15px !important; }
-.auth-page label { font-size: 14px !important; font-weight: 650 !important; }.auth-page [class*="text-[11px]"] { font-size: 12px !important; }.auth-page [class*="text-[13px]"] { font-size: 15px !important; }.auth-page [class*="text-[14px]"] { font-size: 15px !important; }
-.auth-page [class*="from-white"]:is(button, a), .auth-page button[class*="bg-cyan"] { border-color: transparent !important; background: var(--app-accent) !important; color: var(--app-bg) !important; box-shadow: none !important; }.auth-page [class*="from-white"]:is(button, a):hover, .auth-page button[class*="bg-cyan"]:hover { background: var(--app-nav-hover) !important; }
-
-/* Borderless theme controls */
-.theme-toggle,
-.theme-toggle.home-theme-toggle,
-.theme-toggle.app-theme-toggle {
-  border: none;
+.theme-toggle {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
+  color: var(--app-muted);
   box-shadow: none;
-  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 
-.theme-toggle:hover,
-.theme-toggle.home-theme-toggle:hover,
-.theme-toggle.app-theme-toggle:hover {
-  background: var(--app-surface-hover);
+.theme-toggle:hover { background: var(--app-control-hover); color: var(--app-nav-hover); }
+
+/* Legacy decorative hooks are kept inert for existing markup. */
+.bg-grid-pattern,
+.camo-grid,
+.camo-grid-dense,
+.bg-noise { pointer-events: none; }
+.bg-grid-pattern,
+.camo-grid,
+.camo-grid-dense { background-image: none; }
+.bg-noise { opacity: .018; }
+.emerald-bg { background: transparent; }
+
+:root :is(button, a)[class~='bg-teal-500'],
+:root :is(button, a)[class~='bg-teal-400'] {
+  border-color: transparent;
+  background: var(--app-primary-gradient);
+  color: var(--app-on-accent);
 }
 
-.theme-toggle:focus-visible {
-  outline: 2px solid var(--app-accent);
-  outline-offset: 3px;
+:root :is(button, a)[class~='bg-teal-500']:hover:not(:disabled),
+:root :is(button, a)[class~='bg-teal-400']:hover:not(:disabled) {
+  background: var(--app-accent-hover);
+  color: var(--app-on-accent);
 }
 
+:root :is(button, a)[class~='bg-teal-500'] > svg,
+:root :is(button, a)[class~='bg-teal-400'] > svg { color: inherit; }
 
-/* AI Planner priority badges */
-:root, :root[data-theme='light'] {
-  --planner-priority-low: #047857;
-  --planner-priority-medium: #0369a1;
-  --planner-priority-high: #92400e;
-  --planner-priority-urgent: #be123c;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Cross-browser theme autofill */
+
+input:autofill {
+  color: var(--app-text) !important;
+  caret-color: var(--app-text);
+  box-shadow: 0 0 0 1000px
+    var(--app-surface) inset !important;
+}
+
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--app-text) !important;
+  caret-color: var(--app-text);
+  -webkit-box-shadow: 0 0 0 1000px
+    var(--app-surface) inset !important;
+}
+
+/* Premium semantic icon colors */
+
+:root {
+  --icon-blue: #285fa8;
+  --icon-violet: #6550b5;
+  --icon-cyan: #08728b;
+  --icon-green: #14734a;
+  --icon-amber: #96580b;
+  --icon-rose: #be123c;
 }
 
 :root[data-theme='dark'] {
-  --planner-priority-low: #6ee7b7;
-  --planner-priority-medium: #7dd3fc;
-  --planner-priority-high: #fcd34d;
-  --planner-priority-urgent: #fda4af;
+  --icon-blue: #8bbcf6;
+  --icon-violet: #b7a7fa;
+  --icon-cyan: #7dcbdc;
+  --icon-green: #7bd9a5;
+  --icon-amber: #e8bd77;
+  --icon-rose: #fda4af;
 }
+
+/* TaskForge refined typography tokens */
+
+:root {
+  --app-font: "Geist Variable", system-ui, sans-serif;
+
+  --app-font-body: 14px;
+  --app-font-label: 13px;
+  --app-font-caption: 12px;
+  --app-font-card: 15px;
+  --app-font-heading: 26px;
+}
+
+:root, body {
+  font-family: var(--app-font);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  letter-spacing: -.012em;
+}
+
+body {
+  font-size: var(--app-font-body);
+  line-height: 1.6;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+/* Geist premium surface tokens */
+
+:root {
+  --app-elevated:
+    color-mix(in srgb, var(--app-surface) 97%, #4697e1);
+
+  --app-card-line:
+    color-mix(in srgb, var(--app-border) 92%, #8095ed);
+
+  --app-card-shadow:
+    0 12px 36px -30px rgba(30, 70, 130, .25);
+}
+
+:root[data-theme='dark'] {
+  --app-elevated:
+    color-mix(in srgb, var(--app-surface) 94%, #4697e1);
+
+  --app-card-shadow:
+    0 16px 40px -30px rgba(0, 0, 0, .6);
+}
+
+body {
+  font-family: var(--app-font);
+  font-weight: 400;
+  letter-spacing: -.01em;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+
+/* TaskForge modal layering fix START */
+
+/* Lift modal-containing workspace above navbar */
+
+.app-shell:has(.app-main [role="dialog"])
+.app-main {
+  z-index: 100;
+}
+
+.app-shell:has(.app-main [role="dialog"])
+.app-workspace {
+  z-index: 100;
+}
+
+/* Full viewport modal overlay */
+
+.app-main .fixed:has([role="dialog"]) {
+  position: fixed !important;
+  inset: 0 !important;
+
+  z-index: 1000 !important;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  padding: 24px !important;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Keep the entire modal within viewport */
+
+.app-main .fixed [role="dialog"] {
+  max-height: calc(100vh - 48px) !important;
+  max-height: calc(100dvh - 48px) !important;
+
+  min-height: 0;
+  min-width: 0;
+
+  margin-block: 0 !important;
+
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+
+  scrollbar-color:
+    var(--app-border) transparent;
+}
+
+/* Keep semantic modal headers visible */
+
+.app-main .fixed [role="dialog"] > header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--app-surface);
+}
+
+/* Smaller viewport safety */
+
+@media (max-width: 640px) {
+
+  .app-main .fixed:has([role="dialog"]) {
+    padding: 12px !important;
+  }
+
+  .app-main .fixed [role="dialog"] {
+    max-height: calc(100dvh - 24px) !important;
+  }
+}
+
+/* Shared modal width correction */
+
+/* Default width safety without overriding Tailwind utilities. */
+@layer base {
+    .app-main .fixed :is(
+        [role="dialog"],
+        [role="alertdialog"]
+    ) {
+        max-width: 100%;
+    }
+}
+
+/* Project-specific modal dimensions. */
+.app-main .tf-projects-page .fixed > :is(
+    [role="dialog"],
+    [role="alertdialog"]
+) {
+    --project-modal-limit: 680px;
+
+    box-sizing: border-box;
+    width: min(100%, var(--project-modal-limit));
+    max-width: min(100%, var(--project-modal-limit));
+    min-width: 0;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.app-main .tf-projects-page .fixed >
+[aria-labelledby="project-modal-title"] {
+    --project-modal-limit: 560px;
+}
+
+.app-main .tf-projects-page .fixed >
+[aria-label^="Project Team for "] {
+    --project-modal-limit: 680px;
+}
+
+.app-main .tf-projects-page .fixed >
+[aria-labelledby="archive-title"] {
+    --project-modal-limit: 440px;
+}
+
+.app-main .tf-projects-page .fixed >
+:is(
+    [aria-label^="Analytics for "],
+    [aria-label="Project AI Assistant"]
+) {
+    --project-modal-limit: 960px;
+}
+
+.app-main .tf-projects-page .fixed >
+[aria-label="Project Workflow Automation"] {
+    --project-modal-limit: 800px;
+}
+
+/* TaskForge modal layering fix END */
+
+/* TaskForge universal premium close buttons */
+
+:root {
+  --close-text: #be123c;
+  --close-surface: rgba(190,18,60,.055);
+  --close-border: rgba(190,18,60,.20);
+  --close-hover: rgba(190,18,60,.10);
+}
+
+:root[data-theme='dark'] {
+  --close-text: #fda4af;
+  --close-surface: rgba(251,113,133,.07);
+  --close-border: rgba(251,113,133,.20);
+  --close-hover: rgba(251,113,133,.14);
+}
+
+:root[data-theme] button[data-tf-close="true"] {
+  color: var(--close-text) !important;
+  background: var(--close-surface) !important;
+  border: 1px solid var(--close-border) !important;
+  border-radius: 8px;
+  box-shadow: none !important;
+
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+:root[data-theme]
+button[data-tf-close="true"] svg {
+  color: inherit;
+}
+
+:root[data-theme]
+button[data-tf-close="true"]:not(:disabled):hover {
+  background: var(--close-hover) !important;
+  border-color: var(--close-text) !important;
+}
+
+:root[data-theme]
+button[data-tf-close="true"]:focus-visible {
+  outline: 1px solid var(--close-text);
+  outline-offset: 2px;
+}
+
+button[data-tf-close="true"]:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  button[data-tf-close="true"] {
+    transition: none;
+  }
+}
+
+
+/* Premium borderless close icons START */
+
+:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+) {
+  --close-tone: #be5267;
+  --close-hover: #be123c;
+
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+  flex-shrink: 0;
+
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+
+  color: var(--close-tone) !important;
+
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+
+  cursor: pointer;
+
+  transition:
+    transform 180ms ease,
+    color 180ms ease,
+    filter 180ms ease;
+}
+
+:root[data-theme="dark"] button {
+  --close-tone: #e49aaa;
+  --close-hover: #fda4af;
+}
+
+:is(:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+)) svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+)):not(:disabled):hover {
+    color: var(--close-hover) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+
+    transform: scale(1.12);
+
+    filter: drop-shadow(
+      0 0 5px rgba(244, 63, 94, .35)
+    );
+  }
+}
+
+:is(:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+)):focus-visible {
+  outline: 1px solid var(--close-tone) !important;
+  outline-offset: 2px;
+}
+
+:is(:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+)):disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(:root[data-theme] button:is(
+  .global-search-close,
+  [aria-label="Close search" i],
+  [aria-label="Close dialog" i]:has(svg),
+  [aria-label="Close modal" i]:has(svg),
+  [aria-label="Close" i]:has(svg),
+  [title="Close" i]:has(svg)
+),
+:root[data-theme] :is(dialog, [role="dialog"])
+button:is(
+  [aria-label^="Close " i]:has(svg),
+  [title^="Close " i]:has(svg)
+)) {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Premium borderless close icons END */
+
+/* TaskForge signature close icon START */
+
+:root {
+  --tf-close-color: #be123c;
+  --tf-close-hover: #9f1239;
+  --tf-close-glow: rgba(190, 18, 60, .23);
+}
+
+:root[data-theme="dark"] {
+  --tf-close-color: #fda4af;
+  --tf-close-hover: #fecdd3;
+  --tf-close-glow: rgba(244, 114, 140, .35);
+}
+
+/* Transparent clickable area */
+
+:root[data-theme] body button:is(
+  [data-tf-close-icon="true"],
+  .global-search-close
+) {
+  display: inline-grid !important;
+  place-items: center !important;
+
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+
+  flex-shrink: 0;
+  padding: 0 !important;
+
+  border: 0 !important;
+  border-radius: 8px;
+
+  background: transparent !important;
+  box-shadow: none !important;
+
+  color: var(--tf-close-color) !important;
+
+  font-size: 22px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+
+  transform: none !important;
+  scale: 1;
+
+  transition:
+    scale 180ms cubic-bezier(.2, .8, .2, 1),
+    color 180ms ease,
+    text-shadow 180ms ease,
+    filter 180ms ease !important;
+}
+
+:root[data-theme] body button:is(
+  [data-tf-close-icon="true"],
+  .global-search-close
+):not(:disabled) {
+  cursor: pointer;
+}
+
+/* Consistent SVG dimensions */
+
+:root[data-theme] body button:is(
+  [data-tf-close-icon="true"],
+  .global-search-close
+) svg {
+  width: 20px !important;
+  height: 20px !important;
+
+  color: inherit !important;
+  transform: none !important;
+  flex-shrink: 0;
+}
+
+/* Soft hover glow */
+
+@media (hover: hover) and (pointer: fine) {
+
+  :root[data-theme] body button:is(
+    [data-tf-close-icon="true"],
+    .global-search-close
+  ):not(:disabled):hover {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+
+    color: var(--tf-close-hover) !important;
+
+    filter: drop-shadow(
+      0 0 4px var(--tf-close-glow)
+    );
+
+    text-shadow:
+      0 0 7px var(--tf-close-glow);
+  }
+}
+
+/* Smooth enlargement only when motion is allowed */
+
+@media (hover: hover)
+and (pointer: fine)
+and (prefers-reduced-motion: no-preference) {
+
+  :root[data-theme] body button:is(
+    [data-tf-close-icon="true"],
+    .global-search-close
+  ):not(:disabled):hover {
+    scale: 1.2 !important;
+  }
+
+  :root[data-theme] body button:is(
+    [data-tf-close-icon="true"],
+    .global-search-close
+  ):not(:disabled):active {
+    scale: .95 !important;
+  }
+}
+
+/* Accessible keyboard focus */
+
+:root[data-theme] body button:is(
+  [data-tf-close-icon="true"],
+  .global-search-close
+):focus-visible {
+  outline: 1px solid var(--tf-close-color) !important;
+  outline-offset: 2px !important;
+}
+
+/* Disabled state */
+
+:root[data-theme] body button:is(
+  [data-tf-close-icon="true"],
+  .global-search-close
+):disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* Respect accessibility preferences */
+
+@media (prefers-reduced-motion: reduce) {
+
+  :root[data-theme] body button:is(
+    [data-tf-close-icon="true"],
+    .global-search-close
+  ) {
+    scale: 1 !important;
+    transition: none !important;
+  }
+}
+
+/* TaskForge signature close icon END */
+
+/* Smooth button feedback START */
+
+/* Stable primary button gradient */
+
+:root[data-theme] :is(
+  .auth-page button[type="submit"],
+  .home-primary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+) {
+  background-image: var(--app-primary-gradient) !important;
+}
+
+/* Remove flashing and movement */
+
+:root[data-theme] :is(
+  .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+) {
+  animation: none !important;
+
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+
+  filter: brightness(1) !important;
+
+  transition:
+    filter 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease !important;
+}
+
+/* Disable animated shine effects */
+
+:root[data-theme] :is(
+  .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+)::before,
+
+:root[data-theme] :is(
+  .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+)::after {
+  animation: none !important;
+}
+
+/* Smooth hover color */
+
+@media (hover: hover) and (pointer: fine) {
+
+  :root[data-theme] :is(
+    .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+  ):not(:disabled):not([aria-disabled="true"]):hover {
+    filter: brightness(1.06) !important;
+  }
+}
+
+/* Deeper color while pressing */
+
+:root[data-theme] :is(
+  .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+):not(:disabled):not([aria-disabled="true"]):active {
+  filter: brightness(.88) !important;
+  transform: none !important;
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+
+  :root[data-theme] :is(
+    .auth-page button[type="submit"],
+  .home-login,
+  .home-nav-cta,
+  .home-primary-cta,
+  .home-secondary-cta,
+  .app-shell :is(button, a):is(
+    .tf-projects-create,
+    [data-tf-plan="primary"],
+    [class~="bg-teal-500"],
+    [class~="bg-gradient-to-b"][class~="from-white"]
+  )
+  ) {
+    transition: none !important;
+  }
+}
+
+/* Smooth button feedback END */
+
+
+/* TaskForge unified gradient wordmark */
+
+:root[data-theme="dark"] {
+    --tf-brand-start: #aa94ff;
+    --tf-brand-middle: #7866e7;
+    --tf-brand-end: #9b5be0;
+    --tf-brand-fallback: #a18af5;
+}
+
+:root[data-theme="light"] {
+    --tf-brand-start: #704cc8;
+    --tf-brand-middle: #5043bb;
+    --tf-brand-end: #753ca7;
+    --tf-brand-fallback: #6350bd;
+}
+
+/* Premium typography, without changing existing sizes */
+
+:root[data-theme] .tf-brand-wordmark {
+    font-family:
+        "Geist Variable",
+        Geist,
+        system-ui,
+        sans-serif !important;
+
+    font-weight: 600 !important;
+    letter-spacing: -.02em !important;
+
+    color: var(--app-text) !important;
+    white-space: nowrap;
+}
+
+/* Forge inherits the wordmark's exact typography */
+
+:root[data-theme]
+.tf-brand-wordmark > .tf-brand-forge {
+    display: inline;
+
+    font-family: inherit !important;
+    font-size: inherit !important;
+    font-weight: inherit !important;
+    letter-spacing: inherit !important;
+    line-height: inherit !important;
+
+    color: var(--tf-brand-fallback) !important;
+}
+
+/* Fox-inspired violet and indigo gradient */
+
+@supports (background-clip: text)
+or (-webkit-background-clip: text) {
+
+    :root[data-theme]
+    .tf-brand-wordmark > .tf-brand-forge {
+
+        background-image: linear-gradient(
+            120deg,
+            var(--tf-brand-start) 0%,
+            var(--tf-brand-middle) 52%,
+            var(--tf-brand-end) 100%
+        );
+
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+}
+
+/* High contrast accessibility */
+
+@media (forced-colors: active) {
+
+    :root[data-theme]
+    .tf-brand-wordmark > .tf-brand-forge {
+        background-image: none;
+        color: CanvasText !important;
+        -webkit-text-fill-color: CanvasText;
+    }
+}
+
+
+/* TaskForge Glacier White — light theme only */
+
+:root[data-theme='light'] {
+  --app-bg: #f4f6fa;
+  --app-sidebar: #edf0f6;
+  --app-surface: #ffffff;
+  --app-elevated: #f6f8fc;
+  --app-surface-hover: #eef2f8;
+  --app-text: #18202e;
+  --app-muted: #566174;
+  --app-border: #dce2ec;
+  --app-card-line: #d9e0ea;
+  --app-control-hover: #e8edf6;
+  --app-shadow: 0 8px 24px -18px rgba(35, 51, 79, .24);
+  --app-card-shadow: 0 2px 8px rgba(35, 51, 79, .035);
+}
+
+/* TaskForge final typography system START */
+/* Type roles only: preserve branding, backgrounds, layout, motion and colors. */
+:root {
+  --tf-type-page: clamp(1.625rem, 2.4vw, 2rem);
+  --tf-type-section: 1.125rem;
+  --tf-type-card: 1rem;
+  --tf-type-body: .9375rem;
+  --tf-type-control: .875rem;
+  --tf-type-label: .8125rem;
+  --tf-type-caption: .75rem;
+  --tf-type-number: 2rem;
+  --tf-type-greeting: 1.125rem;
+}
+
+/* Keep the approved Geist family and the fox wordmark intact. */
+:root[data-theme] :is(.app-shell, .home-page, .auth-page) {
+  font-family: var(--app-font);
+}
+
+/* Workspace: headings have distinct roles rather than one global size. */
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) h1 {
+  font-size: var(--tf-type-page);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) h1 + p {
+  font-size: var(--tf-type-body);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) h2 {
+  font-size: var(--tf-type-section);
+  font-weight: 550;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) h3 {
+  font-size: var(--tf-type-card);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) label {
+  font-size: var(--tf-type-label);
+  font-weight: 500;
+  line-height: 1.5;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page)
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  font-size: var(--tf-type-control);
+  line-height: 1.5;
+  font-weight: 400;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) th {
+  font-size: var(--tf-type-caption);
+  font-weight: 500;
+  line-height: 1.45;
+}
+:root[data-theme] .app-shell .app-main
+:is(.modern-workspace-page, .settings-page) td {
+  font-size: var(--tf-type-control);
+  line-height: 1.5;
+}
+:root[data-theme] .app-shell .app-main
+:is([role="dialog"], [role="alertdialog"]) h2 {
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+/* Dashboard: personal greeting, readable labels, prominent numeric values. */
+:root[data-theme] .app-shell .app-main .dashboard-page
+.dashboard-hero .dashboard-greeting {
+  font-family: var(--app-font);
+  font-size: var(--tf-type-greeting);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: -.008em;
+  color: color-mix(in srgb, var(--app-text) 72%, var(--app-muted));
+  margin-top: 10px;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.dashboard-hero .dashboard-eyebrow {
+  font-size: var(--tf-type-label);
+  font-weight: 500;
+  letter-spacing: .02em;
+  line-height: 1.45;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.dashboard-hero .dashboard-description {
+  font-size: var(--tf-type-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.65;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.dashboard-metric-label {
+  font-size: var(--tf-type-control);
+  font-weight: 450;
+  line-height: 1.45;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.dashboard-metric-value {
+  font-size: var(--tf-type-number);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+:is(.dashboard-progress-legend, .dashboard-attention-list li) {
+  font-size: var(--tf-type-label);
+  line-height: 1.5;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.analytics-stat p:first-child {
+  font-size: var(--tf-type-label);
+  line-height: 1.45;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page
+.analytics-stat p:last-child {
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+:root[data-theme] .app-shell .app-main
+:is(.dashboard-actions select, .dashboard-primary-action, .tf-projects-create, [data-tf-task-ui~="create"]) {
+  font-size: var(--tf-type-control);
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+/* Navigation, leaving the logo wordmark, icon sizes and edge toggle alone. */
+:root[data-theme] .app-shell .app-sidebar .app-nav-link {
+  font-size: var(--tf-type-control);
+  font-weight: 450;
+  line-height: 1.45;
+}
+:root[data-theme] .app-shell .app-sidebar .app-nav-link.is-active {
+  font-weight: 500;
+}
+:root[data-theme] .app-shell .app-sidebar .app-nav-heading {
+  font-size: .6875rem;
+  font-weight: 550;
+  letter-spacing: .065em;
+  line-height: 1.4;
+}
+:root[data-theme] .app-shell .app-page-title strong {
+  font-size: var(--tf-type-card);
+  font-weight: 550;
+  line-height: 1.3;
+}
+:root[data-theme] .app-shell .app-page-title span {
+  font-size: var(--tf-type-caption);
+  line-height: 1.4;
+}
+
+/* Landing page: preserve the approved hero headline and animated board. */
+:root[data-theme] .home-page .home-hero .home-hero-description {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+:root[data-theme] .home-page .home-feature-card h3 {
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -.025em;
+}
+:root[data-theme] .home-page .home-feature-card p {
+  font-size: var(--tf-type-body);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+:root[data-theme] .home-page .home-footer .home-footer-group h3 {
+  font-size: var(--tf-type-control);
+  font-weight: 550;
+  line-height: 1.4;
+}
+:root[data-theme] .home-page .home-footer .home-footer-group a {
+  font-size: var(--tf-type-control);
+  line-height: 1.5;
+}
+
+/* Authentication: forms only. Keep carousel captions and layout intact. */
+:root[data-theme] .auth-page > section h1 {
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+:root[data-theme] .auth-page > section h1 + p {
+  font-size: var(--tf-type-body);
+  font-weight: 400;
+  line-height: 1.65;
+}
+:root[data-theme] .auth-page > section label {
+  font-size: var(--tf-type-label);
+  font-weight: 500;
+  line-height: 1.5;
+}
+:root[data-theme] .auth-page > section
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  font-size: var(--tf-type-control);
+  line-height: 1.5;
+}
+:root[data-theme] .auth-page > section button[type="submit"] {
+  font-size: var(--tf-type-control);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --tf-type-page: 1.625rem;
+    --tf-type-section: 1.0625rem;
+    --tf-type-greeting: 1rem;
+    --tf-type-number: 1.75rem;
+  }
+  :root[data-theme] .home-page .home-hero .home-hero-description {
+    font-size: .9375rem;
+  }
+  :root[data-theme] .app-shell .app-main
+  :is(.modern-workspace-page, .settings-page)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea),
+  :root[data-theme] .auth-page > section
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+    font-size: 1rem;
+  }
+}
+/* TaskForge final typography system END */
+
+/* TaskForge measured responsive target sizes */
+/* Only controls observed in the responsive QA report. No theme or type changes. */
+:root[data-theme] {
+    --tf-qa-action-height: 28px;
+    --tf-qa-auth-link-height: 28px;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+    :root[data-theme] {
+        --tf-qa-action-height: 44px;
+        --tf-qa-auth-link-height: 32px;
+    }
+}
+
+/* Dashboard: recent projects action. */
+:root[data-theme] .app-main .dashboard-page .dashboard-section
+> div.flex.items-end > a.group.inline-flex {
+    min-height: var(--tf-qa-action-height);
+    align-items: center;
+}
+
+/* Workspace breadcrumbs (not every text link). */
+:root[data-theme] .app-main :is(.projects-page, .members-page)
+:is(div.mb-5, div.mb-4).flex.items-center > a.transition {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tf-qa-action-height);
+}
+
+/* Project row text actions: AI planning, automation and project team. */
+:root[data-theme] .app-main .projects-page article.group
+> div.flex.items-start > div.min-w-0
+> :is(a, button).mt-3.inline-flex {
+    min-height: var(--tf-qa-action-height);
+    align-items: center;
+    max-width: 100%;
+}
+
+/* Kanban titles remain text buttons; keep alignment and wrapping. */
+:root[data-theme] .app-main .kanban-card > button.kanban-task-title {
+    min-height: var(--tf-qa-action-height);
+    min-width: 24px;
+    max-width: 100%;
+}
+
+/* Preserve text-only hover styling on the landing navbar and footer. */
+:root[data-theme] .home-page .home-navbar .home-nav-links > a.home-nav-link,
+:root[data-theme] .home-page .home-footer .home-footer-group > a {
+    display: flex;
+    align-items: center;
+    min-height: var(--tf-qa-action-height);
+}
+
+/* Auth links: compact enough for the approved sign-in card. */
+:root[data-theme] .auth-page.tf-auth-split form div.text-right > a.cursor-pointer,
+:root[data-theme] .auth-page.tf-auth-split section p.text-center
+> a.font-medium.transition-colors {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tf-qa-auth-link-height);
+    vertical-align: middle;
+    max-width: 100%;
+}
+
+/* Keep the resend action on its original separate line. */
+:root[data-theme] .auth-page.tf-auth-split form div.text-right > a.block.cursor-pointer {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* Native checkbox stays compact; wrapping label supplies the hit area. */
+:root[data-theme] .app-main .settings-page form.settings-form
+> label.settings-checkbox:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    min-height: var(--tf-qa-action-height);
+}
+/* TaskForge measured responsive target sizes END */
+
+/* UI-02: shared neutral palette. Existing semantic status colors and brand assets remain. */
+:root, :root[data-theme='light'] {
+  --app-bg: #f8f9fb;
+  --app-sidebar: #f3f4f6;
+  --app-surface: #ffffff;
+  --app-elevated: #f0f1f4;
+  --app-surface-hover: #f4f4f6;
+  --app-text: #18181b;
+  --app-muted: #52525b;
+  --app-border: #e2e4e9;
+  --app-card-line: var(--app-border);
+  --app-control-hover: #e9eaee;
+  --app-accent: #6355d9;
+  --app-accent-text: #5145a6;
+  --app-accent-hover: #5145a6;
+  --app-accent-surface: #efedfa;
+  --app-primary-gradient: var(--app-accent);
+  --app-card-shadow: none;
+  --app-shadow: 0 12px 32px -20px rgb(24 24 27 / 24%);
+  --tf-ui-border-hover: #b8bac4;
+  --tf-ui-caption: #71717a;
+}
+:root[data-theme='dark'] {
+  --app-bg: #0c0c0e;
+  --app-sidebar: #101012;
+  --app-surface: #141417;
+  --app-elevated: #1a1a1e;
+  --app-surface-hover: #1e1e23;
+  --app-text: #f4f4f5;
+  --app-muted: #a1a1aa;
+  --app-border: #26262c;
+  --app-card-line: var(--app-border);
+  --app-control-hover: #24242a;
+  --app-accent: #8b7cf6;
+  --app-accent-text: #b7b1fc;
+  --app-accent-hover: #a99dfb;
+  --app-accent-surface: #242038;
+  --app-primary-gradient: var(--app-accent);
+  --app-card-shadow: none;
+  --app-shadow: 0 12px 32px -20px rgb(0 0 0 / 60%);
+  --tf-ui-border-hover: #494952;
+  --tf-ui-caption: #92929d;
+}
+:root[data-theme] .app-shell .app-main .modern-workspace-page {
+  font-family: var(--app-font);
+  color: var(--app-text);
+}
+:root[data-theme] .app-shell .app-main .modern-workspace-page h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+:root[data-theme] .app-shell .app-main .modern-workspace-page h3 {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* TF_SUBTLE_FOCUS_V2 START — shared interaction styling only */
+@media (forced-colors: none) {
+:root, :root[data-theme='light'] {
+  --tf-subtle-focus-border: #80798b;
+  --tf-subtle-keyboard-focus: #746d8c;
+  --app-focus: var(--tf-subtle-focus-border);
+  --field-focus-border: var(--tf-subtle-focus-border);
+}
+:root[data-theme='dark'] {
+  --tf-subtle-focus-border: #716b7d;
+  --tf-subtle-keyboard-focus: #9290a5;
+  --app-focus: var(--tf-subtle-focus-border);
+  --field-focus-border: var(--tf-subtle-focus-border);
+}
+}
+
+/* Important declarations in this named layer take precedence over legacy
+   unlayered page-specific important focus rules, including lazy routes. */
+@layer taskforge-subtle-focus {
+ @media (forced-colors: none) {
+  /* Text fields: one existing border, no glow. Keep native non-text inputs,
+     autofill fill, error colors and disabled controls intact. */
+  :root body :is(
+    input:not(:is([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'])),
+    textarea, select
+  ):focus:not(:disabled):not([aria-invalid='true']):not(:user-invalid) {
+    border-color: var(--tf-subtle-focus-border) !important;
+    outline: none !important;
+  }
+  :root body :is(input:not(:is([type='hidden'],[type='checkbox'],[type='radio'],[type='range'],[type='color'],[type='file'],[type='button'],[type='submit'],[type='reset'],[type='image'])), textarea, select):focus:not(:disabled):not(:autofill):not([aria-invalid='true']):not(:user-invalid) {
+    box-shadow: none !important;
+  }
+  :root body :is(
+    input:not(:is([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'])),
+    textarea, select
+  ):focus-visible:not(:disabled):not([aria-invalid='true']):not(:user-invalid) {
+    outline: 1px solid var(--tf-subtle-focus-border) !important;
+    outline-offset: -1px !important;
+  }
+  /* Controls retain a clear keyboard indicator, without a luminous halo. */
+  :root body :is(button, a[href], summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='separator'], input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image']), [tabindex]:not([tabindex='-1']):not(:is(input,textarea,select))):focus-visible:not(:disabled):not([aria-disabled='true']):not([aria-invalid='true']):not(:user-invalid):not(:is(input:not([type]), input:is([type='text'],[type='email'],[type='password'],[type='search'],[type='number'],[type='url'],[type='tel']),textarea,select)) {
+    outline: 1px solid var(--tf-subtle-keyboard-focus) !important;
+    outline-offset: 2px !important;
+  }
+  /* Composite editors: use one outer border, not an inner and outer ring. */
+  :root body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):focus-within:not(:has(:focus:is([aria-invalid='true'], :user-invalid))) {
+    border-color: var(--tf-subtle-focus-border) !important;
+    box-shadow: none !important;
+  }
+  :root body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):has(:is(textarea, [contenteditable='true']):focus-visible):not(:has(:focus:is([aria-invalid='true'], :user-invalid))) {
+    outline: 1px solid var(--tf-subtle-focus-border) !important;
+    outline-offset: -1px !important;
+  }
+  :root body :is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-editor, .tf-forge-premium-input-shell):focus-within :is(textarea, [contenteditable='true']):focus:not(:disabled):not([aria-invalid='true']):not(:user-invalid) {
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  /* Inbox column is a container; individual controls provide keyboard focus. */
+  :root body .tf-inbox-dual > .tf-inbox-dual-column:focus-within {
+    border-color: var(--app-border) !important;
+  }
+ }
+}
+/* TF_SUBTLE_FOCUS_V2 END */
+
+/* TF_SUBTLE_SELECTION_V1 START — active navigation and context indicators */
+@media (forced-colors: none) {
+  :root, :root[data-theme='light'] {
+    --tf-selection-line: #7c7489;
+  }
+  :root[data-theme='dark'] {
+    --tf-selection-line: #777082;
+  }
+}
+@layer taskforge-subtle-selection {
+  @media (forced-colors: none) {
+    /* Reserve identical tab border thickness for selected and idle tabs. */
+    :root body .tf-discussions-page .tf-context-switcher button,
+    :root body .inbox-page [data-tf-inbox~='tabs'] button {
+      border-bottom-width: 1px !important;
+    }
+    :root body .tf-discussions-page .tf-context-switcher button[aria-pressed='true']:not(:disabled),
+    :root body .inbox-page [data-tf-inbox~='tabs'] button:is([aria-pressed='true'], [aria-selected='true']):not(:disabled) {
+      border-bottom-color: var(--tf-selection-line) !important;
+      background: color-mix(in srgb, var(--tf-selection-line) 7%, var(--app-surface)) !important;
+      box-shadow: none !important;
+    }
+    /* Channel rail and global workspace navigation. Keep active text and icons. */
+    :root body .tf-discussions-page .tf-discussions-task.is-selected,
+    :root body .app-sidebar .app-nav-link.is-active {
+      background: color-mix(in srgb, var(--tf-selection-line) 12%, var(--app-surface)) !important;
+      border-color: color-mix(in srgb, var(--tf-selection-line) 35%, var(--app-border)) !important;
+      box-shadow: none !important;
+    }
+    :root body .tf-discussions-page .tf-discussions-task.is-selected::before,
+    :root body .app-sidebar .app-nav-link.is-active::before {
+      width: 1px !important;
+      background: var(--tf-selection-line) !important;
+      box-shadow: none !important;
+    }
+    :root body .tf-forge-premium-tabs button[aria-selected='true']:not(:disabled) {
+      background: color-mix(in srgb, var(--tf-selection-line) 7%, var(--app-surface)) !important;
+    }
+    :root body .tf-forge-premium-tabs button[aria-selected='true']::after {
+      height: 1px !important;
+      background: var(--tf-selection-line) !important;
+      box-shadow: none !important;
+    }
+    /* Existing segmented navigation and selected planner draft borders. */
+    :root body :is(
+      .tf-planner-tabs,
+      .tf-planner-page aside[aria-label='Select planning draft'],
+      .tf-planner-page section[aria-label='AI plan refinement'],
+      [data-tf-task-ui~='page'] [aria-label='Task view'],
+      [data-tf-task-finish='list-navigation'],
+      .members-page .member-view-toggle,
+      .tf-discussions-view-controls
+    ) button[aria-pressed='true']:not(:disabled) {
+      border-color: color-mix(in srgb, var(--tf-selection-line) 65%, var(--app-border)) !important;
+      background: color-mix(in srgb, var(--tf-selection-line) 10%, var(--app-surface)) !important;
+      box-shadow: none !important;
+    }
+    /* Quiet context dividers, not status/priority/validation borders. */
+    :root body .tf-discussions-page .tf-project-hub-intro,
+    :root body .tf-discussions-page :is(.tf-general-parent-context, .tf-collab-reply-context) {
+      border-left-width: 1px !important;
+      border-left-color: var(--tf-selection-line) !important;
+    }
+    :root body .tf-discussions-page .tf-discussions-splitter:is(:hover,:focus-visible)::after {
+      background: var(--tf-selection-line) !important;
+    }
+    /* Unread notifications keep their existing width and state distinction. */
+    :root body .inbox-page .inbox-notification.is-unread {
+      border-inline-start-color: var(--tf-selection-line) !important;
+    }
+  }
+}
+/* TF_SUBTLE_SELECTION_V1 END */

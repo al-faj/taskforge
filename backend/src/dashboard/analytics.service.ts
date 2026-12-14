@@ -158,7 +158,7 @@ export class AnalyticsService {
           overdue: assigned.filter((task) => task.status !== TaskStatus.DONE && task.dueDate && task.dueDate < now).length,
         };
       }),
-      recentActivity: recent.map((event) => ({ taskId: event.taskId, type: event.type, actorName: names.get(event.actorId) ?? null, createdAt: event.createdAt })),
+      recentActivity: recent.map((event) => ({ taskId: event.taskId, type: event.type, actorName: names.get(event.actorId) ?? null, actorId: members.some(member => member.userId === event.actorId) || event.actorId === userId ? event.actorId : null, createdAt: event.createdAt })),
       health: roots.length === 0 ? 'EMPTY' : overdueTasks ? 'AT_RISK' : tasks.every((task) => task.status === TaskStatus.DONE) ? 'COMPLETE' : 'ON_TRACK',
     };
   }

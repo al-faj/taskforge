@@ -1,3 +1,4 @@
+import { CompletionRing } from './DashboardVisuals'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { gql } from '@apollo/client'
@@ -19,6 +20,7 @@ const DASHBOARD_SUMMARY = gql`
   query DashboardSummary($organizationId: ID!) {
     dashboardSummary(organizationId: $organizationId) {
       totalProjects totalTasks pendingTasks inProgressTasks completedTasks overdueTasks
+      inReviewTasks highPriorityPendingTasks upcomingDeadlineTasks
     }
   }
 `
@@ -34,6 +36,9 @@ type Organization = { id: string; name: string; slug: string }
 type DashboardSummary = {
   totalProjects?: number; totalTasks?: number; pendingTasks?: number
   inProgressTasks?: number; completedTasks?: number; overdueTasks?: number
+  inReviewTasks?: number
+  highPriorityPendingTasks?: number
+  upcomingDeadlineTasks?: number
 }
 type Project = { id: string; name?: string; description?: string | null; status?: string; createdAt?: string }
 type OrganizationsQueryData = { myOrganizations: Organization[] }
@@ -60,8 +65,9 @@ function formatDate(value?: string): string {
 
 function getGreeting(): string {
   const hour = new Date().getHours()
+  if (hour < 5 || hour >= 21) return 'Hello'
   if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
+  if (hour < 17) return 'Good afternoon'
   return 'Good evening'
 }
 
@@ -84,7 +90,7 @@ function Metric({ label, value, icon, tone = 'default' }: {
 }) {
   const style = metricStyles[tone]
   return (
-    <article className={`dashboard-metric dashboard-tone-${tone} group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 hover:-translate-y-1`}>
+    <article data-dashboard-metric={label} className={`dashboard-metric dashboard-tone-${tone} group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 hover:-translate-y-1`}>
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="dashboard-metric-surface relative h-full rounded-[23px] border border-white/[0.06] bg-[#0a0a0a] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors group-hover:bg-[#0c0c0c]">
         <div className="flex items-start justify-between gap-4">
@@ -107,6 +113,7 @@ function TaskProgress({ summary }: { summary: DashboardSummary }) {
   const inProgress = summary.inProgressTasks ?? 0
   const pending = summary.pendingTasks ?? 0
   const overdue = summary.overdueTasks ?? 0
+  const inReview = summary.inReviewTasks ?? 0
 
   if (!total) {
     return (
@@ -122,6 +129,11 @@ function TaskProgress({ summary }: { summary: DashboardSummary }) {
     { label: 'In progress', count: inProgress, color: 'bg-teal-500' },
     { label: 'Pending', count: pending, color: 'bg-zinc-600' },
   ]
+  segments.push({
+    label: 'In review',
+    count: inReview,
+    color: 'bg-amber-500',
+  })
 
   return (
     <div className="dashboard-progress-grid mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.6fr)]">
@@ -131,9 +143,9 @@ function TaskProgress({ summary }: { summary: DashboardSummary }) {
             <p className="dashboard-eyebrow text-[10.5px] font-semibold uppercase tracking-[0.16em] text-teal-400/80">Progress</p>
             <h3 className="dashboard-card-title mt-2 text-[18px] font-medium tracking-tight text-white">Root task completion</h3>
           </div>
-          <p className="dashboard-progress-value text-[32px] font-light leading-none tracking-[-0.04em] text-white tabular-nums">{percent}%</p>
+          <CompletionRing percent={percent} label="Root task completion" />
         </div>
-        <div role="img" aria-label={`${completed} completed, ${inProgress} in progress, ${pending} pending of ${total}`} className="dashboard-progress-bar mt-6 flex h-2 overflow-hidden rounded-full bg-zinc-800/50">
+        <div role="img" aria-label={`${segments.map(s => `${s.count} ${s.label.toLowerCase()}`).join(', ')} of ${total}`} className="dashboard-progress-bar mt-6 flex h-2 overflow-hidden rounded-full bg-zinc-800/50">
           {segments.map((s) =>
             s.count > 0 ? <div key={s.label} className={`${s.color} transition-[width] duration-700 ease-out shadow-[0_0_10px_rgba(0,0,0,0.5)]`} style={{ width: `${Math.min(100, (s.count / total) * 100)}%` }} /> : null,
           )}
@@ -149,14 +161,49 @@ function TaskProgress({ summary }: { summary: DashboardSummary }) {
         </ul>
       </section>
 
-      <section className="dashboard-overdue-card relative overflow-hidden rounded-3xl border border-amber-500/10 bg-gradient-to-br from-amber-500/[0.04] to-transparent p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-8">
-        <div className="absolute -right-6 -top-6 size-32 rounded-full bg-amber-500/10 blur-3xl" />
-        <p className="dashboard-eyebrow relative text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-500">Overdue</p>
-        <p className="dashboard-overdue-value relative mt-3 text-[40px] font-light leading-none tracking-[-0.05em] text-white tabular-nums">{overdue.toLocaleString()}</p>
-        <p className="relative mt-2 text-[13.5px] font-light text-zinc-400">{overdue === 1 ? 'task is overdue' : 'tasks are overdue'}</p>
-        <p className="relative mt-6 border-t border-white/5 pt-4 text-[12.5px] font-light leading-relaxed text-zinc-500">
-          Review overdue work and update status as your team progresses.
-        </p>
+      <section
+        className="dashboard-overdue-card dashboard-attention-card"
+        aria-label="Needs attention"
+      >
+        <h3 className="dashboard-card-title">Needs attention</h3>
+
+        <ul className="dashboard-attention-list">
+          {[
+            {
+              key: 'overdue',
+              label: 'Overdue tasks',
+              value: overdue,
+            },
+            {
+              key: 'review',
+              label: 'Awaiting review',
+              value: inReview,
+            },
+            {
+              key: 'priority',
+              label: 'High-priority pending',
+              value: summary.highPriorityPendingTasks,
+            },
+            {
+              key: 'deadline',
+              label: 'Due in next 7 days',
+              value: summary.upcomingDeadlineTasks,
+            },
+          ].map(item => (
+            <li key={item.key} data-attention={item.key}>
+              <span className="dashboard-attention-label">
+                <span
+                  className="dashboard-attention-dot"
+                  aria-hidden="true"
+                />
+                {item.label}
+              </span>
+              <strong>
+                {item.value?.toLocaleString() ?? '—'}
+              </strong>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )
@@ -186,6 +233,19 @@ function ErrorNotice({ message, onRetry }: { message: string; onRetry: () => voi
 export default function Dashboard() {
   const { user } = useAuth()
   const [organizationId, setOrganizationId] = useState('')
+  const [greeting, setGreeting] = useState(getGreeting)
+
+  useEffect(() => {
+    const update = () => setGreeting(getGreeting())
+    const timer = window.setInterval(update, 1000 * 30)
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
 
   const { data: organizationsData, loading: organizationsLoading, error: organizationsError, refetch: refetchOrganizations } = useQuery<OrganizationsQueryData>(MY_ORGANIZATIONS, { fetchPolicy: 'cache-and-network' })
   const organizations = useMemo(() => organizationsData?.myOrganizations ?? [], [organizationsData])
@@ -235,7 +295,7 @@ export default function Dashboard() {
           <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-xl">
               <p className="dashboard-eyebrow text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">Workspace overview</p>
-              <p className="dashboard-greeting mt-4 text-[14.5px] font-light tracking-wide text-zinc-400">{getGreeting()}{user?.name ? `, ${user.name}` : ''}</p>
+              <p className="dashboard-greeting mt-4 text-[14.5px] font-light tracking-wide text-zinc-400">{greeting}{user?.name ? `, ${user.name}` : ''}</p>
               <h1 className="mt-2 text-[38px] font-medium leading-[1.1] tracking-[-0.04em] text-white sm:text-[42px]">
                 Make progress, not just plans.
               </h1>
@@ -318,7 +378,7 @@ export default function Dashboard() {
 
           {visibleProjects[0] && <section className="dashboard-section mt-10" aria-label="Featured project analytics">
             <h2 className="mb-4 text-[20px] font-medium tracking-tight text-white">{visibleProjects[0].name || 'Project'} health</h2>
-            <ProjectAnalyticsPanel organizationId={organizationId} projectId={visibleProjects[0].id} />
+            <ProjectAnalyticsPanel organizationId={organizationId} projectId={visibleProjects[0].id} viewerId={user?.id} />
           </section>}
 
           <section aria-labelledby="projects-heading" className="dashboard-section mt-12">

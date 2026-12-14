@@ -1,3 +1,9 @@
+import { GITHUB_WEBHOOK_EVENT } from '../github-integration/github-webhook-keyring.js';
+import {
+  GitHubWebhookQueueService,
+  isGitHubWebhookQueuePayload,
+  type GitHubWebhookQueuePayload,
+} from '../github-integration/github-webhook-queue.service.js';
 import {
   Injectable,
   Logger,
@@ -32,7 +38,8 @@ interface ClaimedOutboxEvent {
 
 type ParsedEvent =
   | { kind: 'task'; payload: TaskEventPayload }
-  | { kind: 'ai'; payload: AiPlanningQueuePayload };
+  | { kind: 'ai'; payload: AiPlanningQueuePayload }
+  | { kind: 'github'; payload: GitHubWebhookQueuePayload };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -58,6 +65,7 @@ export class OutboxDispatcherService
     private readonly queuesService: QueuesService,
     @Optional() private readonly aiQueue?: AiPlanningQueueService,
     @Optional() private readonly aiRecovery?: AiPlanningRecoveryService,
+    @Optional() private readonly githubQueue?: GitHubWebhookQueueService,
   ) {}
 
   onModuleInit(): void {
@@ -173,6 +181,10 @@ export class OutboxDispatcherService
               ${this.aiQueue !== undefined}
               OR "eventType" <> ${AI_JOB_REQUESTED_EVENT}
             )
+            AND (
+              ${this.githubQueue !== undefined}
+              OR "eventType" <> ${GITHUB_WEBHOOK_EVENT}
+            )
             AND "attempts" < ${MAX_ATTEMPTS}
             AND "nextAttemptAt" <= NOW()
             AND (
@@ -209,6 +221,12 @@ export class OutboxDispatcherService
 
       if (parsed.kind === 'task') {
         await this.queuesService.enqueueTaskEvent(parsed.payload);
+      } else if (parsed.kind === 'github') {
+        if (!this.githubQueue) {
+          throw new Error('GitHub webhook queue is disabled');
+        }
+
+        await this.githubQueue.enqueue(parsed.payload);
       } else {
         if (!this.aiQueue) {
           throw new Error('AI planner queue is disabled');
@@ -244,6 +262,20 @@ export class OutboxDispatcherService
 
   private parsePayload(event: ClaimedOutboxEvent): ParsedEvent {
     const payload = event.payload;
+
+    if (event.eventType === GITHUB_WEBHOOK_EVENT) {
+      if (!isGitHubWebhookQueuePayload(payload)) {
+        throw new Error('Invalid GitHub webhook outbox payload');
+      }
+
+      return {
+        kind: 'github',
+        payload: {
+          deliveryId: payload.deliveryId,
+          organizationId: payload.organizationId,
+        },
+      };
+    }
 
     if (
       payload === null ||
@@ -302,9 +334,11 @@ export class OutboxDispatcherService
     error: unknown,
   ): Promise<void> {
     const nextAttempts = event.attempts + 1;
-    const message = event.eventType === AI_JOB_REQUESTED_EVENT
-      ? 'AI queue publication failed'
-      : error instanceof Error
+    const message = event.eventType === GITHUB_WEBHOOK_EVENT
+      ? 'GitHub webhook queue publication failed'
+      : event.eventType === AI_JOB_REQUESTED_EVENT
+        ? 'AI queue publication failed'
+        : error instanceof Error
         ? error.message
         : String(error);
 

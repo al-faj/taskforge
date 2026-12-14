@@ -68,7 +68,8 @@ describe('Phase 4 AI planning providers', () => {
   const config = new ConfigService({
     AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
     AI_N8N_HMAC_SECRET: secret,
-    AI_PLANNER_PROVIDER: 'n8n', NODE_ENV: 'test',
+    AI_PLANNER_PROVIDER: 'n8n',
+    NODE_ENV: 'test',
     AI_N8N_WEBHOOK_AUTH_SECRET: 'w'.repeat(32),
   });
   const jobId = '11111111-1111-4111-8111-111111111111';
@@ -90,7 +91,12 @@ describe('Phase 4 AI planning providers', () => {
     const n8n = new N8nAiPlanningProvider(config);
 
     expect(
-      selectAiPlanningProvider(new ConfigService({ AI_PLANNER_PROVIDER: 'disabled' }), disabled, mock, n8n),
+      selectAiPlanningProvider(
+        new ConfigService({ AI_PLANNER_PROVIDER: 'disabled' }),
+        disabled,
+        mock,
+        n8n,
+      ),
     ).toBe(disabled);
     expect(
       selectAiPlanningProvider(
@@ -100,9 +106,42 @@ describe('Phase 4 AI planning providers', () => {
         n8n,
       ),
     ).toBe(mock);
-    await expect(
-      disabled.execute(),
-    ).rejects.toThrow('disabled');
+    await expect(disabled.execute()).rejects.toThrow('disabled');
+    expect(
+      selectAiPlanningProvider(
+        new ConfigService({
+          AI_PLANNER_PROVIDER: 'mock',
+          NODE_ENV: 'production',
+        }),
+        disabled,
+        mock,
+        n8n,
+      ),
+    ).toBe(disabled);
+    expect(
+      selectAiPlanningProvider(
+        new ConfigService({
+          AI_PLANNER_PROVIDER: 'n8n',
+          NODE_ENV: 'production',
+          AI_N8N_PRODUCTION_ENABLED: 'false',
+        }),
+        disabled,
+        mock,
+        n8n,
+      ),
+    ).toBe(disabled);
+    expect(
+      selectAiPlanningProvider(
+        new ConfigService({
+          AI_PLANNER_PROVIDER: 'n8n',
+          NODE_ENV: 'production',
+          AI_N8N_PRODUCTION_ENABLED: 'true',
+        }),
+        disabled,
+        mock,
+        n8n,
+      ),
+    ).toBe(n8n);
   });
 
   it('posts a signed envelope and accepts only the contracted response model', async () => {
@@ -130,12 +169,16 @@ describe('Phase 4 AI planning providers', () => {
     ) as Record<string, string>;
     expect(envelope.timestamp).toMatch(/^\d{13}$/);
     expect(envelope.nonce).toBe(jobId.replaceAll('-', ''));
-    expect(request.headers).toMatchObject({ 'x-taskforge-webhook-auth': 'w'.repeat(32) });
+    expect(request.headers).toMatchObject({
+      'x-taskforge-webhook-auth': 'w'.repeat(32),
+    });
     expect(envelope.signature).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('rejects arbitrary customer data before making a request', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected fetch'));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('Unexpected fetch'));
     const provider = new N8nAiPlanningProvider(config);
 
     await expect(
@@ -180,7 +223,11 @@ describe('Phase 4 AI planning providers', () => {
         }),
     );
     const provider = new N8nAiPlanningProvider(config);
-    const running = provider.execute(input, new AbortController().signal, jobId);
+    const running = provider.execute(
+      input,
+      new AbortController().signal,
+      jobId,
+    );
     const rejected = expect(running).rejects.toThrow('aborted');
     timeoutController.abort();
     await rejected;
@@ -199,9 +246,9 @@ describe('AI provider secure defaults', () => {
       const n8n = new N8nAiPlanningProvider(config);
 
       expect(config.get('AI_PLANNER_PROVIDER')).toBeUndefined();
-      expect(
-        selectAiPlanningProvider(config, disabled, mock, n8n),
-      ).toBe(disabled);
+      expect(selectAiPlanningProvider(config, disabled, mock, n8n)).toBe(
+        disabled,
+      );
     } finally {
       vi.unstubAllEnvs();
     }

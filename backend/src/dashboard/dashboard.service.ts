@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { Role, TaskStatus } from '@prisma/client';
+import { Role, TaskPriority, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardSummary } from './entities/dashboard-summary.entity.js';
 
@@ -63,8 +63,17 @@ export class DashboardService {
         };
 
     const now = new Date();
+    const upcomingDeadline = new Date(
+      now.getTime() + 7 * 24 * 60 * 60 * 1000,
+    );
 
-    const [totalProjects, taskGroups, overdueTasks] = await Promise.all([
+    const [
+      totalProjects,
+      taskGroups,
+      overdueTasks,
+      highPriorityPendingTasks,
+      upcomingDeadlineTasks,
+    ] = await Promise.all([
       this.prisma.project.count({
         where: projectWhere,
       }),
@@ -88,6 +97,29 @@ export class DashboardService {
           },
         },
       }),
+
+      this.prisma.task.count({
+        where: {
+          ...taskWhere,
+          status: TaskStatus.TODO,
+          priority: {
+            in: [TaskPriority.HIGH, TaskPriority.URGENT],
+          },
+        },
+      }),
+
+      this.prisma.task.count({
+        where: {
+          ...taskWhere,
+          status: {
+            not: TaskStatus.DONE,
+          },
+          dueDate: {
+            gte: now,
+            lte: upcomingDeadline,
+          },
+        },
+      }),
     ]);
 
     const counts = new Map(
@@ -106,6 +138,9 @@ export class DashboardService {
       inProgressTasks: counts.get(TaskStatus.IN_PROGRESS) ?? 0,
       completedTasks: counts.get(TaskStatus.DONE) ?? 0,
       overdueTasks,
+      inReviewTasks: counts.get(TaskStatus.IN_REVIEW) ?? 0,
+      highPriorityPendingTasks,
+      upcomingDeadlineTasks,
     };
   }
 }

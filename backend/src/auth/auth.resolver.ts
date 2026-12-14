@@ -1,5 +1,6 @@
+import { EmailVerificationQueueService } from '../email-verification/email-verification-queue.service.js';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { UseGuards } from '@nestjs/common';
+import { Logger, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
 import { AuthService } from './auth.service.js';
@@ -16,20 +17,41 @@ import { Roles } from './decorators/roles.decorator.js';
 
 @Resolver()
 export class AuthResolver {
-  constructor(private authService: AuthService) {}
+  private readonly logger = new Logger(AuthResolver.name);
 
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @Mutation(() => User)
-  register(@Args('input') input: RegisterInput) {
-    return this.authService.register(input);
+  constructor(
+    private authService: AuthService,
+    private readonly verificationQueue: EmailVerificationQueueService,
+  ) {}
+
+  private async requestVerification(email: string): Promise<void> {
+    try {
+      await this.verificationQueue.request(email);
+    } catch {
+      this.logger.warn('Initial email verification request failed');
+    }
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Mutation(() => User)
-  registerWithInvitation(
+  async register(@Args('input') input: RegisterInput) {
+    const user = await this.authService.register(input);
+
+    await this.requestVerification(user.email);
+
+    return user;
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Mutation(() => User)
+  async registerWithInvitation(
     @Args('input') input: RegisterWithInvitationInput,
   ) {
-    return this.authService.registerWithInvitation(input);
+    const user = await this.authService.registerWithInvitation(input);
+
+    await this.requestVerification(user.email);
+
+    return user;
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

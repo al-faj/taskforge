@@ -13,8 +13,9 @@ const NOT_A_MEMBER = 'You are not a member of this organization';
 export const MEMBER_SELECT = {
   id: true,
   role: true,
+  designation: true,
   user: {
-    select: { id: true, name: true, email: true, createdAt: true },
+    select: { id: true, name: true, email: true, createdAt: true, avatarVersion: true },
   },
 } satisfies Prisma.OrganizationMemberSelect;
 

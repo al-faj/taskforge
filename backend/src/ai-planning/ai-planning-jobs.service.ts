@@ -23,7 +23,7 @@ import {
   ACTIVE_AI_JOB_STATUSES,
   AI_JOB_REQUESTED_EVENT,
   pacificBucketStart,
-  isN8nDemoEnabled,
+  isN8nEnabled,
   utcBucketStart,
 } from './ai-planning.constants.js';
 import { AiPlanningQuotaService } from './ai-planning-quota.service.js';
@@ -37,7 +37,7 @@ import {
   validatePlannerDocument,
   validateRefinementInstruction,
 } from './planner-document.js';
-import { assertSyntheticProviderInput } from './ai-planning-webhook-security.js';
+import { assertConfiguredProviderInput } from './ai-planning-webhook-security.js';
 
 const JOB_VIEW_SELECT = {
   id: true,
@@ -68,7 +68,15 @@ export class AiPlanningJobsService {
 
   private assertEnabled(): void {
     const mode = this.config.get<string>('AI_PLANNER_PROVIDER');
-    if (mode !== 'mock' && !isN8nDemoEnabled(mode, this.config.get<string>('NODE_ENV'))) {
+    const environment = this.config.get<string>('NODE_ENV');
+    if (
+      (mode !== 'mock' || environment === 'production') &&
+      !isN8nEnabled(
+        mode,
+        environment,
+        this.config.get<string>('AI_N8N_PRODUCTION_ENABLED'),
+      )
+    ) {
       throw new NotFoundException('AI Project Planner is disabled');
     }
   }
@@ -123,6 +131,13 @@ export class AiPlanningJobsService {
 
   async request(userId: string, input: RequestAiPlanningJobInput) {
     this.assertEnabled();
+
+    if (input.privacyAcknowledged !== true) {
+      throw new BadRequestException(
+        'AI planning privacy acknowledgement is required',
+      );
+    }
+
     const idempotencyKey = this.idempotencyKey(input.idempotencyKey);
     const instruction = this.instruction(input.action, input.instruction);
     const requestHash = this.requestHash({
@@ -219,13 +234,21 @@ export class AiPlanningJobsService {
           this.config.get<string>('AI_PLANNER_PROVIDER') ?? 'disabled';
         if (providerMode === 'n8n') {
           try {
-            assertSyntheticProviderInput({
-              action: input.action,
-              requirements: candidate.requirements,
-              instruction,
-              baseDocument,
-            });
+            assertConfiguredProviderInput(
+              {
+                action: input.action,
+                requirements: candidate.requirements,
+                instruction,
+                baseDocument,
+              },
+              this.config.get<string>('AI_N8N_GENERAL_PLANNING') === 'true',
+            );
           } catch {
+            if (this.config.get<string>('AI_N8N_GENERAL_PLANNING') === 'true') {
+              throw new BadRequestException(
+                'Invalid or oversized AI planning context',
+              );
+            }
             throw new BadRequestException(
               'Real AI provider accepts only the approved synthetic demonstration',
             );
@@ -234,7 +257,8 @@ export class AiPlanningJobsService {
         const contextHash = createHash('sha256')
           .update(JSON.stringify(baseDocument))
           .digest('hex');
-        const bucketStart = providerMode === 'n8n' ? pacificBucketStart() : utcBucketStart();
+        const bucketStart =
+          providerMode === 'n8n' ? pacificBucketStart() : utcBucketStart();
         await this.quota.reserve(tx, userId, input.organizationId, bucketStart);
 
         const jobId = randomUUID();
@@ -414,7 +438,9 @@ export class AiPlanningJobsService {
       this.prisma,
       userId,
       input.organizationId,
-      this.config.get<string>('AI_PLANNER_PROVIDER') === 'n8n' ? pacificBucketStart() : utcBucketStart(),
+      this.config.get<string>('AI_PLANNER_PROVIDER') === 'n8n'
+        ? pacificBucketStart()
+        : utcBucketStart(),
     );
 
     return usage.filter(({ scope }) => scope !== AiUsageScope.GLOBAL);

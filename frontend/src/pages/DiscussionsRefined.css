@@ -1,0 +1,484 @@
+/* TaskForge Discussions Premium v3 — scoped presentation refinements.
+   Preserves existing discussion behavior, Gemini actions, and TaskForge tokens.
+   Optimized for large desktop, laptop, tablet, mobile and reduced motion. */
+
+/* Give the dedicated workspace room without changing other app pages. */
+.app-workspace:has(.tf-discussions-page) .app-content {
+  max-width: none !important;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0 !important;
+}
+.app-workspace:has(.tf-discussions-page) .app-main { min-width: 0; }
+.tf-discussions-page {
+  max-width: 1900px;
+  padding: clamp(14px, 1.8vw, 28px);
+  --tf-refined-line: color-mix(in srgb, var(--app-text) 8%, transparent);
+  --tf-refined-accent: var(--app-accent, #9c83fb);
+}
+.tf-discussions-heading {
+  margin-bottom: clamp(18px, 2vw, 26px);
+  gap: 16px 28px;
+}
+.tf-discussions-heading h1 { font-size: clamp(29px, 2.4vw, 36px); font-weight: 620; letter-spacing: -.045em; }
+.tf-discussions-heading p { line-height: 1.6; }
+.tf-discussions-selectors { gap: 11px; }
+.tf-discussions-selectors label { min-width: 190px; font-size: 11px; }
+.tf-discussions-selectors select {
+  min-height: 42px;
+  border: 1px solid var(--tf-refined-line);
+  border-radius: 11px;
+  font-weight: 530;
+  padding-inline: 13px;
+  transition: border-color .18s, background .18s;
+}
+.tf-discussions-selectors select:hover:not(:disabled) { border-color: color-mix(in srgb, var(--tf-refined-accent) 36%, var(--tf-refined-line)); }
+.tf-discussions-shell {
+  border-color: var(--tf-refined-line);
+  border-radius: 17px;
+  box-shadow: 0 12px 44px rgba(0,0,0,.12);
+  min-height: 590px;
+  height: clamp(590px, calc(100dvh - 220px), 1020px);
+  grid-template-columns: minmax(205px, 235px) minmax(0,1fr) minmax(220px,260px);
+}
+.tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+  grid-template-columns: minmax(205px,235px) minmax(0,1fr) minmax(355px,405px);
+}
+.tf-discussions-channels {
+  border-right: 1px solid var(--tf-refined-line);
+  background: color-mix(in srgb, var(--app-surface) 82%, var(--app-bg));
+}
+.tf-discussions-channels-top { padding: 22px 19px 20px; gap: 8px; border-bottom-color: var(--tf-refined-line); }
+.tf-discussions-channels-top strong { font-size: 14px; font-weight: 640; line-height: 1.45; letter-spacing: -.015em; }
+.tf-discussions-task-list { padding: 18px 10px 24px; scrollbar-width: thin; }
+.tf-discussions-task-group { padding-inline: 11px; color: var(--app-muted); font-size: 10px; }
+.tf-discussions-task-group span { color: var(--tf-refined-accent); }
+.tf-discussions-task {
+  position: relative;
+  gap: 10px;
+  min-height: 63px;
+  padding: 11px 12px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  transition: background .16s, border-color .16s, transform .16s;
+}
+.tf-discussions-task:hover:not(.is-selected) { background: color-mix(in srgb, var(--app-text) 4%, transparent); }
+.tf-discussions-task.is-selected {
+  border-color: color-mix(in srgb, var(--tf-refined-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--tf-refined-accent) 11%, var(--app-surface));
+}
+.tf-discussions-task.is-selected::before {
+  content: ''; position:absolute; inset-block: 12px; left: 0;
+  width: 2px; border-radius: 8px; background: var(--tf-refined-accent);
+}
+.tf-discussions-task-hash { opacity: .8; margin-top: 2px; }
+.tf-discussions-task-copy strong { font-size: 12.5px; line-height: 1.45; font-weight: 620; }
+.tf-discussions-task-copy small { font-size: 10.5px; line-height: 1.4; }
+.tf-discussions-main { background: color-mix(in srgb, var(--app-surface) 91%, var(--app-bg)); }
+.tf-discussions-conversation-actions {
+  min-height: 49px;
+  padding: 8px 18px;
+  background: color-mix(in srgb, var(--app-surface) 96%, var(--app-bg));
+  border-bottom-color: var(--tf-refined-line);
+  font-size: 11px;
+}
+.tf-discussions-forge-toggle { min-height: 32px; padding: 6px 11px; border-radius: 9px; }
+.tf-discussions-forge-toggle:focus-visible { outline: 2px solid var(--app-focus); outline-offset: 2px; }
+
+/* Integrate the existing task-comment UI with the workspace, no behavior changes. */
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-header {
+  padding: 18px 24px;
+  border-bottom-color: var(--tf-refined-line);
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-header-copy h2 {
+  font-size: clamp(18px, 1.7vw, 24px);
+  letter-spacing: -.025em;
+  line-height: 1.34;
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-history {
+  padding: 22px clamp(18px,2.2vw,34px);
+  scrollbar-width: thin;
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-message {
+  border-radius: 11px;
+  margin-inline: -9px;
+  padding: 14px 10px;
+  transition: background .16s;
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-message:hover {
+  background: color-mix(in srgb, var(--app-text) 3%, transparent);
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-message-text {
+  font-size: 13.7px;
+  line-height: 1.74;
+  max-width: 74ch;
+}
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-message-meta { gap: 5px 12px; }
+:root[data-theme] body .tf-discussion-embedded-frame .tf-thread-composer {
+  padding: 15px clamp(15px,2vw,25px) 17px;
+  border-top-color: var(--tf-refined-line);
+  background: var(--app-surface);
+}
+
+/* The assistant is a first-class panel, not a narrow inspector card. */
+.tf-discussions-shell--forge-ai .tf-forge-panel.tf-forge-premium-layout-v2 {
+  min-height: 0;
+  background: color-mix(in srgb, var(--app-surface) 92%, var(--app-bg));
+  border-left: 1px solid var(--tf-refined-line);
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-header {
+  min-height: 62px;
+  padding: 11px 17px;
+  border-bottom: 1px solid var(--tf-refined-line);
+}
+.tf-discussions-shell--forge-ai .tf-forge-symbol { flex-basis: 35px; height:35px; border-radius: 10px; font-size: 18px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-brand h2 { font-size: 16px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-brand .tf-forge-eyebrow { font-size: 8.5px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-tabs { padding: 5px 12px 0; border-bottom-color: var(--tf-refined-line); }
+.tf-discussions-shell--forge-ai .tf-forge-premium-tabs button { min-height: 38px; font-size: 11.5px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-context {
+  padding: 11px 17px 10px;
+  gap: 2px;
+  border-bottom-color: var(--tf-refined-line);
+  background: color-mix(in srgb, var(--tf-refined-accent) 3%, var(--app-surface));
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-context strong { font-size: 12.5px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-context-kicker { font-size: 8.5px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-context>span:last-child { font-size: 10px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-scroll {
+  padding: 18px 18px 23px;
+  scrollbar-width: thin;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-section-heading { margin-bottom: 11px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-section-heading h3 { font-size: 12.5px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-actions {
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 7px;
+  margin: 0 0 16px;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-actions button,
+.tf-discussions-shell--forge-ai .tf-forge-premium-actions button:nth-child(3) {
+  grid-column: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  min-height: 63px;
+  padding: 7px 4px;
+  line-height: 1.25;
+  font-size: 10.5px;
+  font-weight: 620;
+  border-radius: 10px;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-actions button>span:first-child {
+  flex-basis: auto;
+  width: 22px; height: 22px;
+  font-size: 14px;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-result-heading {
+  padding: 11px 13px;
+  border-color: var(--tf-refined-line);
+  background: color-mix(in srgb, var(--tf-refined-accent) 7%, var(--app-surface));
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-result-content {
+  padding: 17px 15px 18px;
+  background: transparent;
+  border-color: var(--tf-refined-line);
+  font-size: 13px;
+  line-height: 1.85;
+  letter-spacing: -.005em;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-evidence { padding: 11px 0; line-height: 1.5; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-sources {
+  padding: 12px 13px;
+  border-color: var(--tf-refined-line);
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-composer {
+  padding: 10px 15px 12px;
+  border-top-color: var(--tf-refined-line);
+  box-shadow: 0 -8px 18px rgba(0,0,0,.04);
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-consent { margin-bottom: 9px; font-size: 10px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-input-shell .tf-forge-ai-question {
+  min-height: 60px;
+  max-height: 130px;
+  font-size: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.tf-discussions-shell--forge-ai .tf-forge-premium-composer>small { font-size: 9.5px; margin-top: 6px; }
+.tf-discussions-shell--forge-ai .tf-forge-premium-empty { margin-top: 18px; }
+
+/* Laptop layout: avoid three panels squeezing message text to unreadable widths. */
+@media (max-width: 1370px) and (min-width: 1121px) {
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+    grid-template-columns: minmax(170px, 190px) minmax(0, 1fr) minmax(320px, 350px);
+  }
+  .tf-discussions-page { padding-inline: 17px; }
+}
+/* Tablet: two-panel conversation above a genuinely visible assistant row.
+   Explicit grid rows fix hidden/overflowing assistant on small screens. */
+@media (max-width: 1120px) and (min-width: 721px) {
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+    display: grid;
+    grid-template-columns: minmax(170px, 205px) minmax(0,1fr);
+    grid-template-rows: minmax(450px, 1fr) minmax(385px, auto);
+    height: auto;
+    min-height: 850px;
+    overflow: hidden;
+  }
+  .tf-discussions-shell--forge-ai .tf-discussions-channels { grid-column: 1; grid-row: 1; }
+  .tf-discussions-shell--forge-ai .tf-discussions-main { grid-column: 2; grid-row: 1; min-height: 0; }
+  .tf-discussions-shell--forge-ai .tf-forge-panel.tf-forge-premium-layout-v2 {
+    grid-column: 1/-1;
+    grid-row: 2;
+    min-height: 385px;
+    height: min(65dvh, 620px);
+    border-left: 0;
+    border-top: 1px solid var(--tf-refined-line);
+  }
+}
+@media (max-width: 720px) {
+  .tf-discussions-page { padding: 12px; }
+  .tf-discussions-heading { gap: 16px; margin-bottom: 16px; }
+  .tf-discussions-heading h1 { font-size: 29px; }
+  .tf-discussions-selectors { gap: 9px; }
+  .tf-discussions-selectors select { max-width: none; }
+  .tf-discussions-page .tf-discussions-shell,
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .tf-discussions-channels { flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--tf-refined-line); }
+  .tf-discussions-channels-top { padding: 13px 15px; }
+  .tf-discussions-task-list { padding: 9px; }
+  .tf-discussions-task { flex: 0 0 185px; min-height: 58px; padding: 9px; }
+  .tf-discussions-main { flex: 0 0 auto; height: min(73dvh, 700px); min-height: 425px; }
+  .tf-discussions-shell--forge-ai .tf-forge-panel.tf-forge-premium-layout-v2 {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 435px;
+    height: min(73dvh, 700px);
+    border-left: 0;
+    border-top: 1px solid var(--tf-refined-line);
+  }
+  :root[data-theme] body .tf-discussion-embedded-frame .tf-thread-history { padding: 13px 15px; }
+  :root[data-theme] body .tf-discussion-embedded-frame .tf-thread-header { padding: 14px 15px; }
+}
+@media (max-width: 370px) {
+  .tf-discussions-selectors { grid-template-columns: 1fr; }
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai .tf-forge-premium-actions {
+    gap: 5px;
+  }
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai .tf-forge-premium-actions button { font-size: 9.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-discussions-page .tf-discussions-task,
+  .tf-discussions-page .tf-discussions-selectors select,
+  .tf-discussions-page .tf-thread-message { transition: none !important; }
+}
+
+/* tf-discussion-enter-fit-v1 */
+@media (min-width: 1121px) and (min-height: 760px) {
+  .tf-discussions-page .tf-discussions-shell,
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+    min-height: 490px;
+    height: clamp(490px, calc(100dvh - 300px), 950px);
+  }
+}
+
+/* TF_DISCUSSIONS_CHAT_SPACE_V4_BEGIN */
+/* UI-only viewport layout: hide duplicate visual page heading (retain accessible h1). */
+.tf-discussions-page {
+  padding-top: 11px;
+  padding-bottom: 15px;
+}
+.tf-discussions-page .tf-discussions-heading {
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 12px;
+  min-height: 46px;
+  gap: 8px;
+}
+/* Keep h1 available to screen readers; the application navbar already says Discussions. */
+.tf-discussions-page .tf-discussions-heading > div:first-child {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.tf-discussions-page .tf-discussions-selectors {
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.tf-discussions-page .tf-discussions-selectors label { gap: 4px; }
+.tf-discussions-page .tf-discussions-selectors select { min-height: 39px; }
+
+/* General already has a # General header: no need for a second breadcrumb strip. */
+.tf-discussions-page .tf-discussions-main:has(> .tf-general)
+  > .tf-discussions-conversation-actions { display: none; }
+
+/* General has no AI context inspector yet. Give that space to the conversation. */
+.tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) {
+  grid-template-columns: minmax(195px, 225px) minmax(0, 1fr) !important;
+}
+.tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general)
+  > .tf-discussions-inspector { display: none; }
+.tf-discussions-page .tf-discussions-shell .tf-discussions-main { min-height: 0; min-width: 0; }
+
+/* Compact chrome; message history remains the scrolling surface. */
+.tf-discussions-page .tf-discussions-channels-top {
+  padding: 14px 15px 12px;
+  gap: 3px;
+}
+.tf-discussions-page .tf-discussions-channels-top > small { display: none; }
+.tf-discussions-page .tf-discussions-task-list { padding-top: 13px; }
+.tf-discussions-page .tf-general { min-height: 0; height: 100%; }
+.tf-discussions-page .tf-general .tf-general-header {
+  min-height: 68px;
+  padding: 12px clamp(15px, 2vw, 24px);
+  gap: 11px;
+}
+.tf-discussions-page .tf-general .tf-general-icon {
+  flex-basis: 37px;
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+  font-size: 23px;
+}
+.tf-discussions-page .tf-general .tf-general-eyebrow,
+.tf-discussions-page .tf-general .tf-general-header p:last-child { display: none; }
+.tf-discussions-page .tf-general .tf-general-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.tf-discussions-page .tf-general .tf-general-pin-toggle { min-height: 36px; }
+.tf-discussions-page .tf-general .tf-general-history {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding-top: 11px;
+  padding-bottom: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tf-discussions-page .tf-general .tf-general-composer-wrap {
+  flex: 0 0 auto;
+  padding: 12px clamp(15px, 2vw, 24px) 14px;
+  background: var(--app-surface);
+}
+.tf-discussions-page .tf-general .tf-general-composer textarea {
+  min-height: 69px;
+  max-height: 170px;
+}
+.tf-discussions-page .tf-general .tf-general-message { scroll-margin-top: 18px; }
+
+/* Make actual discussions significantly taller on normal desktop screens.
+   This supersedes the earlier laptop keyboard-fit rule that shrunk it. */
+@media (min-width: 1121px) {
+  .tf-discussions-page .tf-discussions-shell,
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai {
+    height: clamp(605px, calc(100dvh - 174px), 1240px) !important;
+    min-height: 605px !important;
+  }
+}
+@media (min-width: 721px) and (max-width: 1120px) {
+  .tf-discussions-page .tf-discussions-shell:not(.tf-discussions-shell--forge-ai) {
+    height: clamp(580px, calc(100dvh - 150px), 940px) !important;
+    min-height: 580px;
+  }
+  .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) {
+    grid-template-columns: minmax(175px, 200px) minmax(0, 1fr) !important;
+  }
+}
+@media (max-width: 720px) {
+  /* Preserve the existing vertical navigation stack; avoid squeezing into 2 columns. */
+  .tf-discussions-page .tf-discussions-heading {
+    justify-content: stretch;
+    min-height: 0;
+    margin-bottom: 10px;
+  }
+  .tf-discussions-page .tf-discussions-selectors { width: 100%; margin-left: 0; }
+  .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) {
+    display: flex;
+    flex-direction: column;
+  }
+  .tf-discussions-page .tf-discussions-main:has(> .tf-general) {
+    height: clamp(540px, 76dvh, 850px) !important;
+    min-height: 540px;
+  }
+  .tf-discussions-page .tf-general .tf-general-header { padding: 11px 13px; }
+  .tf-discussions-page .tf-general .tf-general-composer-wrap { padding: 10px 12px 12px; }
+}
+@media (max-width: 370px) {
+  .tf-discussions-page .tf-discussions-selectors { grid-template-columns: 1fr; }
+}
+/* TF_DISCUSSIONS_CHAT_SPACE_V4_END */
+
+
+/* TF_INDUSTRY_DISCUSSIONS_V5 — cohesive product-shell grid and spacing */
+.app-workspace:has(.tf-discussions-page) .app-content { max-width:none!important; width:100%; padding:0!important; }
+.tf-discussions-page { max-width:none!important; width:100%; margin:0; padding:14px clamp(16px,2vw,32px) 16px!important; font-family:Geist,Inter,ui-sans-serif,system-ui,sans-serif; }
+.tf-discussions-page .tf-discussions-heading { margin:0 0 12px!important; min-height:54px; align-items:center; }
+.tf-discussions-page .tf-discussions-selectors { gap:12px; align-items:end; }
+.tf-discussions-page .tf-discussions-selectors label { font-size:11px; font-weight:580; letter-spacing:.01em; color:var(--app-muted); }
+.tf-discussions-page .tf-discussions-selectors select { min-height:40px; border-radius:9px; font-size:12.5px; font-weight:550; padding-inline:12px; border:1px solid color-mix(in srgb,var(--app-text) 11%,transparent); background:color-mix(in srgb,var(--app-bg) 55%,var(--app-surface)); }
+.tf-discussions-page .tf-discussions-selectors select:focus-visible { outline:2px solid var(--app-focus); outline-offset:2px; }
+.tf-discussions-page .tf-discussions-shell,
+.tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai { height:calc(100dvh - 187px)!important; min-height:530px!important; max-height:none!important; border-radius:14px; border:1px solid color-mix(in srgb,var(--app-text) 10%,transparent); box-shadow:0 16px 46px rgba(0,0,0,.12); overflow:hidden; }
+.tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) { grid-template-columns:250px minmax(0,1fr)!important; }
+.tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) > .tf-discussions-inspector { display:none!important; }
+.tf-discussions-page .tf-discussions-channels { min-height:0; background:color-mix(in srgb,var(--app-bg) 25%,var(--app-surface)); border-right:1px solid color-mix(in srgb,var(--app-text) 9%,transparent); }
+.tf-discussions-page .tf-discussions-channels-top { padding:18px 17px 16px!important; border-bottom:1px solid color-mix(in srgb,var(--app-text) 8%,transparent); }
+.tf-discussions-page .tf-discussions-channels-top strong { font-size:13px; font-weight:650; letter-spacing:-.012em; line-height:1.45; }
+.tf-discussions-page .tf-discussions-task-list { padding:15px 9px 22px; scrollbar-width:thin; }
+.tf-discussions-page .tf-discussions-task-group { padding-inline:12px; margin-bottom:9px; font-size:10px; font-weight:700; letter-spacing:.11em; }
+.tf-discussions-page .tf-discussions-task { border-radius:9px; min-height:55px; padding:10px 11px; margin:3px 0; border:1px solid transparent; cursor:pointer; }
+.tf-discussions-page .tf-discussions-task.is-selected { border-color:color-mix(in srgb,var(--app-accent) 30%,transparent); background:color-mix(in srgb,var(--app-accent) 12%,var(--app-surface)); }
+.tf-discussions-page .tf-discussions-task-copy strong { font-size:12.5px; font-weight:620; line-height:1.4; }
+.tf-discussions-page .tf-discussions-task-copy small { font-size:11px; }
+.tf-discussions-page .tf-discussions-main { min-width:0; min-height:0; overflow:hidden; background:var(--app-surface); }
+.tf-discussions-page .tf-discussions-main:has(> .tf-general) > .tf-discussions-conversation-actions { display:none!important; }
+.tf-discussions-page .tf-general { display:flex; flex-direction:column; min-height:0; height:100%; background:var(--app-surface); }
+.tf-discussions-page .tf-general .tf-general-header { min-height:66px!important; padding:12px 26px!important; flex-shrink:0; gap:12px; border-bottom:1px solid color-mix(in srgb,var(--app-text) 9%,transparent); }
+.tf-discussions-page .tf-general .tf-general-header h2 { font-size:18px; font-weight:670; letter-spacing:-.035em; line-height:1.25; }
+.tf-discussions-page .tf-general .tf-general-icon { width:38px; height:38px; flex-basis:38px; border-radius:11px; font-size:23px; }
+.tf-discussions-page .tf-general .tf-general-eyebrow,
+.tf-discussions-page .tf-general .tf-general-header p:last-child { display:none!important; }
+.tf-discussions-page .tf-general .tf-general-history { flex:1 1 auto; min-height:0; overflow-y:auto; padding:21px clamp(22px,2.7vw,46px) 24px!important; scrollbar-width:thin; overscroll-behavior:contain; }
+.tf-discussions-page .tf-general .tf-general-composer-wrap { padding:14px clamp(20px,2.6vw,42px) 17px!important; background:var(--app-surface); border-top:1px solid color-mix(in srgb,var(--app-text) 9%,transparent); flex:0 0 auto; }
+.tf-discussions-page .tf-general .tf-general-composer { border-radius:12px; border:1px solid color-mix(in srgb,var(--app-text) 15%,transparent); background:color-mix(in srgb,var(--app-bg) 36%,var(--app-surface)); box-shadow:0 4px 14px rgba(0,0,0,.06); transition:border-color .15s,box-shadow .15s; }
+.tf-discussions-page .tf-general .tf-general-composer:focus-within { border-color:color-mix(in srgb,var(--app-accent) 52%,var(--app-border)); box-shadow:0 0 0 3px color-mix(in srgb,var(--app-accent) 10%,transparent); }
+.tf-discussions-page .tf-general .tf-general-composer label { font-size:11px; padding:11px 16px 0; }
+.tf-discussions-page .tf-general .tf-general-composer textarea { min-height:67px!important; max-height:155px; resize:vertical; font-size:14px; line-height:1.55; padding:10px 16px 12px; }
+.tf-discussions-page .tf-general .tf-general-toolbar { padding:9px 12px; font-size:11px; gap:10px; }
+.tf-discussions-page .tf-general .tf-general-toolbar button { min-height:37px; padding:8px 15px; border-radius:9px; font-size:12px; font-weight:650; }
+/* Keep task-thread inspector and Forge AI visible; only the empty General context is hidden. */
+@media (min-width:1121px) { .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai { grid-template-columns:220px minmax(0,1fr) minmax(350px,390px)!important; } }
+@media (max-width:1120px) and (min-width:721px) {
+  .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) { grid-template-columns:205px minmax(0,1fr)!important; }
+  .tf-discussions-page .tf-discussions-shell,.tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai { height:calc(100dvh - 171px)!important; min-height:500px!important; }
+}
+@media (max-width:720px) {
+  .tf-discussions-page { padding:10px!important; }
+  .tf-discussions-page .tf-discussions-shell,.tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai { height:auto!important; min-height:0!important; overflow:visible; border-radius:12px; }
+  .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) { display:flex!important; flex-direction:column; }
+  .tf-discussions-page .tf-discussions-channels { border-right:0; border-bottom:1px solid var(--app-border); }
+  .tf-discussions-page .tf-discussions-main:has(> .tf-general) { height:min(76dvh,740px)!important; min-height:480px!important; }
+  .tf-discussions-page .tf-general .tf-general-header { padding:12px 14px!important; }
+  .tf-discussions-page .tf-general .tf-general-history { padding:14px 16px 20px!important; }
+  .tf-discussions-page .tf-general .tf-general-composer-wrap { padding:10px 12px 12px!important; }
+  .tf-discussions-page .tf-general .tf-general-toolbar { flex-wrap:wrap; }
+}
+@media (prefers-reduced-motion:reduce) { .tf-discussions-page * { transition-duration:.01ms!important; } }

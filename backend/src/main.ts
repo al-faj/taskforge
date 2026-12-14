@@ -1,11 +1,10 @@
+import { configureGitHubWebhookBodyParser } from './github-integration/github-webhook-http.js';
 import { NestFactory } from '@nestjs/core';
 import { SafeValidationPipe } from './common/graphql/safe-validation.js';
 import { ConfigService } from '@nestjs/config';
 import { securityHeaders } from './config/security-headers.js';
 import { AppModule } from './app.module.js';
 import express from 'express';
-import { AI_N8N_VERIFY_PATH, AI_N8N_MAX_ENVELOPE_BYTES, isN8nDemoEnabled } from './ai-planning/ai-planning.constants.js';
-import type { Request, Response, NextFunction } from 'express';
 import { StructuredLogger } from './observability/structured-logger.service.js';
 import type { INestApplication } from '@nestjs/common';
 import { terminateAfterStartupFailure } from './common/startup-failure.js';
@@ -32,17 +31,8 @@ async function bootstrap() {
   });
 
   const config = app.get(ConfigService);
-  const realDemo = isN8nDemoEnabled(config.get<string>('AI_PLANNER_PROVIDER'), config.get<string>('NODE_ENV'));
-  if (realDemo) {
-    app.use(AI_N8N_VERIFY_PATH, (request: Request, response: Response, next: NextFunction) => {
-      if (request.method !== 'POST' || !request.is('application/json')) {
-        response.sendStatus(415);
-        return;
-      }
-      next();
-    }, express.json({ limit: AI_N8N_MAX_ENVELOPE_BYTES, strict: true, inflate: false }));
-  }
   // Limit other incoming request bodies to 1 MB.
+  configureGitHubWebhookBodyParser(app);
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -72,7 +62,7 @@ async function bootstrap() {
   app.enableCors({
     origin: origins,
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-request-id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-request-id', 'x-attachment-metadata'],
     exposedHeaders: ['x-request-id'],
     credentials: false,
   });
@@ -80,11 +70,9 @@ async function bootstrap() {
   app.useGlobalPipes(new SafeValidationPipe({ whitelist: true }));
 
   const port = config.get<number>('PORT', 3000);
-  const host = realDemo
-    ? config.getOrThrow<string>('AI_N8N_LOCAL_BIND_HOST')
-    : process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'
-      ? '127.0.0.1'
-      : '0.0.0.0';
+  const host = process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'
+    ? '127.0.0.1'
+    : '0.0.0.0';
 
   logger.log({
     event: 'api.startup.listening',

@@ -18,6 +18,11 @@ export class UsersService {
     tx: Prisma.TransactionClient,
     data: { name: string; email: string; passwordHash: string },
   ) {
-    return tx.user.create({ data });
+    return tx.user.create({
+      data: {
+        ...data,
+        emailVerificationRequired: true,
+      },
+    });
   }
 }
