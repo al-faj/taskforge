@@ -1,6 +1,6 @@
 /* Visual bridge for Dashboard and Projects while their data and permission logic stays intact. */
 .modern-workspace-page {
-  background: var(--app-bg);
+  background: transparent;
   color: var(--app-text);
 }
 .dashboard-page h1,
@@ -8,8 +8,8 @@
 .tasks-page h1,
 .inbox-page h1,
 .members-page h1 {
-  font-size: clamp(28px, 3vw, 32px);
-  font-weight: 650;
+  font-size: clamp(24px, 2.5vw, 28px);
+  font-weight: 580;
   line-height: 1.18;
   letter-spacing: -.035em;
 }
@@ -18,7 +18,7 @@
 .tasks-page h2,
 .inbox-page h2,
 .members-page h2 {
-  font-weight: 650;
+  font-weight: 580;
   line-height: 1.25;
   letter-spacing: -.025em;
 }
@@ -26,8 +26,8 @@
   letter-spacing: normal;
 }
 .modern-workspace-page label {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: normal;
 }
 .modern-workspace-page thead { font-size: 13px; }
@@ -37,8 +37,8 @@
 .modern-workspace-page [class*="text-[10.5px]"],
 .modern-workspace-page [class*="text-[11px]"],
 .modern-workspace-page [class*="text-[11.5px]"] { font-size: 12.5px; }
-.modern-workspace-page [class*="text-[12"],
-.modern-workspace-page [class*="text-[13"] { font-size: 14px; }
+.modern-workspace-page [class*="text-[12"] { font-size: 12px; }
+.modern-workspace-page [class*="text-[13"] { font-size: 13px; }
 .modern-workspace-page .emerald-bg,
 .modern-workspace-page .camo-grid,
 .modern-workspace-page .camo-grid-dense,
@@ -72,8 +72,13 @@
 .modern-workspace-page [class*="text-zinc-500"],
 .modern-workspace-page [class*="text-zinc-600"],
 .modern-workspace-page [class*="text-zinc-700"] { color: var(--app-muted); }
-.modern-workspace-page [class*="text-teal-"],
-.modern-workspace-page [class*="text-emerald-"] { color: var(--app-accent); }
+.modern-workspace-page [class*="text-teal-"] {
+  color: var(--app-accent);
+}
+
+.modern-workspace-page [class*="text-emerald-"] {
+  color: var(--app-success);
+}
 .modern-workspace-page [class*="bg-white/[0.02]"],
 .modern-workspace-page [class*="bg-white/[0.05]"],
 .modern-workspace-page [class*="bg-white/5"],
@@ -81,6 +86,7 @@
 .modern-workspace-page [class*="bg-white/10"] { background: var(--app-surface-hover); }
 .modern-workspace-page [class*="divide-white"] > :not(:last-child) { border-color: var(--app-border); }
 .modern-workspace-page :is(input, select, textarea):not([type="hidden"]) {
+  min-height: 38px;
   background: var(--app-surface);
   border-color: var(--app-border);
   border-radius: 8px;
@@ -108,10 +114,10 @@
 .modern-workspace-page :is([role="dialog"], [role="alertdialog"]) {
   background: var(--app-surface);
   border: 1px solid var(--app-border);
-  border-radius: 14px;
+  border-radius: 12px;
   box-shadow: var(--app-shadow);
 }
-.modern-workspace-page [class*="rounded-3xl"] { border-radius: 14px; }
+.modern-workspace-page [class*="rounded-3xl"] { border-radius: 12px; }
 .modern-workspace-page [class*="rounded-full"]:is(input, select, button) { border-radius: 8px; }
 .modern-workspace-page article:hover { background: var(--app-surface-hover); }
 .modern-workspace-page [class*="hover:-translate-y"]:hover { transform: none; }
@@ -142,8 +148,8 @@
     [class*="border-white"],
     [class*="border-zinc-800"]
 ):not(.border-dashed):not(:focus-within) {
-    border-color: transparent;
-    border-radius: 16px;
+    border-color: var(--app-border);
+    border-radius: 12px;
     box-shadow: var(--app-shadow);
 }
 
@@ -152,7 +158,7 @@
     border-color: color-mix(
         in srgb, var(--app-border) 45%, transparent
     );
-    border-radius: 16px;
+    border-radius: 12px;
 }
 
 [data-theme="dark"] .modern-workspace-page
@@ -163,4 +169,151 @@
 [data-theme="dark"] .modern-workspace-page
 [class*="rounded-[22px]"] {
     border-radius: 15px;
+}
+
+
+/* Premium workspace refinements */
+
+.modern-workspace-page {
+  color: var(--app-text);
+}
+
+.modern-workspace-page h1 {
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+
+.modern-workspace-page h2,
+.modern-workspace-page h3 {
+  letter-spacing: -.02em;
+}
+
+.modern-workspace-page [class*="text-teal-"] {
+  color: var(--app-accent-text);
+}
+
+.modern-workspace-page :is(button, a)[class~="bg-teal-500"],
+.modern-workspace-page :is(button, a)[class~="bg-teal-400"],
+.modern-workspace-page
+[class*="bg-gradient-to-b"][class*="from-white"]:is(button, a) {
+  background: var(--app-primary-gradient);
+  color: var(--app-on-accent);
+  border-color: transparent;
+}
+
+.modern-workspace-page
+[class*="bg-gradient-to-b"][class*="from-white"]:is(button, a):hover {
+  background: var(--app-accent-hover);
+  color: var(--app-on-accent);
+}
+
+.modern-workspace-page :is(input, select, textarea):not([type="hidden"]) {
+  border-radius: 8px;
+}
+
+.modern-workspace-page :is(input, select, textarea):focus {
+  border-color: var(--app-focus);
+}
+
+.modern-workspace-page :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--app-danger);
+}
+
+.modern-workspace-page :is([role="dialog"], [role="alertdialog"]) {
+  border-radius: 12px;
+  border-color: var(--app-border);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .24);
+}
+
+.modern-workspace-page
+:is(.rounded-2xl, .rounded-3xl).border:not(.border-dashed) {
+  border-color: var(--app-border);
+}
+
+.modern-workspace-page :is(button, a):focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .modern-workspace-page h1 {
+    overflow-wrap: anywhere;
+  }
+
+  @layer base {
+    .modern-workspace-page
+    :is([role="dialog"], [role="alertdialog"]) {
+      max-width: calc(100vw - 24px);
+    }
+  }
+}
+
+/* Enterprise workspace typography */
+
+.modern-workspace-page h1 {
+  font-size: clamp(23px, 2.2vw, 27px);
+  font-weight: 550;
+  letter-spacing: -.035em;
+}
+
+.modern-workspace-page h2 {
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.modern-workspace-page h3 {
+  font-weight: 500;
+  letter-spacing: -.015em;
+}
+
+.modern-workspace-page label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.modern-workspace-page button {
+  font-weight: 500;
+}
+
+.modern-workspace-page tbody {
+  font-size: 13px;
+}
+
+.modern-workspace-page thead {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Geist compact workspace surfaces */
+
+.modern-workspace-page {
+  font-family: var(--app-font);
+}
+
+.modern-workspace-page h1 {
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.modern-workspace-page h2,
+.modern-workspace-page h3 {
+  font-weight: 500;
+}
+
+.modern-workspace-page
+:is(.rounded-2xl, .rounded-3xl).border
+:not(.border-dashed) {
+  border-color: var(--app-card-line);
+}
+
+.modern-workspace-page
+:is(input, select, textarea):not([type="hidden"]) {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.modern-workspace-page
+:is([role="dialog"], [role="alertdialog"]) {
+  border-radius: 12px;
+  border-color: var(--app-card-line);
 }

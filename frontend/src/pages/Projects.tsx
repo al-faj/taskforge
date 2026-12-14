@@ -1,3 +1,12 @@
+import { useAvatarDirectory } from '../components/avatar-directory'
+import { DirectoryAvatar } from '../components/DirectoryAvatar'
+import ProjectStatusFilter from './ProjectStatusFilter'
+import './ProjectsPremium.css'
+import type { SearchTarget } from '../lib/search-target'
+import WorkflowPanel from '../features/workflow-automation/WorkflowPanel'
+import AiAssistantPanel from '../features/ai-assistant/AiAssistantPanel'
+import GitHubConnectionsPanel from '../features/github/GitHubConnectionsPanel'
+import GitHubAnalyticsPanel from '../features/github/GitHubAnalyticsPanel'
 import { useMemo, useState } from 'react'
 import { gql } from '@apollo/client'
 import { useMutation, useQuery } from '@apollo/client/react'
@@ -5,6 +14,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ProjectAnalyticsPanel } from './AnalyticsPanels'
 import { validateOptionalText, validateRequiredText } from '../utils/validation'
+import { AI_PLANNER_ENABLED } from '../features/ai-planner/feature'
 import './workspace-pages.css'
 
 const MY_ORGANIZATIONS = gql`
@@ -40,6 +50,7 @@ const ORGANIZATION_PROJECTS = gql`
       organizationId: $organizationId
       includeArchived: $includeArchived
     ) {
+    organizationId
       id
       name
       description
@@ -353,6 +364,12 @@ function ProjectMembersModal({
   const [addMember, { loading: adding }] = useMutation(ADD_PROJECT_MEMBER)
   const [removeMember, { loading: removing }] = useMutation(REMOVE_PROJECT_MEMBER)
 
+  const { user: avatarViewer } = useAuth()
+  const avatarDirectory = useAvatarDirectory(
+    !loading && !membersError && canManageMembers ? organizationId : '',
+    avatarViewer?.id,
+  )
+
   const members = data?.projectMembers ?? []
   const memberUserIds = new Set(members.map((m) => m.userId))
 
@@ -410,7 +427,7 @@ function ProjectMembersModal({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={`Project Team for ${project.name}`}
+        aria-label={`Project Team for ${project.name}`} data-tf-project-dialog="team"
         className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#101012] p-6 shadow-2xl sm:p-8"
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-5">
@@ -425,6 +442,7 @@ function ProjectMembersModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close project team"
             className="rounded-lg border border-white/10 p-2 text-zinc-400 hover:bg-white/5 hover:text-white"
           >
             <Icon name="close" size={16} />
@@ -484,7 +502,17 @@ function ProjectMembersModal({
                 className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] p-3 text-xs"
               >
                 <div>
-                  <p className="font-medium text-white">{m.user?.name ?? 'Member'}</p>
+                  <p className="font-medium text-white"><span className="flex min-w-0 items-center gap-2">
+  <span data-project-member-avatar aria-hidden="true" className="shrink-0">
+    <DirectoryAvatar
+      directory={!loading && !membersError && m.projectId === project.id ? avatarDirectory : undefined}
+      userId={m.userId}
+      name={m.user?.name}
+      className="size-8 shrink-0 border border-teal-500/20 bg-teal-500/10 text-xs font-medium text-teal-400"
+    />
+  </span>
+  <span className="truncate">{m.user?.name ?? 'Member'}</span>
+</span></p>
                   <p className="text-[11px] text-zinc-500">{m.user?.email} · {rolesByUserId.get(m.userId) ?? 'Member'}</p>
                 </div>
                 {canManageMembers && project.status !== 'ARCHIVED' &&
@@ -559,7 +587,7 @@ function ProjectModal({
       <section
         role="dialog"
         aria-modal="true"
-        aria-labelledby="project-modal-title"
+        aria-labelledby="project-modal-title" data-tf-project-dialog="form"
         className="my-auto w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0a0a0a] p-1 shadow-2xl"
       >
         <div className="emerald-bg absolute inset-0" />
@@ -582,7 +610,7 @@ function ProjectModal({
               </p>
             </div>
 
-            <button
+            <button data-tf-close-icon="true" data-tf-close="true"
               type="button"
               onClick={onClose}
               disabled={saving}
@@ -696,15 +724,29 @@ function ProjectModal({
   )
 }
 
-export default function Projects() {
+export default function Projects({
+  searchTarget,
+}: { searchTarget?: SearchTarget } = {}) {
   const { user } = useAuth()
-  const [organizationId, setOrganizationId] = useState('')
+  const [organizationId, setOrganizationId] =
+    useState(searchTarget?.organizationId ?? '')
+  const [focusedId, setFocusedId] =
+    useState(searchTarget?.id ?? '')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [modalProject, setModalProject] = useState<Project | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [membersProject, setMembersProject] = useState<Project | null>(null)
   const [analyticsProject, setAnalyticsProject] = useState<Project | null>(null)
+  const [workflowScope, setWorkflowScope] = useState<{
+    userId: string
+    organizationId: string
+    projectId: string
+  } | null>(null)
+  const [assistantScope, setAssistantScope] = useState<{
+    organizationId: string
+    projectId: string
+  } | null>(null)
   const [mutationError, setMutationError] = useState('')
   const [pageNotice, setPageNotice] = useState('')
   const [confirmArchive, setConfirmArchive] = useState<Project | null>(null)
@@ -714,14 +756,16 @@ export default function Projects() {
     data: organizationsData,
     loading: organizationsLoading,
     error: organizationsError,
-  } = useQuery<OrganizationsData>(MY_ORGANIZATIONS)
+  } = useQuery<OrganizationsData>(MY_ORGANIZATIONS, {
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-first',
+  })
 
   const organizations = organizationsData?.myOrganizations ?? []
 
   const selectedOrganizationId =
     organizations.some((organization) => organization.id === organizationId)
       ? organizationId
-      : organizations[0]?.id ?? ''
+      : focusedId ? '' : (organizations[0]?.id ?? '')
 
   const { data: membersData, loading: membersLoading, error: membersError } = useQuery<
     OrganizationMembersData,
@@ -731,7 +775,7 @@ export default function Projects() {
     {
       variables: { organizationId: selectedOrganizationId },
       skip: !selectedOrganizationId,
-      fetchPolicy: 'cache-and-network',
+      fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
     },
   )
 
@@ -754,7 +798,7 @@ export default function Projects() {
       includeArchived: true,
     },
     skip: !selectedOrganizationId,
-    fetchPolicy: 'cache-and-network',
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
   })
 
   const [createProject, createState] = useMutation<
@@ -772,7 +816,16 @@ export default function Projects() {
     ArchiveProjectVariables
   >(ARCHIVE_PROJECT)
 
-  const projects = useMemo(() => projectsData?.projects ?? [], [projectsData])
+  const projects = useMemo(
+    () => (projectsData?.projects ?? []).filter(project =>
+      !focusedId || (
+        project.id === focusedId &&
+        project.organizationId === selectedOrganizationId &&
+        project.status === 'ACTIVE'
+      )
+    ),
+    [projectsData, focusedId, selectedOrganizationId],
+  )
 
   const filteredProjects = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
@@ -886,14 +939,14 @@ export default function Projects() {
   }
 
   return (
-    <main className="modern-workspace-page projects-page relative min-h-screen bg-[#050505] text-zinc-300 selection:bg-teal-500/30">
+    <main className="modern-workspace-page projects-page relative min-h-screen bg-[#050505] text-zinc-300 selection:bg-teal-500/30 tf-projects-page">
       {/* Background Elements */}
       <div className="bg-grid-pattern absolute inset-0 -z-10 pointer-events-none" />
       <div className="absolute left-1/2 top-0 -z-10 h-[600px] w-[1000px] -translate-x-1/2 bg-teal-500/5 blur-[150px] animate-float rounded-[100%] pointer-events-none" />
       <div className="absolute inset-0 bg-noise -z-10 mix-blend-overlay pointer-events-none" />
 
       {/* Main Content */}
-      <div className="mx-auto max-w-[1200px] px-6 pb-20 pt-10 sm:px-8">
+      <div className="mx-auto max-w-[1200px] px-6 pb-20 pt-10 sm:px-8 tf-projects-content">
 
         {/* Header Section */}
         <div className="mb-12 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -906,7 +959,7 @@ export default function Projects() {
               <span className="text-zinc-500">Projects</span>
             </div>
 
-            <h1 className="text-[42px] font-medium leading-[1.1] tracking-[-0.04em] text-white">
+            <h1 className="text-[42px] font-medium leading-[1.1] tracking-[-0.04em] text-white tf-projects-heading">
               Projects
             </h1>
 
@@ -920,7 +973,7 @@ export default function Projects() {
             type="button"
             onClick={openCreateModal}
             disabled={!selectedOrganizationId || organizationsLoading}
-            className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-6 py-2.5 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all hover:-translate-y-0.5 hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-6 py-2.5 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all hover:-translate-y-0.5 hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)] disabled:cursor-not-allowed disabled:opacity-60 tf-projects-create"
           >
             <Icon name="plus" size={16} />
             New project
@@ -1029,6 +1082,9 @@ export default function Projects() {
                     value={selectedOrganizationId}
                     onChange={(event) => {
                       setOrganizationId(event.target.value)
+                      setFocusedId('')
+                      setAnalyticsProject(null)
+                      setWorkflowScope(null)
                       setSearch('')
                       setFilter('ALL')
                     }}
@@ -1048,7 +1104,7 @@ export default function Projects() {
             </div>
 
             {/* Stats Cards */}
-            <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3 tf-projects-stats">
               {[
                 {
                   label: 'Total projects',
@@ -1085,7 +1141,7 @@ export default function Projects() {
             </section>
 
             {/* Project List */}
-            <section className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+            <section className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl tf-projects-list">
               <div className="border-b border-white/[0.06] p-6">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                   <div>
@@ -1094,7 +1150,7 @@ export default function Projects() {
                   </div>
 
                   <div className="flex flex-col gap-3 sm:flex-row">
-                    <div className="relative min-w-0 sm:w-64">
+                    <div data-tf-project-part="search" className="relative min-w-0 sm:w-64">
                       <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500">
                         <Icon name="search" size={16} />
                       </span>
@@ -1109,21 +1165,10 @@ export default function Projects() {
                       />
                     </div>
 
-                    <label className="flex items-center gap-3 rounded-full border border-white/10 bg-[#050505] px-5 py-2.5 backdrop-blur-md transition-all hover:border-white/20">
-                      <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.15em] text-zinc-500">Status</span>
-                      <select
-                        aria-label="Filter projects by status"
-                        value={filter}
-                        onChange={(event) =>
-                          setFilter(event.target.value as Filter)
-                        }
-                        className="min-w-0 appearance-none bg-transparent text-[13.5px] font-medium tracking-wide text-zinc-200 outline-none cursor-pointer"
-                      >
-                        <option value="ALL" className="bg-zinc-900">All</option>
-                        <option value="ACTIVE" className="bg-zinc-900">Active</option>
-                        <option value="ARCHIVED" className="bg-zinc-900">Archived</option>
-                      </select>
-                    </label>
+                    <ProjectStatusFilter
+      value={filter}
+      onChange={(nextValue) => setFilter(nextValue as Filter)}
+    />
                   </div>
                 </div>
               </div>
@@ -1192,7 +1237,7 @@ export default function Projects() {
                 </div>
               ) : (
                 <>
-                  <div className="hidden grid-cols-[minmax(0,1fr)_120px_125px_88px] gap-5 border-b border-white/[0.06] bg-white/[0.02] px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500 md:grid">
+                  <div data-tf-project-part="header" className="hidden grid-cols-[minmax(0,1fr)_120px_125px_88px] gap-5 border-b border-white/[0.06] bg-white/[0.02] px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500 md:grid">
                     <span>Project</span>
                     <span>Status</span>
                     <span>Created</span>
@@ -1201,7 +1246,7 @@ export default function Projects() {
 
                   <div className="divide-y divide-white/[0.04]">
                     {filteredProjects.map((project) => (
-                      <article
+                      <article data-tf-project-part="row"
                         key={project.id}
                         className="group relative grid gap-5 px-6 py-5 transition-all duration-200 hover:bg-white/[0.02] md:grid-cols-[minmax(0,1fr)_120px_125px_88px] md:items-center"
                       >
@@ -1221,6 +1266,44 @@ export default function Projects() {
                             <p className="mt-2 text-[11px] font-medium tracking-wide text-zinc-600 md:hidden">
                               Created {formatDate(project.createdAt)}
                             </p>
+                            {import.meta.env.VITE_WORKFLOW_AUTOMATION_ENABLED === 'true' &&
+                              canManageTeam &&
+                              user?.id &&
+                              project.status === 'ACTIVE' && (
+                                <button
+                                  type="button"
+                                  aria-label={`Automation for ${project.name}`}
+                                  className="mr-4 mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300"
+                                  onClick={() => setWorkflowScope({
+                                    userId: user.id,
+                                    organizationId: selectedOrganizationId,
+                                    projectId: project.id,
+                                  })}
+                                >
+                                  Automation
+                                </button>
+                              )}
+                            {AI_PLANNER_ENABLED && canManageTeam && project.status === 'ACTIVE' && (
+                              <Link
+                                to={`/projects/${selectedOrganizationId}/${project.id}/ai-planner`}
+                                className="mr-4 mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300"
+                              >
+                                Plan with AI
+                              </Link>
+                            )}
+                            {import.meta.env.VITE_AI_ASSISTANT_ENABLED === 'true' &&
+                              project.status === 'ACTIVE' && (
+                                <button
+                                  type="button"
+                                  className="mr-4 mt-3 inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-medium text-teal-400 hover:text-teal-300"
+                                  onClick={() => setAssistantScope({
+                                    organizationId: selectedOrganizationId,
+                                    projectId: project.id,
+                                  })}
+                                >
+                                  AI Assistant
+                                </button>
+                              )}
                             {canManageTeam && (
                               <button type="button" onClick={() => setMembersProject(project)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300">
                                 <Icon name="users" size={14} /> Project Team
@@ -1239,6 +1322,7 @@ export default function Projects() {
                         </div>
 
                         <div className="flex items-center justify-start gap-1.5 md:justify-end">
+
                           <button type="button" onClick={() => setAnalyticsProject(project)} aria-label={`Analytics for ${project.name}`} className="rounded-lg border border-white/10 px-2 py-1 text-xs text-teal-400 transition-colors hover:bg-teal-500/10">Analytics</button>
                           {canCreateProject && project.status !== 'ARCHIVED' && (
                             <>
@@ -1273,7 +1357,7 @@ export default function Projects() {
               )}
 
               {projectsData && (
-                <div className="border-t border-white/[0.04] bg-[#050505]/50 px-6 py-4 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-zinc-600">
+                <div data-tf-project-part="footer" className="border-t border-white/[0.04] bg-[#050505]/50 px-6 py-4 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-zinc-600">
                   Showing {filteredProjects.length} of {projects.length}{' '}
                   {projects.length === 1 ? 'project' : 'projects'}
                 </div>
@@ -1307,11 +1391,122 @@ export default function Projects() {
         />
       )}
 
+      {assistantScope &&
+        user?.id &&
+        assistantScope.organizationId === selectedOrganizationId &&
+        projects.some(project =>
+          project.id === assistantScope.projectId &&
+          project.status === 'ACTIVE'
+        ) && (
+          <div data-tf-assistant-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm">
+            <section data-tf-assistant-modal="true"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Project AI Assistant"
+              className="my-6 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/10 bg-[var(--app-surface)] p-5 sm:p-7"
+            >
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-[var(--app-text)]">
+                  {projects.find(project =>
+                    project.id === assistantScope.projectId
+                  )?.name}
+                </h2>
+                <button data-tf-close="true" aria-label="Close" title="Close"
+                  type="button"
+                  onClick={() => setAssistantScope(null)}
+                  className="cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-sm text-[var(--app-text)] hover:bg-white/10"
+                >
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                  <span className="sr-only">Close</span>
+                </button>
+              </div>
+
+              <AiAssistantPanel
+                key={`${user.id}:${assistantScope.organizationId}:${assistantScope.projectId}`}
+                organizationId={assistantScope.organizationId}
+                projectId={assistantScope.projectId}
+              />
+            </section>
+          </div>
+        )}
+
+      {workflowScope &&
+        import.meta.env.VITE_WORKFLOW_AUTOMATION_ENABLED === 'true' &&
+        canManageTeam &&
+        user?.id === workflowScope.userId &&
+        workflowScope.organizationId === selectedOrganizationId &&
+        projects.some(project =>
+          project.id === workflowScope.projectId &&
+          project.status === 'ACTIVE'
+        ) && (
+          <div data-tf-workflow-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm">
+            <section data-tf-workflow-modal="true"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Project Workflow Automation"
+              className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[var(--app-surface)] p-5 sm:p-7"
+            >
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-[var(--app-text)]">
+                  {projects.find(project =>
+                    project.id === workflowScope.projectId
+                  )?.name}
+                </h2>
+
+                <button data-tf-close="true" aria-label="Close" title="Close"
+                  type="button"
+                  onClick={() => setWorkflowScope(null)}
+                  className="cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-sm text-[var(--app-text)] hover:bg-white/10"
+                >
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                  <span className="sr-only">Close</span>
+                </button>
+              </div>
+
+              <WorkflowPanel
+                key={`${workflowScope.userId}:${workflowScope.organizationId}:${workflowScope.projectId}`}
+                organizationId={workflowScope.organizationId}
+                projectId={workflowScope.projectId}
+              />
+            </section>
+          </div>
+        )}
+
       {analyticsProject && selectedOrganizationId && (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
           <section role="dialog" aria-modal="true" aria-label={`Analytics for ${analyticsProject.name}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-7">
-            <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl text-white">{analyticsProject.name}</h2><button type="button" onClick={() => setAnalyticsProject(null)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300">Close</button></div>
-            <ProjectAnalyticsPanel organizationId={selectedOrganizationId} projectId={analyticsProject.id} canViewMembers={canViewMemberAnalytics} />
+            <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl text-white">{analyticsProject.name}</h2><button data-tf-close="true" type="button" onClick={() => setAnalyticsProject(null)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300">Close</button></div>
+            <ProjectAnalyticsPanel viewerId={user?.id} organizationId={selectedOrganizationId} projectId={analyticsProject.id} canViewMembers={canViewMemberAnalytics} />
+            {import.meta.env.VITE_GITHUB_INTEGRATION_ENABLED === 'true' &&
+              currentRole === 'ADMIN' &&
+              user?.id &&
+              projects.some((project) =>
+                project.id === analyticsProject.id &&
+                project.status === 'ACTIVE'
+              ) && (
+                <GitHubConnectionsPanel
+                  key={`${user.id}:${selectedOrganizationId}:${analyticsProject.id}`}
+                  userId={user.id}
+                  organizationId={selectedOrganizationId}
+                  projectId={analyticsProject.id}
+                />
+              )}
+            {import.meta.env.VITE_GITHUB_INTEGRATION_ENABLED === 'true' &&
+              canViewMemberAnalytics &&
+              projects.some((project) =>
+                project.id === analyticsProject.id &&
+                project.status === 'ACTIVE'
+              ) && (
+                <GitHubAnalyticsPanel
+                  key={`${user?.id}:${selectedOrganizationId}:${analyticsProject.id}`}
+                  organizationId={selectedOrganizationId}
+                  projectId={analyticsProject.id}
+                />
+              )}
           </section>
         </div>
       )}

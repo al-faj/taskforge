@@ -1,0 +1,26 @@
+/* TF_REPLY_CONTEXT_V1 — reply authorship and parent visibility only. */
+.tf-thread-dialog .tf-reply-parent-context {
+  margin: 5px 0 7px; border-left: 2px solid color-mix(in srgb, var(--app-accent, #9c86ec) 55%, transparent);
+  padding: 3px 9px; max-width: min(100%, 530px); min-width: 0;
+}
+.tf-thread-dialog .tf-reply-parent-jump { display: flex; flex-direction: column; align-items: flex-start;
+  gap: 3px; border: 0; padding: 0; margin: 0; max-width: 100%; text-align: left;
+  background: transparent; color: var(--app-muted, #b5b3c4); cursor: pointer;
+  font: 500 11px/1.4 Geist, Inter, system-ui, sans-serif; }
+.tf-thread-dialog .tf-reply-parent-static { cursor: default; }
+.tf-thread-dialog .tf-reply-parent-jump strong { color: var(--app-text, #f3f0f9); font-weight: 600; }
+.tf-thread-dialog .tf-reply-parent-jump small { display: block; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .77; font-size: 11px; }
+.tf-thread-dialog button.tf-reply-parent-jump:hover strong,
+.tf-thread-dialog button.tf-reply-parent-jump:focus-visible strong { text-decoration: underline; text-underline-offset: 3px; }
+.tf-thread-dialog .tf-reply-parent-unavailable { color: var(--app-muted, #b5b3c4); font-size: 11px; }
+.tf-thread-dialog .tf-reply-draft-preview { display: block; color: var(--app-muted, #b5b3c4);
+  max-width: min(52vw, 470px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 400 11px/1.5 Geist, Inter, system-ui, sans-serif; }
+.tf-thread-dialog .tf-thread-message:target { outline: 1px solid color-mix(in srgb, var(--app-accent, #9c86ec) 35%, transparent); outline-offset: -2px; }
+.tf-general .tf-general-parent-context { display: flex; flex-direction: column; gap: 2px;
+  min-width: 0; margin: 6px 0 13px; border-left: 2px solid color-mix(in srgb, var(--app-accent, #9c86ec) 52%, transparent);
+  padding: 4px 9px; color: var(--app-muted, #ada9bf); font-size: 11px; }
+.tf-general .tf-general-parent-context small { font-size: 11px; opacity: .88;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tf-thread-dialog .tf-reply-parent-jump { scroll-behavior: auto; } }

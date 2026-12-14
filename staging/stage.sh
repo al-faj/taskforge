@@ -272,12 +272,8 @@ case "${1:-}" in
     ;;
   test)
     require_approval "$@"
-    # The builder image holds the generated client at the workspace root, while
-    # Vitest resolves @prisma/client through pnpm's nested package directory.
-    # Copy into that directory only in this disposable test container.
-    client_fix='const fs=require("node:fs");const path=require("node:path");const dir=path.dirname(require.resolve("@prisma/client"));fs.cpSync("/app/node_modules/.prisma/client",path.resolve(dir,"../../.prisma/client"),{recursive:true,force:true})'
     compose run --rm --no-deps tools sh -ec \
-      "node -e '$client_fix' && pnpm exec vitest run src/task-reminders/task-reminder.integration.spec.ts"
+      'pnpm run prisma:sync && pnpm exec vitest run src/task-reminders/task-reminder.integration.spec.ts'
     ;;
   start-app)
     require_approval "$@"

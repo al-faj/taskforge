@@ -129,17 +129,12 @@ function setup(role: Role | null = Role.ADMIN) {
     createForRecipient: vi.fn().mockResolvedValue({ id: 'notification-1' }),
   };
 
-  const queuesService = {
-    enqueueTaskEvent: vi.fn().mockResolvedValue({ id: 'event-1' }),
-  };
-
   const service = new TasksService(
     prisma as unknown as PrismaService,
     notificationsService as unknown as NotificationsService,
-    queuesService as never,
   );
 
-  return { service, prisma, tx, notificationsService, queuesService };
+  return { service, prisma, tx, notificationsService };
 }
 
 const input = {
@@ -174,7 +169,7 @@ describe('TasksService', () => {
     });
 
     it('writes a task-created event to the transactional outbox', async () => {
-      const { service, tx, queuesService } = setup();
+      const { service, tx } = setup();
 
       await service.create(USER, input);
 
@@ -192,7 +187,6 @@ describe('TasksService', () => {
         },
       });
 
-      expect(queuesService.enqueueTaskEvent).not.toHaveBeenCalled();
     });
 
     it('uses the supplied priority and due date', async () => {
@@ -872,6 +866,121 @@ describe('TasksService', () => {
 
       expect(prisma.task.findMany).not.toHaveBeenCalled();
       expect(prisma.task.count).not.toHaveBeenCalled();
+    });
+  });
+
+
+  describe('schedule-specific update regression', () => {
+    const start = new Date('2027-01-10T00:00:00Z');
+    const due = new Date('2027-01-20T00:00:00Z');
+
+    function scheduledTask(prisma: ReturnType<typeof setup>['prisma']) {
+      prisma.task.findFirst.mockResolvedValue({
+        id: TASK,
+        organizationId: ORG,
+        projectId: PROJECT,
+        title: 'Prepare report',
+        status: TaskStatus.TODO,
+        description: null,
+        priority: TaskPriority.MEDIUM,
+        assigneeId: ASSIGNEE,
+        startDate: start,
+        dueDate: due,
+      } as never);
+    }
+
+    it('rejects a start date later than the existing due date', async () => {
+      const { service, prisma, tx } = setup();
+      scheduledTask(prisma);
+
+      await expect(service.update(USER, {
+        organizationId: ORG,
+        taskId: TASK,
+        startDate: new Date('2027-01-21T00:00:00Z'),
+      })).rejects.toThrow('Invalid task date range');
+
+      expect(tx.task.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a due date earlier than the existing start date', async () => {
+      const { service, prisma, tx } = setup();
+      scheduledTask(prisma);
+
+      await expect(service.update(USER, {
+        organizationId: ORG,
+        taskId: TASK,
+        dueDate: new Date('2027-01-09T00:00:00Z'),
+      })).rejects.toThrow('Invalid task date range');
+
+      expect(tx.task.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts a valid partial schedule update with both dates guarded', async () => {
+      const { service, prisma, tx } = setup();
+      scheduledTask(prisma);
+
+      const newStart = new Date('2027-01-12T00:00:00Z');
+
+      await service.update(USER, {
+        organizationId: ORG,
+        taskId: TASK,
+        startDate: newStart,
+      });
+
+      expect(tx.task.update).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          id: TASK,
+          organizationId: ORG,
+          projectId: PROJECT,
+          deletedAt: null,
+          startDate: start,
+          dueDate: due,
+        }),
+        data: { startDate: newStart },
+      });
+    });
+
+    it('allows clearing the start date', async () => {
+      const { service, prisma, tx } = setup();
+      scheduledTask(prisma);
+
+      await service.update(USER, {
+        organizationId: ORG,
+        taskId: TASK,
+        startDate: null,
+      });
+
+      expect(tx.task.update).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          startDate: start,
+          dueDate: due,
+        }),
+        data: { startDate: null },
+      });
+    });
+
+    it('rejects a stale schedule update without side effects', async () => {
+      const { service, prisma, tx, notificationsService } = setup();
+      scheduledTask(prisma);
+
+      tx.task.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError(
+          'Schedule changed concurrently',
+          { code: 'P2025', clientVersion: '6.19.3' },
+        ),
+      );
+
+      await expect(service.update(USER, {
+        organizationId: ORG,
+        taskId: TASK,
+        startDate: new Date('2027-01-12T00:00:00Z'),
+      })).rejects.toThrow(
+        'Concurrent update detected, please retry',
+      );
+
+      expect(tx.taskActivity.create).not.toHaveBeenCalled();
+      expect(tx.outboxEvent.create).not.toHaveBeenCalled();
+      expect(notificationsService.createForRecipient).not.toHaveBeenCalled();
     });
   });
 

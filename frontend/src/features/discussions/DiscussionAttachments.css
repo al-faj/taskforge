@@ -1,0 +1,13 @@
+.tf-attachments-compose { padding: 7px 12px; border-top: 1px solid var(--app-border, rgba(128,128,128,.24)); }
+.tf-attachments-tools, .tf-attachment-card { display:flex; align-items:center; gap:8px; min-width:0; }
+.tf-attachments-tools { flex-wrap:wrap; font-size:11px; color:inherit; }
+.tf-attachment-card { padding:8px; margin-top:6px; border:1px solid var(--app-border, rgba(128,128,128,.3)); border-radius:7px; font-size:12px; }
+.tf-attachment-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.tf-attachment-name small { display:block; opacity:.76; font-size:11px; }
+.tf-attachments-compose button.tf-attachment-button, .tf-attachment-list button.tf-attachment-button { display:inline-flex; align-items:center; justify-content:center; background:transparent; color:inherit; border:1px solid transparent; border-radius:5px; padding:5px 8px; box-shadow:none; font-size:11px; min-height:30px; cursor:pointer; }
+.tf-attachments-compose button.tf-attachment-button:hover, .tf-attachment-list button.tf-attachment-button:hover { border-color:rgba(128,128,128,.4); background:rgba(128,128,128,.09); }
+.tf-attachments-compose button.tf-attachment-button:disabled, .tf-attachment-list button.tf-attachment-button:disabled { opacity:.5; cursor:not-allowed; }
+.tf-attachment-button:focus-visible { outline:1px solid currentColor; outline-offset:2px; }
+.tf-attachment-notice { display:block; font-size:12px; margin-top:6px; }
+.tf-attachment-list { margin:6px 0; max-width:560px; }
+.tf-attachment-preview { display:block; max-width:100%; max-height:260px; object-fit:contain; border-radius:7px; margin-top:6px; }

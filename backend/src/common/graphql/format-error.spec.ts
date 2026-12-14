@@ -46,6 +46,63 @@ import { UpdateProjectInput } from '../../projects/dto/update-project.input.js';
  * (kept in sync by the tests below).
  */
 const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
+  'Invalid task date range': 400,
+  'Invalid sprint details': 400,
+  'Invalid sprint date range': 400,
+  'Invalid sprint page': 400,
+  'Sprint task limit exceeded': 400,
+  'Sprint backlog limit exceeded': 400,
+  'Cannot modify sprints in an archived project': 403,
+  'Sprint not found': 404,
+  'Sprint is not planned': 409,
+  'Sprint is not active': 409,
+  'Task already belongs to a sprint': 409,
+  'Project already has an active sprint': 409,
+  'Sprint contains unavailable tasks': 409,
+  'Project timeline exceeds supported size': 400,
+  'AI assistant project access denied': 403,
+  'AI assistant indexing denied': 403,
+  'External AI processing requires acknowledgement': 400,
+  'Task source changed': 409,
+  'Invalid search limit': 400,
+  'AI assistant project consent required': 403,
+  'AI assistant policy access denied': 403,
+  'AI assistant unavailable for archived projects': 403,
+  'Invalid AI assistant quota reservation': 400,
+  'AI assistant usage limit reached': 409,
+  'Invalid assistant question': 400,
+  'Invalid attachment selection': 400,
+  'Project data changed; ask again': 409,
+  'Discussion access denied': 403,
+  'Invalid discussion AI mode': 400,
+  'Invalid Forge AI question': 400,
+  'Discussion changed; ask again': 409,
+  'Invalid indexing scope': 400,
+  'Invalid task cursor': 400,
+  'Invalid indexing job': 400,
+  'Indexing job not found': 404,
+  'Too many task identifiers': 400,
+  'Invalid page size': 400,
+  'Workflow access denied': 403,
+  'Invalid workflow history cursor': 400,
+  'A workflow rule already exists for this trigger': 409,
+  'Invalid workflow state': 400,
+  'Workflow rule not found': 404,
+  'Invalid workflow trigger or action': 400,
+  'Workflow automation is disabled': 403,
+  'Invalid GitHub analytics arguments': 400,
+  'Insufficient permission to view GitHub analytics': 403,
+  'GitHub connection not found': 404,
+  'GitHub installation could not be verified': 403,
+  'GitHub installation is already connected': 409,
+  'GitHub integration is disabled': 404,
+  'GitHub permissions do not match the approved read-only scope': 403,
+  'GitHub repository access could not be verified': 403,
+  'GitHub repository is not connected to this project': 404,
+  'GitHub repository not found': 404,
+  'Invalid or expired GitHub connection attempt': 400,
+  'Only admins and project managers can link GitHub repositories': 403,
+  'Only organization admins can connect GitHub': 403,
   'Cannot add comments to an archived project': 400,
   'Comment not found': 404,
   'Cannot modify comments in an archived project': 400,
@@ -53,6 +110,23 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'Comment content cannot be empty': 400,
   'Comment content must be 1 to 5000 valid characters': 400,
   'Invalid comment cursor': 400,
+  'Invalid discussion cursor': 400,
+  'Project discussion access denied': 403,
+  'Invalid discussion page size': 400,
+  'Discussion message not found': 404,
+  'Message must be 1 to 5000 valid characters': 400,
+  'Invalid mentioned members': 400,
+  'Mentions must be project members': 400,
+  'Mention name and member identity must match': 400,
+  'Only project moderators may pin messages': 403,
+  'You can only remove your own messages': 403,
+  'Reply must target a live root comment': 400,
+  'Too many mentioned members': 400,
+  'Comment has been removed': 400,
+  'Moderator permission required': 403,
+  'Cannot pin removed comments': 400,
+  'Report reason must be 5 to 500 valid characters': 400,
+  'Cannot report removed comments': 400,
   'Invalid notification cursor': 400,
   'Notification not found': 404,
   'Notification recipient must belong to the organization': 403,
@@ -64,6 +138,17 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'Missing access token': 401,
   'Invalid or expired access token': 401,
   'Notification stream limit reached': 409,
+  'Invalid announcement cursor': 400,
+  'Project announcement access denied': 403,
+  'Announcement page size must be an integer between 1 and 50': 400,
+  'Announcement not found': 404,
+  'Announcement title must be 1 to 120 valid characters': 400,
+  'Announcement body must be 1 to 3000 valid characters': 400,
+  'Invalid announcement priority': 400,
+  'Invalid publication retry identifier': 400,
+  'Publication retry does not match the original announcement': 400,
+  'Managers may only edit or remove their own announcements': 403,
+  'At least one announcement field must be updated': 400,
   Unauthorized: 401,
   'Authentication required': 403,
   'Missing x-organization-id header': 403,
@@ -81,6 +166,16 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'An active invitation already exists for this email': 409,
   'You are already a member of this organization': 409,
   'Invalid or expired invitation': 400,
+  'Invalid email address': 400,
+  'Invalid profile name': 400,
+  'Invalid member designation': 400,
+  'Invalid profile photo': 400,
+  'Invalid new password': 400,
+  'Invalid or expired email verification token': 400,
+  'Email verification required': 403,
+  'Invalid search input': 400,
+  'Organization access denied': 403,
+  'Invalid or expired password reset token': 400,
   'An organization must have at least one admin': 400,
   'Concurrent update detected, please retry': 409,
   'Cannot remove this member because they created tasks in this organization. Reassign or archive those tasks first.': 400,
@@ -145,6 +240,41 @@ const STATUS_OF_PUBLIC_MESSAGE: Record<string, number> = {
   'You must be a project member to view analytics': 403,
   'Employees can view only their own analytics': 403,
   'Employee not found': 404,
+  'AI Project Planner is disabled': 404,
+  'Only admins and project managers can use AI planning': 403,
+  'AI planning is unavailable for archived projects': 403,
+  'You must be a project member to use AI planning': 403,
+  'Invalid planner document': 400,
+  'Planning draft not found': 404,
+  'Approved planning drafts cannot be changed': 409,
+  'Planning draft version changed; refresh and try again': 409,
+  'Planning draft was already approved': 409,
+  'Invalid approval idempotency key': 400,
+  'Planning draft must contain at least one task': 400,
+  'Planning draft has an active AI job': 409,
+  'Approval idempotency key is already in use': 409,
+  'Concurrent planning update detected; refresh and try again': 409,
+  'Invalid planning draft page size': 400,
+  'Invalid AI planning idempotency key': 400,
+  'AI planning privacy acknowledgement is required': 400,
+  'A refinement instruction is required': 400,
+  'AI planning idempotency key was used with a different request': 409,
+  'Organization already has an active AI planning job': 409,
+  'Planning draft version is unavailable': 409,
+  'AI planning job not found': 404,
+  'Invalid AI planning job page size': 400,
+  'AI planner user daily limit reached': 409,
+  'AI planner organization daily limit reached': 409,
+  'AI planner global daily limit reached': 409,
+  'Invalid or oversized AI planning context': 400,
+  'Real AI provider accepts only the approved synthetic demonstration': 400,
+  'Invalid AI planning provider input': 400,
+  'Planning context exceeds the AI provider size limit': 400,
+  'AI provider returned an empty plan': 400,
+  'ADD action cannot remove or modify existing tasks': 400,
+  'ADD action cannot remove existing dependencies': 400,
+  'ADD action must include at least one new root task': 400,
+  'AI planning verification failed': 401,
 };
 
 const CODE_OF_STATUS: Record<number, string> = {
@@ -276,6 +406,23 @@ describe('PUBLIC_ERROR_MESSAGES (production)', () => {
 });
 
 describe('HttpException handling (production)', () => {
+
+  it.each([
+    'AI assistant temporarily unavailable',
+    'AI assistant unavailable',
+  ])('masks internal AI provider failure: %s', (message) => {
+    expect(PUBLIC_ERROR_MESSAGES.has(message)).toBe(false);
+
+    const out = prod(new HttpException(message, 503));
+
+    expect(out).toEqual({
+      message: 'Internal server error',
+      extensions: { code: 'INTERNAL_SERVER_ERROR' },
+    });
+
+    expectNoLeaks(out);
+  });
+
   it.each([400, 401, 403, 404, 409])(
     'status %i with a message that is NOT public gets a generic text',
     (status) => {
@@ -347,7 +494,11 @@ describe('errors that must be masked (production)', () => {
 
   it('plain Error with DB details', () => {
     const e = new Error('connect ECONNREFUSED db.internal:5432');
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, true)).toEqual(MASKED);
   });
 
@@ -359,7 +510,11 @@ describe('errors that must be masked (production)', () => {
         meta: { target: ['email'] },
       },
     );
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, true)).toEqual(MASKED);
   });
 
@@ -569,7 +724,11 @@ describe('development behaviour is unchanged', () => {
 
   it('unexpected errors keep their real message in development', () => {
     const e = new Error('connect ECONNREFUSED db.internal:5432');
-    const { formatted, error } = fromError(e.message, 'INTERNAL_SERVER_ERROR', e);
+    const { formatted, error } = fromError(
+      e.message,
+      'INTERNAL_SERVER_ERROR',
+      e,
+    );
     expect(formatGraphQLError(formatted, error, false).message).toBe(e.message);
   });
 });
@@ -1065,12 +1224,23 @@ describe('custom messages through the real SafeValidationPipe (production)', () 
   });
 
   it('safely describes boolean, array, and array-size failures', async () => {
-    const invalid = await run(ChecklistRulesInput, { completed: 'yes', itemIds: 'invalid' });
-    expect(invalid.extensions?.validationErrors).toEqual(expect.arrayContaining([
-      'completed must be a boolean', 'itemIds must be an array',
-    ]));
-    const oversized = await run(ChecklistRulesInput, { completed: true, itemIds: ['a', 'b'] });
-    expect(oversized.extensions?.validationErrors).toContain('itemIds has too many items');
+    const invalid = await run(ChecklistRulesInput, {
+      completed: 'yes',
+      itemIds: 'invalid',
+    });
+    expect(invalid.extensions?.validationErrors).toEqual(
+      expect.arrayContaining([
+        'completed must be a boolean',
+        'itemIds must be an array',
+      ]),
+    );
+    const oversized = await run(ChecklistRulesInput, {
+      completed: true,
+      itemIds: ['a', 'b'],
+    });
+    expect(oversized.extensions?.validationErrors).toContain(
+      'itemIds has too many items',
+    );
   });
 
   it('every approved constraint is exercised by the test above (no untested constraint)', () => {

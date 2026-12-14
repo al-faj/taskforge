@@ -59,7 +59,7 @@ function setup(role: Role | null = Role.ADMIN, assigned = false) {
     task: { findFirst: vi.fn().mockResolvedValue({ id: taskId, organizationId, projectId: 'project', assigneeId: assigned ? userId : 'other' }) },
     taskChecklistItem: checklist,
   };
-  const service = new TasksService(prisma as unknown as PrismaService, {} as never, {} as never);
+  const service = new TasksService(prisma as unknown as PrismaService, {} as never);
   return { service, prisma, checklist, activity, getItems: () => items };
 }
 

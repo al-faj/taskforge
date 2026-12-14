@@ -1,3 +1,5 @@
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { isCurrentAuthVersion } from '../auth-version.js';
 import {
   CanActivate,
   ExecutionContext,
@@ -9,7 +11,10 @@ import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private jwt: JwtService) {}
+  constructor(
+    private jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = GqlExecutionContext.create(context).getContext().req;
@@ -26,13 +31,23 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwt.verifyAsync<{ sub?: unknown }>(
+      const payload = await this.jwt.verifyAsync<{ sub?: unknown; av?: unknown }>(
         token,
         { algorithms: ['HS256'] },
       );
 
       if (typeof payload?.sub !== 'string' || payload.sub.trim().length === 0) {
         throw new UnauthorizedException('Invalid or expired access token');
+      }
+
+      if (!await isCurrentAuthVersion(
+        this.prisma,
+        payload.sub,
+        payload.av,
+      )) {
+        throw new UnauthorizedException(
+          'Invalid or expired access token',
+        );
       }
 
       req.user = { id: payload.sub };

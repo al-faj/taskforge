@@ -1,3 +1,4 @@
+import { validateTaskSchedule } from './task-schedule.js';
 import {
   BadRequestException,
   ConflictException,
@@ -9,7 +10,6 @@ import { randomUUID } from 'node:crypto';
 import { NotificationType, Prisma, Role, TaskPriority, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { QueuesService } from '../queues/queues.service.js';
 import { AssignTaskInput } from './dto/assign-task.input.js';
 import { ChangeTaskStatusInput } from './dto/change-task-status.input.js';
 import { CreateTaskInput } from './dto/create-task.input.js';
@@ -32,7 +32,6 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
-    private readonly queuesService: QueuesService,
   ) {}
 
   private async recordActivity(
@@ -106,6 +105,37 @@ export class TasksService {
     const clean = content?.trim();
     if (!clean || clean.length > 500 || containsUnsupportedControlCharacters(clean)) throw new BadRequestException('Checklist content must be 1 to 500 characters');
     return clean;
+  }
+
+  async createChecklistItemsInTransaction(
+    tx: Prisma.TransactionClient,
+    actorId: string,
+    organizationId: string,
+    taskId: string,
+    contents: readonly string[],
+  ) {
+    if (contents.length > 500) throw new BadRequestException('Checklist limit reached');
+    const items = [];
+    for (let position = 0; position < contents.length; position++) {
+      const item = await tx.taskChecklistItem.create({
+        data: {
+          organizationId,
+          taskId,
+          content: this.validateChecklistContent(contents[position]!),
+          position,
+        },
+      });
+      await this.recordActivity(
+        tx,
+        taskId,
+        organizationId,
+        actorId,
+        'CHECKLIST_ITEM_CREATED',
+        { itemId: item.id, position },
+      );
+      items.push(item);
+    }
+    return items;
   }
 
   private async checklistTransaction<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -307,36 +337,7 @@ export class TasksService {
     }
   }
 
-  async create(userId: string, input: CreateTaskInput, parentId?: string) {
-    const { organizationId, projectId } = input;
-
-    const membership = await this.getMembership(userId, organizationId);
-
-    if (membership.role !== Role.ADMIN && membership.role !== Role.MANAGER) {
-      throw new ForbiddenException('Only admins and managers can create tasks');
-    }
-
-    await this.assertProjectActive(organizationId, projectId);
-
-    if (membership.role !== Role.ADMIN) {
-      const projectMembership = await this.prisma.projectMember.findUnique({
-        where: {
-          projectId_userId: { projectId, userId },
-        },
-        select: { id: true },
-      });
-
-      if (!projectMembership) {
-        throw new ForbiddenException(
-          'You must be a project member to create tasks',
-        );
-      }
-    }
-
-    if (input.assigneeId) {
-      await this.assertEligibleAssignee(membership.role, organizationId, projectId, input.assigneeId);
-    }
-
+  private validateCreateInput(input: CreateTaskInput): void {
     if (!input.title.trim()) {
       throw new BadRequestException('Task title cannot be empty');
     }
@@ -352,56 +353,104 @@ export class TasksService {
     if (input.dueDate && Number.isNaN(input.dueDate.getTime())) {
       throw new BadRequestException('Invalid due date');
     }
+  }
+
+  async createAuthorizedInTransaction(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    input: CreateTaskInput,
+    parentId?: string,
+  ) {
+    const { organizationId, projectId } = input;
+    this.validateCreateInput(input);
 
     const occurredAt = new Date().toISOString();
 
-    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      if (parentId) {
-        const parent = await tx.task.findFirst({
-          where: { id: parentId, organizationId, projectId, deletedAt: null },
-          select: { id: true, parentId: true },
-        });
-        if (!parent) throw new NotFoundException('Parent task not found');
-        if (parent.parentId !== null) {
-          throw new BadRequestException('Subtasks cannot have subtasks');
-        }
-      }
-      const task = await tx.task.create({
-        data: {
-          organizationId,
-          projectId,
-          title: input.title.trim(),
-          description: input.description?.trim() || null,
-          priority: input.priority ?? TaskPriority.MEDIUM,
-          dueDate: input.dueDate,
-          createdById: userId,
-          assigneeId: input.assigneeId,
-          ...(parentId ? { parentId } : {}),
-        },
+    if (parentId) {
+      const parent = await tx.task.findFirst({
+        where: { id: parentId, organizationId, projectId, deletedAt: null },
+        select: { id: true, parentId: true },
       });
-
-      await this.recordActivity(tx, task.id, organizationId, userId, parentId ? 'SUBTASK_CREATED' : 'TASK_CREATED',
-        parentId ? { parentId } : {});
-      if (parentId) {
-        await this.recordActivity(tx, parentId, organizationId, userId, 'SUBTASK_CREATED', { subtaskId: task.id });
+      if (!parent) throw new NotFoundException('Parent task not found');
+      if (parent.parentId !== null) {
+        throw new BadRequestException('Subtasks cannot have subtasks');
       }
+    }
+    validateTaskSchedule(input.startDate, input.dueDate);
 
-      await tx.outboxEvent.create({
-        data: {
-          eventType: 'TASK_CREATED',
-          payload: {
-            eventId: `created-${task.id}`,
-            organizationId,
-            taskId: task.id,
-            actorId: userId,
-            eventType: 'TASK_CREATED',
-            occurredAt,
-          },
-        },
-      });
-
-      return task;
+    const task = await tx.task.create({
+      data: {
+        organizationId,
+        projectId,
+        title: input.title.trim(),
+        description: input.description?.trim() || null,
+        priority: input.priority ?? TaskPriority.MEDIUM,
+        dueDate: input.dueDate,
+        ...(input.startDate !== undefined && {
+          startDate: input.startDate,
+        }),
+        createdById: userId,
+        assigneeId: input.assigneeId,
+        ...(parentId ? { parentId } : {}),
+      },
     });
+
+    await this.recordActivity(tx, task.id, organizationId, userId, parentId ? 'SUBTASK_CREATED' : 'TASK_CREATED',
+      parentId ? { parentId } : {});
+    if (parentId) {
+      await this.recordActivity(tx, parentId, organizationId, userId, 'SUBTASK_CREATED', { subtaskId: task.id });
+    }
+
+    await tx.outboxEvent.create({
+      data: {
+        eventType: 'TASK_CREATED',
+        payload: {
+          eventId: `created-${task.id}`,
+          organizationId,
+          taskId: task.id,
+          actorId: userId,
+          eventType: 'TASK_CREATED',
+          workflow: {
+            version: 1,
+            projectId: task.projectId,
+            priority: task.priority,
+            assigneeId: task.assigneeId ?? null,
+            previousStatus: null,
+            newStatus: null,
+            alreadyNotified: [],
+          },
+          occurredAt,
+        },
+      },
+    });
+
+    return task;
+  }
+
+  async create(userId: string, input: CreateTaskInput, parentId?: string) {
+    const { organizationId, projectId } = input;
+    const membership = await this.getMembership(userId, organizationId);
+
+    if (membership.role !== Role.ADMIN && membership.role !== Role.MANAGER) {
+      throw new ForbiddenException('Only admins and managers can create tasks');
+    }
+    await this.assertProjectActive(organizationId, projectId);
+    if (membership.role !== Role.ADMIN) {
+      const projectMembership = await this.prisma.projectMember.findUnique({
+        where: { projectId_userId: { projectId, userId } },
+        select: { id: true },
+      });
+      if (!projectMembership) {
+        throw new ForbiddenException('You must be a project member to create tasks');
+      }
+    }
+    if (input.assigneeId) {
+      await this.assertEligibleAssignee(membership.role, organizationId, projectId, input.assigneeId);
+    }
+    this.validateCreateInput(input);
+
+    return this.prisma.$transaction((tx: Prisma.TransactionClient) =>
+      this.createAuthorizedInTransaction(tx, userId, input, parentId));
   }
 
   createSubtask(userId: string, input: CreateSubtaskInput) {
@@ -507,6 +556,7 @@ export class TasksService {
       priority?: TaskPriority;
       assigneeId?: string | null;
       dueDate?: Date | null;
+      startDate?: Date | null;
     } = {};
 
     if (input.title !== undefined) {
@@ -529,6 +579,17 @@ export class TasksService {
       data.dueDate = input.dueDate;
     }
 
+    if (input.startDate !== undefined) {
+      data.startDate = input.startDate;
+    }
+
+    if (data.startDate !== undefined || data.dueDate !== undefined) {
+      validateTaskSchedule(
+        data.startDate !== undefined ? data.startDate : task.startDate,
+        data.dueDate !== undefined ? data.dueDate : task.dueDate,
+      );
+    }
+
     if (Object.keys(data).length === 0) {
       throw new BadRequestException('Provide at least one field to update');
     }
@@ -544,7 +605,10 @@ export class TasksService {
         ...(data.description !== undefined && { description: task.description }),
         ...(data.priority !== undefined && { priority: task.priority }),
         ...(data.assigneeId !== undefined && { assigneeId: task.assigneeId }),
-        ...(data.dueDate !== undefined && { dueDate: task.dueDate }),
+        ...((data.startDate !== undefined || data.dueDate !== undefined) && {
+          startDate: task.startDate,
+          dueDate: task.dueDate,
+        }),
       };
       let updatedTask;
       try {
@@ -558,6 +622,9 @@ export class TasksService {
 
       const isSubtask = Boolean((task as typeof task & { parentId?: string | null }).parentId);
       const changedFields = [
+        data.startDate !== undefined &&
+        data.startDate?.getTime() !== task.startDate?.getTime()
+          ? 'startDate' : null,
         input.title !== undefined && data.title !== task.title ? 'title' : null,
         input.description !== undefined && data.description !== task.description ? 'description' : null,
       ].filter((field): field is string => field !== null);
@@ -596,6 +663,17 @@ export class TasksService {
               taskId: updatedTask.id,
               actorId: userId,
               eventType: 'TASK_ASSIGNED',
+              workflow: {
+                version: 1,
+                projectId: updatedTask.projectId,
+                priority: null,
+                assigneeId: updatedTask.assigneeId ?? null,
+                previousStatus: null,
+                newStatus: null,
+                alreadyNotified: updatedTask.assigneeId && updatedTask.assigneeId !== userId
+                  ? [updatedTask.assigneeId]
+                  : [],
+              },
               occurredAt,
             },
           },
@@ -693,6 +771,17 @@ export class TasksService {
               taskId: updatedTask.id,
               actorId: userId,
               eventType: 'TASK_ASSIGNED',
+              workflow: {
+                version: 1,
+                projectId: updatedTask.projectId,
+                priority: null,
+                assigneeId: updatedTask.assigneeId ?? null,
+                previousStatus: null,
+                newStatus: null,
+                alreadyNotified: updatedTask.assigneeId && updatedTask.assigneeId !== userId
+                  ? [updatedTask.assigneeId]
+                  : [],
+              },
               occurredAt,
             },
           },
@@ -755,6 +844,15 @@ export class TasksService {
       [TaskStatus.DONE]: [],
     };
 
+    if (
+      input.expectedStatus != null &&
+      input.expectedStatus !== task.status
+    ) {
+      throw new ConflictException(
+        'Task status changed; refresh and try again',
+      );
+    }
+
     if (!allowedTransitions[task.status].includes(status)) {
       throw new BadRequestException('Invalid task status transition');
     }
@@ -815,6 +913,19 @@ export class TasksService {
             taskId: updatedTask.id,
             actorId: userId,
             eventType: 'TASK_STATUS_CHANGED',
+            workflow: {
+              version: 1,
+              projectId: updatedTask.projectId,
+              priority: null,
+              assigneeId: updatedTask.assigneeId ?? null,
+              previousStatus: task.status,
+              newStatus: status,
+              alreadyNotified: [
+                ...(task.createdById !== userId ? [task.createdById] : []),
+                ...(task.status === TaskStatus.IN_REVIEW && task.assigneeId && task.assigneeId !== userId && task.assigneeId !== task.createdById
+                  ? [task.assigneeId] : []),
+              ],
+            },
             occurredAt,
           },
         },

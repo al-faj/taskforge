@@ -1,0 +1,36 @@
+/* TF_DISCUSSIONS_SPLIT_HUB_V1 — scoped, token-aware context panel */
+.tf-project-hub{height:100%;min-height:0;display:flex;flex-direction:column;min-width:0;color:var(--app-text);font-family:Geist,Inter,system-ui,sans-serif;background:color-mix(in srgb,var(--app-bg) 17%,var(--app-surface))}
+.tf-project-hub-header{min-height:66px;display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--app-border);flex:0 0 auto}
+.tf-project-hub-brand{width:37px;height:37px;display:grid;place-items:center;color:#d7c9ff;background:linear-gradient(135deg,#7655b3,#4b3a87);border-radius:11px;font-size:18px;box-shadow:0 5px 16px #0002}
+.tf-project-hub-eyebrow{display:block;font-weight:720;letter-spacing:.15em;font-size:10px;color:var(--app-accent);line-height:1.6}
+.tf-project-hub-header h2{font-size:19px;line-height:1.4;font-weight:670;letter-spacing:-.03em;color:var(--app-text)}
+.tf-project-hub-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px clamp(18px,2.5vw,30px) 28px;display:grid;align-content:start;gap:23px}
+.tf-project-hub-intro{padding:17px 18px;border-radius:12px;background:color-mix(in srgb,var(--app-accent) 7%,var(--app-surface));border:1px solid color-mix(in srgb,var(--app-accent) 18%,var(--app-border))}
+.tf-project-hub-intro strong{display:block;margin-top:7px;font-size:16px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.tf-project-hub-intro p,.tf-project-hub-description{font-size:12.5px;line-height:1.65;color:var(--app-muted);margin-top:7px;overflow-wrap:anywhere}
+.tf-project-hub-section{min-width:0;display:grid;gap:10px}
+.tf-project-hub-section+.tf-project-hub-section{padding-top:21px;border-top:1px solid var(--app-border)}
+.tf-project-hub-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.tf-project-hub-section-title h3{font-size:14px;font-weight:680;letter-spacing:-.015em;color:var(--app-text)}
+.tf-project-hub-count,.tf-project-hub-chip{font-size:10.5px;font-weight:660;color:var(--app-accent);background:color-mix(in srgb,var(--app-accent) 10%,var(--app-surface));border:1px solid color-mix(in srgb,var(--app-accent) 20%,transparent);padding:3px 7px;border-radius:7px}
+.tf-project-hub-task-title{font-size:14px;overflow-wrap:anywhere}
+.tf-project-hub-facts{display:grid;gap:9px;margin-top:4px}
+.tf-project-hub-facts div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--app-text) 6%,transparent)}
+.tf-project-hub-facts dt{color:var(--app-muted)}.tf-project-hub-facts dd{color:var(--app-text);text-transform:capitalize;font-weight:620}
+.tf-project-hub-primary{margin-top:7px;border-radius:9px;padding:10px 12px;cursor:pointer;text-align:center;font-size:12.5px;font-weight:650;color:var(--app-text);border:1px solid color-mix(in srgb,var(--app-accent) 30%,var(--app-border));background:color-mix(in srgb,var(--app-accent) 13%,var(--app-surface))}
+.tf-project-hub-primary:hover{background:color-mix(in srgb,var(--app-accent) 20%,var(--app-surface))}
+.tf-project-hub-pin{border:1px solid var(--app-border);border-radius:11px;padding:12px 14px;background:color-mix(in srgb,var(--app-bg) 8%,var(--app-surface))}
+.tf-project-hub-pin-author{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:11px}
+.tf-project-hub-pin-author strong{font-weight:650}.tf-project-hub-pin-author time{margin-left:auto;color:var(--app-muted);font-size:10px}
+.tf-project-hub-pin p{font-size:13px;line-height:1.65;margin-top:7px;overflow-wrap:anywhere;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.tf-project-hub-shortcut{width:100%;display:flex;align-items:center;gap:11px;text-align:left;min-width:0;padding:10px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--app-text);cursor:pointer}
+.tf-project-hub-shortcut:hover,.tf-project-hub-shortcut.is-active{background:color-mix(in srgb,var(--app-accent) 7%,var(--app-surface));border-color:color-mix(in srgb,var(--app-accent) 17%,var(--app-border))}
+.tf-project-hub-shortcut-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--app-accent) 9%,var(--app-surface));color:var(--app-accent);font-size:15px}
+.tf-project-hub-shortcut>span:nth-child(2){flex:1;min-width:0;display:grid;gap:3px}
+.tf-project-hub-shortcut strong{font-size:12.5px;font-weight:610;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-project-hub-shortcut small{font-size:10.5px;color:var(--app-muted);text-transform:capitalize}
+.tf-project-hub-arrow{color:var(--app-muted)}
+.tf-project-hub-text-action{justify-self:start;cursor:pointer;border:0;background:transparent;color:var(--app-accent);font-weight:650;font-size:12px;padding:6px 0;text-decoration:none}
+.tf-project-hub-text-action:hover{text-decoration:underline}
+.tf-project-hub-muted,.tf-project-hub-note{color:var(--app-muted);font-size:11.5px;line-height:1.65}
+.tf-project-hub :is(button,a):focus-visible{outline:2px solid var(--app-focus);outline-offset:2px}

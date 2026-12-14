@@ -1,3 +1,4 @@
+import { PrismaService } from '../prisma/prisma.service.js';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Module, UseGuards } from '@nestjs/common';
@@ -37,6 +38,17 @@ class InvitationThrottleProbeResolver {
     }),
   ],
   providers: [
+      {
+        provide: PrismaService,
+        useValue: {
+          user: {
+            findUnique: async () => ({
+              authVersion: 0,
+            }),
+          },
+        },
+      },
+
     InvitationThrottleProbeResolver,
     JwtAuthGuard,
     InvitationThrottlerGuard,
@@ -62,7 +74,7 @@ describe('InvitationThrottlerGuard', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   async function token(userId: string): Promise<string> {

@@ -1,7 +1,7 @@
 .dashboard-page {
   --dashboard-card-radius: 14px;
   width: min(100%, 1440px);
-  padding-bottom: 56px;
+  padding-bottom: 32px;
 }
 
 .dashboard-page .dashboard-hero,
@@ -22,7 +22,7 @@
 }
 
 .dashboard-page .dashboard-hero-inner {
-  padding: clamp(24px, 3vw, 36px);
+  padding: clamp(18px, 2.2vw, 26px);
   background: transparent;
   box-shadow: none;
 }
@@ -30,7 +30,7 @@
 .dashboard-page .dashboard-eyebrow {
   color: var(--app-accent);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 550;
   letter-spacing: .025em;
   text-transform: none;
 }
@@ -38,7 +38,7 @@
 .dashboard-page .dashboard-greeting {
   margin-top: 14px;
   color: var(--app-muted);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 450;
 }
 
@@ -51,7 +51,7 @@
   margin-top: 12px;
   max-width: 560px;
   color: var(--app-muted);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.65;
 }
@@ -61,40 +61,41 @@
 }
 
 .dashboard-page .dashboard-actions :is(select, a) {
-  min-height: 44px;
-  font-size: 14px;
+  min-height: 38px;
+  font-size: 13px;
 }
 
 .dashboard-page .dashboard-summary-meta {
-  margin-top: 28px;
-  padding-top: 20px;
+  margin-top: 20px;
+  padding-top: 14px;
   border-color: var(--app-border);
   color: var(--app-muted);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 450;
 }
 
 .dashboard-page .dashboard-section {
-  margin-top: 44px;
+  margin-top: 30px;
 }
 
 .dashboard-page .dashboard-section > div:first-child {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .dashboard-page .dashboard-section h2 {
   color: var(--app-text);
-  font-size: 21px;
+  font-size: 16px;
+  font-weight: 580;
 }
 
 .dashboard-page .dashboard-metric-grid,
 .dashboard-page .dashboard-project-grid {
-  gap: 16px;
+  gap: 12px;
 }
 
 .dashboard-page .dashboard-metric {
   min-width: 0;
-  min-height: 136px;
+  min-height: 112px;
   padding: 0;
   border-radius: var(--dashboard-card-radius);
 }
@@ -106,10 +107,10 @@
 .dashboard-page .dashboard-metric-surface {
   display: flex;
   height: 100%;
-  min-height: 136px;
+  min-height: 112px;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px;
+  padding: 15px;
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 
@@ -122,15 +123,15 @@
 .dashboard-page .dashboard-metric-label {
   color: var(--app-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0;
   line-height: 1.35;
   text-transform: none;
 }
 
 .dashboard-page .dashboard-metric-icon {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -153,42 +154,42 @@
 :root[data-theme='dark'] .dashboard-page .dashboard-tone-danger .dashboard-metric-icon { color: #fda4af; }
 
 .dashboard-page .dashboard-metric-value {
-  margin-top: 18px;
+  margin-top: 12px;
   color: var(--app-text);
-  font-size: clamp(30px, 2.4vw, 36px);
-  font-weight: 650;
+  font-size: clamp(24px, 2.1vw, 30px);
+  font-weight: 580;
   line-height: 1;
   letter-spacing: -.035em;
 }
 
 .dashboard-page .dashboard-progress-grid {
   margin-top: 18px;
-  gap: 16px;
+  gap: 12px;
 }
 
 .dashboard-page .dashboard-progress-card,
 .dashboard-page .dashboard-overdue-card,
 .dashboard-page .dashboard-empty-progress {
-  padding: clamp(22px, 2.5vw, 28px);
+  padding: clamp(16px, 2vw, 20px);
 }
 
 .dashboard-page .dashboard-card-title,
 .dashboard-page .analytics-panel > h3 {
   color: var(--app-text);
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 580;
   letter-spacing: -.02em;
 }
 
 .dashboard-page .dashboard-progress-value {
   color: var(--app-text);
-  font-size: 32px;
-  font-weight: 650;
+  font-size: 27px;
+  font-weight: 580;
 }
 
 .dashboard-page .dashboard-progress-bar,
 .dashboard-page .analytics-progress {
-  height: 8px;
+  height: 6px;
   background: var(--app-surface-hover);
   box-shadow: none;
 }
@@ -199,10 +200,10 @@
 }
 
 .dashboard-page .dashboard-progress-legend {
-  margin-top: 22px;
+  margin-top: 16px;
   gap: 12px 28px;
   color: var(--app-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 450;
 }
 
@@ -212,23 +213,23 @@
 
 .dashboard-page .dashboard-overdue-value {
   color: var(--app-text);
-  font-size: 36px;
-  font-weight: 650;
+  font-size: 29px;
+  font-weight: 580;
 }
 
 .dashboard-page .dashboard-overdue-card > p:nth-last-child(-n + 2) {
   color: var(--app-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.55;
 }
 
 .dashboard-page .analytics-panel {
-  padding: clamp(22px, 2.5vw, 28px);
+  padding: clamp(16px, 2vw, 20px);
 }
 
 .dashboard-page .analytics-panel :is(p, li, span, time, button) {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -241,8 +242,8 @@
 }
 
 .dashboard-page .analytics-stat {
-  min-height: 88px;
-  padding: 14px;
+  min-height: 72px;
+  padding: 12px;
   border-color: var(--app-border);
   background: var(--app-surface-hover);
 }
@@ -255,8 +256,8 @@
 
 .dashboard-page .analytics-stat p:last-child {
   color: var(--app-text);
-  font-size: 28px;
-  font-weight: 650;
+  font-size: 23px;
+  font-weight: 580;
   letter-spacing: -.03em;
 }
 
@@ -270,7 +271,7 @@
 }
 
 .dashboard-page .dashboard-project-surface {
-  padding: 22px;
+  padding: 16px;
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 
@@ -281,7 +282,7 @@
 .dashboard-page .dashboard-project-surface h3 {
   color: var(--app-text);
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 580;
 }
 
 .dashboard-page .dashboard-project-surface h3 + span {
@@ -299,8 +300,8 @@
 }
 
 .dashboard-page .dashboard-project-surface > div:last-child {
-  margin-top: 20px;
-  padding-top: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-color: var(--app-border);
   color: var(--app-muted);
   font-size: 13px;
@@ -313,12 +314,12 @@
 
 @media (max-width: 760px) {
   .dashboard-page { padding-bottom: 36px; }
-  .dashboard-page .dashboard-section { margin-top: 36px; }
-  .dashboard-page .dashboard-hero-inner { padding: 22px; }
+  .dashboard-page .dashboard-section { margin-top: 28px; }
+  .dashboard-page .dashboard-hero-inner { padding: 18px; }
   .dashboard-page .dashboard-actions { margin-top: 2px; }
   .dashboard-page .dashboard-summary-meta { gap: 10px 18px; }
   .dashboard-page .dashboard-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .dashboard-page .dashboard-metric-surface { min-height: 138px; padding: 16px; }
+  .dashboard-page .dashboard-metric-surface { min-height: 108px; padding: 14px; }
   .dashboard-page .dashboard-metric-icon { width: 34px; height: 34px; }
   .dashboard-page .dashboard-project-grid { grid-template-columns: 1fr; }
 }
@@ -332,4 +333,1292 @@
 @media (max-width: 420px) {
   .dashboard-page .dashboard-metric-grid { grid-template-columns: 1fr; }
   .dashboard-page .dashboard-metric-surface { min-height: 124px; }
+}
+
+/* Premium dashboard presentation */
+
+.dashboard-page {
+  --dashboard-card-radius: 12px;
+}
+
+.dashboard-page :is(
+  .dashboard-hero,
+  .dashboard-metric-surface,
+  .dashboard-progress-card,
+  .dashboard-overdue-card,
+  .dashboard-empty-progress,
+  .dashboard-project-surface,
+  .analytics-panel
+) {
+  border-color: var(--app-border);
+}
+
+.dashboard-page .dashboard-hero {
+  background: linear-gradient(
+    135deg,
+    var(--app-surface) 20%,
+    color-mix(
+      in srgb, var(--app-secondary) 5%, var(--app-surface)
+    ) 100%
+  );
+}
+
+.dashboard-page .dashboard-metric-icon {
+  border-radius: 50%;
+}
+
+.dashboard-page .dashboard-tone-success .dashboard-metric-icon {
+  color: var(--app-success);
+  background: color-mix(
+    in srgb, var(--app-success) 12%, var(--app-surface)
+  );
+  border-color: transparent;
+}
+
+.dashboard-page .dashboard-card-title {
+  letter-spacing: -.025em;
+}
+
+.dashboard-page .dashboard-metric-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-page .dashboard-metric-surface {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+/* Refined analytics icon presentation */
+
+.dashboard-page .dashboard-metric-icon {
+  color: var(--icon-blue);
+  background: color-mix(
+    in srgb, var(--icon-blue) 9%, transparent
+  );
+  border-color: transparent;
+}
+
+.dashboard-page .dashboard-tone-accent
+.dashboard-metric-icon {
+  color: var(--icon-violet);
+  background: color-mix(
+    in srgb, var(--icon-violet) 10%, transparent
+  );
+}
+
+.dashboard-page .dashboard-tone-success
+.dashboard-metric-icon {
+  color: var(--icon-green);
+  background: color-mix(
+    in srgb, var(--icon-green) 10%, transparent
+  );
+}
+
+.dashboard-page .dashboard-tone-warning
+.dashboard-metric-icon {
+  color: var(--icon-amber);
+  background: color-mix(
+    in srgb, var(--icon-amber) 10%, transparent
+  );
+}
+
+.dashboard-page .dashboard-tone-danger
+.dashboard-metric-icon {
+  color: var(--icon-rose);
+  background: color-mix(
+    in srgb, var(--icon-rose) 10%, transparent
+  );
+}
+
+/* Geist premium dashboard surfaces */
+
+.dashboard-page :is(
+  .dashboard-hero,
+  .dashboard-metric-surface,
+  .dashboard-progress-card,
+  .dashboard-overdue-card,
+  .dashboard-empty-progress,
+  .dashboard-project-surface,
+  .analytics-panel
+) {
+  background: linear-gradient(
+    155deg,
+    var(--app-elevated),
+    var(--app-surface) 85%
+  );
+
+  border: 1px solid var(--app-card-line);
+  border-radius: 12px;
+  box-shadow: var(--app-card-shadow);
+}
+
+.dashboard-page .dashboard-metric-surface {
+  min-height: 106px;
+  padding: 14px;
+}
+
+.dashboard-page .dashboard-metric-value {
+  font-size: clamp(24px, 2vw, 29px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-page .dashboard-metric-label {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dashboard-page .dashboard-metric-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.dashboard-page .dashboard-card-title,
+.dashboard-page .analytics-panel > h3 {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dashboard-page .analytics-stat {
+  border-radius: 9px;
+  background: var(--app-surface);
+  box-shadow: none;
+}
+
+.dashboard-page .analytics-stat p:last-child {
+  font-weight: 500;
+}
+
+/* Final compact analytics finish START */
+
+.dashboard-page {
+  --dashboard-card-radius: 12px;
+  --dashboard-surface: var(--app-surface);
+  --dashboard-inner: var(--app-elevated);
+
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+
+  font-family: var(--app-font);
+  font-weight: 400;
+  background: transparent;
+}
+
+:root[data-theme='dark'] .dashboard-page {
+  --dashboard-surface: #161d26;
+  --dashboard-inner: #111720;
+  --app-card-line: #2b3440;
+}
+
+/* Consistent premium surfaces */
+
+.dashboard-page :is(
+  .dashboard-hero,
+  .dashboard-metric-surface,
+  .dashboard-progress-card,
+  .dashboard-overdue-card,
+  .dashboard-empty-progress,
+  .dashboard-project-surface,
+  .analytics-panel
+) {
+  background: var(--dashboard-surface);
+  border: 1px solid var(--app-card-line);
+  border-radius: var(--dashboard-card-radius);
+  box-shadow: none;
+}
+
+/* Compact welcome card */
+
+.dashboard-page .dashboard-hero {
+  background: linear-gradient(
+    115deg,
+    color-mix(
+      in srgb,
+      var(--dashboard-surface) 93%,
+      var(--app-secondary)
+    ),
+    var(--dashboard-surface) 65%
+  );
+
+  overflow: hidden;
+}
+
+.dashboard-page .dashboard-hero-inner {
+  padding: 20px 22px;
+  background: transparent;
+}
+
+.dashboard-page .dashboard-eyebrow {
+  color: var(--app-accent-text);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .015em;
+}
+
+.dashboard-page .dashboard-greeting {
+  margin-top: 8px;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dashboard-page h1 {
+  margin-top: 5px;
+  font-size: clamp(25px, 2.2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+
+.dashboard-page .dashboard-description {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+.dashboard-page .dashboard-summary-meta {
+  margin-top: 14px;
+  padding-top: 12px;
+  font-size: 12px;
+  font-weight: 400;
+  border-color: var(--app-border);
+}
+
+.dashboard-page .dashboard-actions :is(select, a) {
+  min-height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 450;
+}
+
+/* Section hierarchy */
+
+.dashboard-page .dashboard-section {
+  margin-top: 24px;
+}
+
+.dashboard-page .dashboard-section h2 {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.dashboard-page .dashboard-section > div:first-child {
+  margin-bottom: 12px;
+}
+
+/* Statistics cards */
+
+.dashboard-page .dashboard-metric-grid {
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+
+  gap: 12px;
+}
+
+.dashboard-page .dashboard-metric {
+  min-height: 104px;
+  min-width: 0;
+  padding: 0;
+}
+
+.dashboard-page .dashboard-metric-surface {
+  min-height: 104px;
+  padding: 14px;
+  border-radius: 11px;
+
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.dashboard-page .dashboard-metric-label {
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.4;
+  color: var(--app-muted);
+}
+
+.dashboard-page .dashboard-metric-value {
+  margin-top: 10px;
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.045em;
+  line-height: 1;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-page .dashboard-metric-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.dashboard-page .dashboard-metric-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Premium progress section */
+
+.dashboard-page .dashboard-progress-grid {
+  margin-top: 14px;
+  gap: 12px;
+}
+
+.dashboard-page :is(
+  .dashboard-progress-card,
+  .dashboard-overdue-card,
+  .dashboard-empty-progress
+) {
+  min-width: 0;
+  padding: 18px;
+}
+
+.dashboard-page .dashboard-card-title {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+
+.dashboard-page .dashboard-progress-value {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-page .dashboard-progress-bar,
+.dashboard-page .analytics-progress {
+  height: 7px;
+  border-radius: 999px;
+
+  background: color-mix(
+    in srgb,
+    var(--app-muted) 12%,
+    transparent
+  );
+
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.dashboard-page .dashboard-progress-bar > div,
+.dashboard-page .analytics-progress > div {
+  box-shadow: none;
+  transition: width 500ms ease;
+}
+
+.dashboard-page .dashboard-progress-legend {
+  margin-top: 14px;
+  gap: 10px 20px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dashboard-page .dashboard-overdue-value {
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-page .dashboard-overdue-card
+> p:nth-last-child(-n + 2) {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Workload and analytics */
+
+.dashboard-page .analytics-panel {
+  padding: 18px;
+}
+
+.dashboard-page .analytics-panel > h3 {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.dashboard-page .analytics-panel h4 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+.dashboard-page .analytics-stat {
+  min-height: 70px;
+  padding: 12px 14px;
+
+  background: var(--dashboard-inner);
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+
+  box-shadow: none;
+}
+
+.dashboard-page .analytics-stat p:first-child {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+
+.dashboard-page .analytics-stat p:last-child {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Project summary cards */
+
+.dashboard-page .dashboard-project-grid {
+  gap: 12px;
+}
+
+.dashboard-page .dashboard-project-surface {
+  padding: 16px;
+
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.dashboard-page .dashboard-project-surface h3 {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.dashboard-page .dashboard-project-surface > p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+/* Subtle desktop hover */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .dashboard-page
+  .dashboard-metric:hover
+  .dashboard-metric-surface,
+
+  .dashboard-page
+  .dashboard-project-card:hover
+  .dashboard-project-surface {
+    transform: translateY(-2px);
+
+    background: color-mix(
+      in srgb,
+      var(--dashboard-surface) 96%,
+      var(--app-secondary)
+    );
+
+    border-color: color-mix(
+      in srgb,
+      var(--app-secondary) 35%,
+      var(--app-border)
+    );
+
+    box-shadow:
+      0 12px 30px -24px rgba(70, 151, 225, .25);
+  }
+}
+
+/* Responsive dashboard */
+
+@media (max-width: 760px) {
+
+  .dashboard-page .dashboard-hero-inner {
+    padding: 18px;
+  }
+
+  .dashboard-page .dashboard-metric-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+  }
+
+  .dashboard-page .dashboard-metric-surface {
+    min-height: 96px;
+    padding: 12px;
+  }
+
+  .dashboard-page .dashboard-metric-value {
+    font-size: 26px;
+  }
+
+  .dashboard-page .dashboard-progress-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-page .analytics-panel {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+
+  .dashboard-page .dashboard-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .dashboard-page
+  .dashboard-metric:hover
+  .dashboard-metric-surface,
+
+  .dashboard-page
+  .dashboard-project-card:hover
+  .dashboard-project-surface {
+    transform: none;
+  }
+
+  .dashboard-page .dashboard-progress-bar > div,
+  .dashboard-page .analytics-progress > div {
+    transition: none;
+  }
+}
+
+/* Final compact analytics finish END */
+
+/* Final dashboard proportions START */
+
+.dashboard-page {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+}
+
+.dashboard-page .dashboard-hero {
+  width: 100%;
+
+  background: linear-gradient(
+    115deg,
+    color-mix(
+      in srgb,
+      var(--dashboard-surface) 91%,
+      var(--app-secondary)
+    ),
+    var(--dashboard-surface) 65%
+  );
+
+  border-top-color: color-mix(
+    in srgb,
+    var(--app-secondary) 20%,
+    var(--app-border)
+  );
+}
+
+.dashboard-page .dashboard-hero-inner {
+  padding: 24px 28px;
+}
+
+.dashboard-page h1 {
+  font-size: clamp(28px, 2.4vw, 32px);
+  font-weight: 500;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+
+.dashboard-page .dashboard-greeting {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dashboard-page .dashboard-description {
+  font-size: 14px;
+  line-height: 1.7;
+
+  color: color-mix(
+    in srgb,
+    var(--app-muted) 80%,
+    var(--app-text)
+  );
+}
+
+.dashboard-page .dashboard-summary-meta {
+  margin-top: 18px;
+  padding-top: 14px;
+}
+
+.dashboard-page .dashboard-progress-card
+.tf-completion-ring {
+  width: 124px;
+}
+
+.dashboard-page .dashboard-progress-card
+.tf-chart-center strong {
+  font-size: 27px;
+}
+
+.dashboard-page .dashboard-progress-card
+.tf-chart-center span {
+  font-size: 11px;
+  max-width: 85px;
+}
+
+@media (max-width: 760px) {
+
+  .dashboard-page .dashboard-hero-inner {
+    padding: 18px;
+  }
+
+  .dashboard-page h1 {
+    font-size: 25px;
+  }
+
+  .dashboard-page .dashboard-progress-card
+  .tf-completion-ring {
+    width: 104px;
+  }
+}
+
+/* Final dashboard proportions END */
+
+/* Dashboard final visual balance START */
+/* Compact progress card */
+
+.dashboard-page .dashboard-progress-card {
+  position: relative;
+  min-width: 0;
+  padding: 20px;
+}
+
+@media (min-width: 1100px) {
+
+  .dashboard-page
+  .dashboard-progress-card:has(.tf-completion-ring) {
+    padding-right: 160px;
+    min-height: 152px;
+  }
+
+  .dashboard-page
+  .dashboard-progress-card .tf-completion-ring {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 124px;
+  }
+
+  .dashboard-page
+  .dashboard-progress-card .dashboard-progress-bar {
+    margin-top: 20px;
+  }
+}
+
+.dashboard-page .dashboard-progress-legend {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.dashboard-page .dashboard-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+}
+
+/* Premium workload statistics */
+
+.dashboard-page .analytics-stat {
+  min-width: 0;
+  min-height: 66px;
+  padding: 12px 14px;
+
+  background: color-mix(
+    in srgb,
+    var(--dashboard-surface) 70%,
+    var(--app-bg)
+  );
+
+  border-radius: 9px;
+  border-color: var(--app-card-line);
+
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
+}
+
+.dashboard-page .analytics-stat p:last-child {
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.dashboard-page .analytics-panel h4 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+/* Compact recent project cards */
+
+.dashboard-page .dashboard-project-surface > p {
+  min-height: 36px;
+}
+
+.dashboard-page .dashboard-project-surface
+> div:last-child {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+/* Subtle hover effects */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .dashboard-page .analytics-stat:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--app-secondary) 30%,
+      var(--app-border)
+    );
+
+    transform: translateY(-2px);
+
+    background: color-mix(
+      in srgb,
+      var(--dashboard-surface) 95%,
+      var(--app-secondary)
+    );
+  }
+}
+
+@media (max-width: 760px) {
+
+  .dashboard-page .dashboard-progress-card {
+    padding: 16px;
+  }
+
+  .dashboard-page .analytics-stat {
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .dashboard-page .analytics-stat {
+    transition: none;
+  }
+
+  .dashboard-page .analytics-stat:hover {
+    transform: none;
+  }
+
+  .dashboard-page .dashboard-project-card:hover {
+    transform: none;
+  }
+}
+/* Dashboard final visual balance END */
+
+/* Dashboard signature finish START */
+/* Welcome surface */
+
+:root[data-theme='dark'] .dashboard-page .dashboard-hero {
+  background:
+    radial-gradient(
+      ellipse at 95% 0%,
+      rgba(89, 124, 177, .10),
+      transparent 70%
+    ),
+    linear-gradient(
+      120deg,
+      #1b2330,
+      var(--dashboard-surface) 78%
+    );
+
+  border-color: var(--app-card-line);
+}
+
+.dashboard-page .dashboard-greeting {
+  color: color-mix(
+    in srgb,
+    var(--app-muted) 80%,
+    var(--app-text)
+  );
+}
+
+/* At a glance */
+
+.dashboard-page .dashboard-section h2 {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.dashboard-page .dashboard-metric-surface {
+  min-height: 104px;
+  padding: 15px;
+}
+
+.dashboard-page .dashboard-metric-label {
+  font-size: 13px;
+  font-weight: 450;
+
+  color: color-mix(
+    in srgb,
+    var(--app-muted) 75%,
+    var(--app-text)
+  );
+}
+
+.dashboard-page .dashboard-metric-value {
+  font-size: 31px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+
+.dashboard-page .dashboard-metric-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.dashboard-page .dashboard-metric-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dashboard-page .dashboard-metric {
+  transition:
+    transform 240ms ease,
+    box-shadow 240ms ease;
+}
+
+/* Progress */
+
+.dashboard-page .dashboard-progress-card {
+  min-height: 152px;
+}
+
+.dashboard-page .dashboard-progress-legend {
+  font-size: 12px;
+  gap: 8px 18px;
+}
+
+.dashboard-page .dashboard-overdue-card {
+  background: var(--dashboard-surface);
+}
+
+/* Workload */
+
+.dashboard-page .analytics-stat {
+  min-height: 68px;
+  position: relative;
+}
+
+.dashboard-page .analytics-stat[data-metric] {
+  --metric-tone: var(--app-muted);
+}
+
+.dashboard-page .analytics-stat[data-metric="Assigned" i] {
+  --metric-tone: var(--icon-blue);
+}
+
+.dashboard-page .analytics-stat:is(
+  [data-metric="Completed" i],
+  [data-metric="On time" i]
+) {
+  --metric-tone: var(--app-success);
+}
+
+.dashboard-page .analytics-stat[data-metric="In progress" i] {
+  --metric-tone: var(--app-accent-text);
+}
+
+.dashboard-page .analytics-stat[data-metric="Overdue" i] {
+  --metric-tone: var(--app-danger);
+}
+
+.dashboard-page .analytics-stat[data-metric="Late" i] {
+  --metric-tone: var(--icon-amber);
+}
+
+.dashboard-page .analytics-stat[data-metric]::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  right: 15px;
+
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+
+  background: var(--metric-tone);
+
+  box-shadow:
+    0 0 0 5px color-mix(
+      in srgb,
+      var(--metric-tone) 10%,
+      transparent
+    );
+
+  pointer-events: none;
+}
+
+.dashboard-page .analytics-stat[data-metric] p:first-child {
+  padding-right: 18px;
+}
+
+/* Premium card movement */
+
+@media (hover: hover)
+and (pointer: fine)
+and (prefers-reduced-motion: no-preference) {
+
+  .dashboard-page .dashboard-metric:hover {
+    transform: translateY(-2px) scale(1.012);
+  }
+
+  .dashboard-page .dashboard-metric:hover
+  .dashboard-metric-surface {
+    transform: none;
+  }
+}
+
+/* Responsive layout */
+
+@media (max-width: 760px) {
+  .dashboard-page .dashboard-metric-value {
+    font-size: 27px;
+  }
+
+  .dashboard-page .dashboard-metric-surface {
+    min-height: 94px;
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-page .dashboard-metric,
+  .dashboard-page .dashboard-metric-surface {
+    transition: none;
+  }
+
+  .dashboard-page .dashboard-metric:hover,
+  .dashboard-page .dashboard-metric:hover
+  .dashboard-metric-surface {
+    transform: none;
+  }
+}
+/* Dark dashboard chart and nested surface consistency */
+:root[data-theme='dark'] .dashboard-page .analytics-stat,
+:root[data-theme='dark'] .dashboard-page :is(
+  .tf-project-chart-card,
+  .tf-project-activity,
+  .tf-workload-row
+) {
+  background: var(--dashboard-inner);
+  border-color: var(--app-card-line);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme='dark'] .dashboard-page .analytics-stat:hover {
+    background: color-mix(in srgb, var(--dashboard-inner) 95%, var(--app-secondary));
+    border-color: color-mix(in srgb, var(--app-card-line) 75%, var(--app-secondary));
+  }
+}
+
+/* Use the same semantic palette as the task distribution donut. */
+:root[data-theme='dark'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-emerald-500 {
+  background-color: var(--chart-done, #58c99d);
+}
+
+:root[data-theme='dark'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-teal-500 {
+  background-color: var(--chart-progress, #79b8f5);
+}
+
+:root[data-theme='dark'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-zinc-600 {
+  background-color: var(--chart-todo, #64748b);
+}
+
+:root[data-theme='dark'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-amber-500 {
+  background-color: var(--chart-review, #e4b66c);
+}
+
+/* Dashboard signature finish END */
+
+/* Keep workspace controls aligned on desktop. */
+@media (min-width: 768px) {
+  .dashboard-page .dashboard-actions { flex-direction: row; align-items: center; flex-wrap: wrap; }
+}
+
+
+/* Dashboard attention summary */
+
+.dashboard-page .dashboard-attention-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.dashboard-page .dashboard-attention-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dashboard-page .dashboard-attention-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+
+    border-bottom: 1px solid var(--app-border);
+
+    color: var(--app-muted);
+    font-size: 12px;
+    font-weight: 450;
+}
+
+.dashboard-page .dashboard-attention-list li:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.dashboard-page .dashboard-attention-label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.dashboard-page .dashboard-attention-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: var(--attention-tone);
+}
+
+.dashboard-page .dashboard-attention-list strong {
+    color: var(--app-text);
+    font-size: 14px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-attention-list [data-attention="overdue"] {
+    --attention-tone: #be123c;
+}
+
+.dashboard-attention-list [data-attention="review"] {
+    --attention-tone: #a16207;
+}
+
+.dashboard-attention-list [data-attention="priority"] {
+    --attention-tone: #c2410c;
+}
+
+.dashboard-attention-list [data-attention="deadline"] {
+    --attention-tone: #2563eb;
+}
+
+:root[data-theme="dark"]
+.dashboard-attention-list [data-attention="overdue"] {
+    --attention-tone: #fda4af;
+}
+
+:root[data-theme="dark"]
+.dashboard-attention-list [data-attention="review"] {
+    --attention-tone: #e4b66c;
+}
+
+:root[data-theme="dark"]
+.dashboard-attention-list [data-attention="priority"] {
+    --attention-tone: #fdba74;
+}
+
+:root[data-theme="dark"]
+.dashboard-attention-list [data-attention="deadline"] {
+    --attention-tone: #93c5fd;
+}
+
+
+/* TaskForge Glacier White — light theme only */
+
+:root[data-theme='light'] .dashboard-page {
+  --dashboard-surface: var(--app-surface);
+  --dashboard-inner: var(--app-elevated);
+}
+
+:root[data-theme='light'] .dashboard-page :is(
+  .dashboard-hero,
+  .dashboard-metric-surface,
+  .dashboard-progress-card,
+  .dashboard-overdue-card,
+  .dashboard-empty-progress,
+  .dashboard-project-surface,
+  .analytics-panel
+) {
+  border-color: var(--app-card-line);
+  box-shadow: var(--app-card-shadow);
+}
+
+:root[data-theme='light'] .dashboard-page .dashboard-hero {
+  background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      rgba(177, 198, 235, .24),
+      transparent 70%
+    ),
+    linear-gradient(115deg, #edf2fb, #ffffff 78%);
+}
+
+:root[data-theme='light'] .dashboard-page :is(
+  .analytics-stat,
+  .tf-project-chart-card,
+  .tf-project-activity,
+  .tf-workload-row
+) {
+  background: var(--dashboard-inner);
+  border-color: var(--app-card-line);
+}
+
+/* Match the existing task distribution donut, including its legend. */
+:root[data-theme='light'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-emerald-500 {
+  background-color: var(--chart-done, #16865e);
+}
+
+:root[data-theme='light'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-teal-500 {
+  background-color: var(--chart-progress, #3679be);
+}
+
+:root[data-theme='light'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-zinc-600 {
+  background-color: var(--chart-todo, #64748b);
+}
+
+:root[data-theme='light'] .dashboard-page
+:is(.dashboard-progress-bar > div, .dashboard-progress-legend li > span:first-child).bg-amber-500 {
+  background-color: var(--chart-review, #a66b19);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme='light'] .dashboard-page .analytics-stat:hover {
+    background: #f0f3fa;
+    border-color: #c8d2e2;
+  }
+  :root[data-theme='light'] .dashboard-page .dashboard-metric:hover .dashboard-metric-surface {
+    border-color: #c8d2e2;
+    box-shadow: 0 6px 18px -12px rgba(35, 51, 79, .26);
+  }
+}
+
+
+/* Final Glacier dashboard polish */
+
+:root[data-theme='light']
+.dashboard-page
+[data-dashboard-metric="Overdue"]
+.dashboard-metric-icon {
+    color: #b64b60;
+    background: #f9e9ed;
+    border-color: transparent;
+}
+
+@media (min-width: 1100px) {
+
+    :root[data-theme='light']
+    .dashboard-page
+    .dashboard-progress-card:has(.tf-completion-ring) {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: stretch;
+        min-height: 164px;
+    }
+
+    :root[data-theme='light']
+    .dashboard-page
+    .dashboard-attention-card {
+        gap: 8px;
+    }
+
+    :root[data-theme='light']
+    .dashboard-page
+    .dashboard-attention-list li {
+        padding-block: 6px;
+    }
+}
+
+/* UI-02: calm KPI hierarchy; retain metric values and chart status colors. */
+:root[data-theme] .app-shell .dashboard-page {
+  --dashboard-surface: var(--app-surface);
+  --dashboard-inner: var(--app-elevated);
+  --app-card-line: var(--app-border);
+  --dashboard-card-radius: 10px;
+}
+:root[data-theme] .app-shell .dashboard-page :is(
+  .dashboard-hero, .dashboard-metric-surface, .dashboard-progress-card,
+  .dashboard-overdue-card, .dashboard-empty-progress, .dashboard-project-surface,
+  .analytics-panel, .dashboard-attention-card
+) {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: none;
+  border-radius: 10px;
+}
+:root[data-theme] .app-shell .dashboard-page :is(.analytics-stat, .tf-project-chart-card, .tf-project-activity, .tf-workload-row) {
+  background: var(--app-elevated);
+  border-color: var(--app-border);
+  box-shadow: none;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page .dashboard-metric-value {
+  font-size: clamp(26px, 2.2vw, 32px);
+  font-weight: 500;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme] .app-shell .app-main .dashboard-page .dashboard-metric-label {
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+:root[data-theme] .app-shell .dashboard-page .dashboard-metric-surface {
+  min-height: 104px;
+  padding: 16px;
+}
+:root[data-theme] .app-shell .dashboard-page :is(.dashboard-metric, .dashboard-project-card):hover {
+  transform: none;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme] .app-shell .dashboard-page .dashboard-project-card:hover .dashboard-project-surface {
+    background: var(--app-surface-hover);
+    border-color: var(--tf-ui-border-hover);
+    box-shadow: none;
+  }
+  :root[data-theme] .app-shell .dashboard-page .dashboard-metric:hover .dashboard-metric-surface {
+    background: var(--app-surface);
+    box-shadow: none;
+  }
 }

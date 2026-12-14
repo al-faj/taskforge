@@ -22,7 +22,18 @@ export function useNotificationStream() {
         const result = await readNotificationStream(controller.signal, (kind) => {
           if (controller.signal.aborted) return
           if (kind === 'changed') setHasUpdate(true)
-          void apolloClient.refetchQueries({ include: ['MyNotifications', 'UnreadCount'] })
+          // Refresh only notification queries that are currently active.
+          void Promise.resolve(apolloClient.refetchQueries({
+            include: 'active',
+            onQueryUpdated: (query) => {
+              if (controller.signal.aborted) return false
+
+              return query.queryName === 'MyNotifications'
+                || query.queryName === 'UnreadCount'
+            },
+          })).catch(() => {
+            // Individual queries retain their own error state.
+          })
         })
         if (controller.signal.aborted) return
         if (result === 'unauthorized') {

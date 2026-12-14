@@ -61,10 +61,17 @@ describe('TokenService', () => {
     };
 
     // Simulate Prisma's interactive transaction for unit tests.
+    const lockUser = vi.fn().mockResolvedValue([
+      { authVersion: 0 },
+    ]);
+
     prisma.$transaction.mockImplementation(
       async (
-        callback: (tx: { refreshToken: typeof refreshToken }) => Promise<unknown>,
-      ) => callback({ refreshToken }),
+        callback: (tx: {
+          refreshToken: typeof refreshToken;
+          $queryRaw: typeof lockUser;
+        }) => Promise<unknown>,
+      ) => callback({ refreshToken, $queryRaw: lockUser }),
     );
 
     const moduleRef = await Test.createTestingModule({
@@ -87,10 +94,11 @@ describe('TokenService', () => {
     it('should sign an access token containing the user ID as sub', async () => {
       jwt.signAsync.mockResolvedValue('signed-access-token');
 
-      const result = await service.signAccessToken('user-1');
+      const result = await service.signAccessToken('user-1', 0);
 
       expect(jwt.signAsync).toHaveBeenCalledWith({
         sub: 'user-1',
+        av: 0,
       });
 
       expect(result).toBe('signed-access-token');
@@ -102,7 +110,7 @@ describe('TokenService', () => {
       );
 
       await expect(
-        service.signAccessToken('user-1'),
+        service.signAccessToken('user-1', 0),
       ).rejects.toThrow('JWT signing failed');
     });
   });
@@ -115,7 +123,7 @@ describe('TokenService', () => {
       config.get.mockReturnValue(7);
       prisma.refreshToken.create.mockResolvedValue({});
 
-      const token = await service.issueRefreshToken('user-1');
+      const token = await service.issueRefreshToken('user-1', 0);
 
       expect(token).toMatch(/^[a-f0-9]{64}$/);
 
@@ -139,7 +147,7 @@ describe('TokenService', () => {
       config.get.mockReturnValue(undefined);
       prisma.refreshToken.create.mockResolvedValue({});
 
-      await service.issueRefreshToken('user-1');
+      await service.issueRefreshToken('user-1', 0);
 
       const createCall = prisma.refreshToken.create.mock.calls[0][0];
 
@@ -158,7 +166,7 @@ describe('TokenService', () => {
       );
 
       await expect(
-        service.issueRefreshToken('user-1'),
+        service.issueRefreshToken('user-1', 0),
       ).rejects.toThrow('Database unavailable');
     });
   });
@@ -345,7 +353,7 @@ describe('TokenService', () => {
       prisma.refreshToken.create.mockResolvedValue({});
 
       const oldToken = 'old-refresh-token';
-      const result = await service.rotateRefreshToken(oldToken);
+      const result = await service.rotateRefreshToken(oldToken, 0);
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
 
@@ -386,7 +394,7 @@ describe('TokenService', () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
       const result =
-        await service.rotateRefreshToken('unknown-token');
+        await service.rotateRefreshToken('unknown-token', 0);
 
       expect(result).toBeNull();
       expect(prisma.refreshToken.deleteMany).not.toHaveBeenCalled();
@@ -403,7 +411,7 @@ describe('TokenService', () => {
       });
 
       const result =
-        await service.rotateRefreshToken('expired-token');
+        await service.rotateRefreshToken('expired-token', 0);
 
       expect(result).toBeNull();
       expect(prisma.refreshToken.deleteMany).not.toHaveBeenCalled();
@@ -420,7 +428,7 @@ describe('TokenService', () => {
       prisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 });
 
       const result =
-        await service.rotateRefreshToken('already-used-token');
+        await service.rotateRefreshToken('already-used-token', 0);
 
       expect(result).toBeNull();
       expect(prisma.refreshToken.create).not.toHaveBeenCalled();
@@ -432,7 +440,7 @@ describe('TokenService', () => {
       );
 
       await expect(
-        service.rotateRefreshToken('valid-token'),
+        service.rotateRefreshToken('valid-token', 0),
       ).rejects.toThrow('Database unavailable');
 
       expect(prisma.refreshToken.deleteMany).not.toHaveBeenCalled();
@@ -450,7 +458,7 @@ describe('TokenService', () => {
       );
 
       await expect(
-        service.rotateRefreshToken('valid-token'),
+        service.rotateRefreshToken('valid-token', 0),
       ).rejects.toThrow('Database unavailable');
 
       expect(prisma.refreshToken.create).not.toHaveBeenCalled();
@@ -469,7 +477,7 @@ describe('TokenService', () => {
       );
 
       await expect(
-        service.rotateRefreshToken('valid-token'),
+        service.rotateRefreshToken('valid-token', 0),
       ).rejects.toThrow('Token storage failed');
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);

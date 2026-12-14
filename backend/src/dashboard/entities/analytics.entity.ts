@@ -49,6 +49,7 @@ export class RecentProjectActivity {
   @Field(() => ID) taskId!: string;
   @Field() type!: string;
   @Field(() => String, { nullable: true }) actorName!: string | null;
+  @Field(() => ID, { nullable: true }) actorId?: string | null;
   @Field(() => Date) createdAt!: Date;
 }
 

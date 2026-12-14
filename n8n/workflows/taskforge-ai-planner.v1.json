@@ -1,0 +1,261 @@
+{
+  "name": "TaskForge AI Planner v1",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "taskforge-ai",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1b0b7ff0-2c81-4a61-9384-1a79fe5a1001",
+      "name": "TaskForge Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -900,
+        0
+      ],
+      "webhookId": "d95568b7-456e-46c4-ae11-2fcd2d2e0603"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ai-verifier:3001/internal/ai-planning/verify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": false,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "2c0b7ff0-2c81-4a61-9384-1a79fe5a1002",
+      "name": "Verify Dispatch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const verified = $json;\nif (verified.authorized !== true || !Number.isSafeInteger(verified.dispatchBy) || Date.now() > verified.dispatchBy) {\n  throw new Error('Dispatch authorization expired');\n}\nconst input = verified.input;\nconst schema = {schemaVersion:1,tasks:[{ref:'stable-lowercase-id',title:'string',description:null,priority:'LOW|MEDIUM|HIGH|URGENT',dueDate:null,checklist:[{content:'string'}],subtasks:[{ref:'stable-lowercase-id',title:'string',description:null,priority:'LOW|MEDIUM|HIGH|URGENT',dueDate:null,checklist:[{content:'string'}]}]}],dependencies:[{taskRef:'string',blockingTaskRef:'string'}]};\nconst checklistItemSchema = {type:'object',additionalProperties:false,properties:{content:{type:'string'}},required:['content']};\nconst baseTaskProperties = {ref:{type:'string',description:'Unique stable alphanumeric identifier; hyphens and underscores are allowed.'},title:{type:'string'},description:{type:['string','null']},priority:{type:'string',enum:['LOW','MEDIUM','HIGH','URGENT']},dueDate:{type:['string','null'],description:'Use null unless requirements provide an exact date; otherwise use ISO UTC with millisecond precision.'},checklist:{type:'array',items:checklistItemSchema}};\nconst subtaskSchema = {type:'object',additionalProperties:false,properties:baseTaskProperties,required:Object.keys(baseTaskProperties)};\nconst rootTaskProperties = {...baseTaskProperties,subtasks:{type:'array',items:subtaskSchema}};\nconst rootTaskSchema = {type:'object',additionalProperties:false,properties:rootTaskProperties,required:Object.keys(rootTaskProperties)};\nconst dependencySchema = {type:'object',additionalProperties:false,properties:{taskRef:{type:'string'},blockingTaskRef:{type:'string'}},required:['taskRef','blockingTaskRef']};\nconst responseJsonSchema = {type:'object',additionalProperties:false,properties:{schemaVersion:{type:'integer',enum:[1]},tasks:{type:'array',minItems:1,items:rootTaskSchema},dependencies:{type:'array',items:dependencySchema}},required:['schemaVersion','tasks','dependencies']};\nconst prompt = ['Return only strict JSON matching this schema:', JSON.stringify(schema), 'Action:', input.action, 'Requirements:', input.requirements, 'Instruction:', input.instruction ?? 'none', 'Existing plan:', JSON.stringify(input.baseDocument), 'Every object must contain exactly the shown keys and no additional fields. Task titles must contain 1 to 200 characters. Descriptions must be null or contain 1 to 5000 characters. Checklist content must contain 1 to 500 characters. References must contain 1 to 64 characters, start with an ASCII letter or digit, and contain only ASCII letters, digits, hyphens or underscores. Never use duplicate task references, duplicate dependencies or self-dependencies. Prefer concise and actionable plans. Use non-empty strings. Use unique stable refs for root tasks and subtasks. Maximum 10 roots, 5 subtasks per root, 20 subtasks total, 10 checklist items per task, 60 checklist items total and 20 dependencies. Use null for dueDate unless requirements provide an exact date; otherwise use an ISO UTC timestamp with millisecond precision. Dependencies must be acyclic and refer to root task refs. For ADD preserve every existing task and dependency byte-for-byte and add at least one root task.'].join('\\n');\nreturn [{json:{dispatchBy:verified.dispatchBy,request:{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseJsonSchema,temperature:0.2,maxOutputTokens:32000}}}}];"
+      },
+      "id": "3d0b7ff0-2c81-4a61-9384-1a79fe5a1003",
+      "name": "Build Gemini Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -450,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (Date.now() > $json.dispatchBy) throw new Error('Dispatch authorization expired');\nreturn $input.all();"
+      },
+      "id": "4e0b7ff0-2c81-4a61-9384-1a79fe5a1004",
+      "name": "Enforce Dispatch Deadline",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": false,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "5f0b7ff0-2c81-4a61-9384-1a79fe5a1005",
+      "name": "Generate Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        20,
+        0
+      ],
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\nconst text = response?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (typeof text !== 'string') throw new Error('Gemini response missing JSON document');\nlet document;\ntry { document = JSON.parse(text); } catch { throw new Error('Gemini returned invalid JSON'); }\nconst usage = response.usageMetadata ?? {};\nconst inputTokens = usage.promptTokenCount;\nconst outputTokens = usage.candidatesTokenCount;\nif (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || !Number.isSafeInteger(outputTokens) || outputTokens < 0) throw new Error('Gemini response missing token usage');\nreturn [{json:{document,model:'gemini-3.5-flash-lite',inputTokens,outputTokens}}];"
+      },
+      "id": "6a0b7ff0-2c81-4a61-9384-1a79fe5a1006",
+      "name": "Validate Provider Envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "7b0b7ff0-2c81-4a61-9384-1a79fe5a1007",
+      "name": "Return Plan",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        500,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "TaskForge Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Dispatch": {
+      "main": [
+        [
+          {
+            "node": "Build Gemini Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Gemini Request": {
+      "main": [
+        [
+          {
+            "node": "Enforce Dispatch Deadline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Dispatch Deadline": {
+      "main": [
+        [
+          {
+            "node": "Generate Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Plan": {
+      "main": [
+        [
+          {
+            "node": "Validate Provider Envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Provider Envelope": {
+      "main": [
+        [
+          {
+            "node": "Return Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 45
+  },
+  "versionId": "88f49b3b-ab61-4e5b-8d90-41fd2801a89b",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

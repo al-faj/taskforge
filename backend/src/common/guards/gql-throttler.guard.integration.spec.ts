@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Module } from '@nestjs/common';
+import { Controller, Get, Module } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -22,6 +22,14 @@ class ThrottlerProbeResolver {
   }
 }
 
+@Controller('throttle-probe')
+class ThrottlerProbeController {
+  @Get()
+  ping() {
+    return { ok: true };
+  }
+}
+
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -33,6 +41,7 @@ class ThrottlerProbeResolver {
       context: ({ req }: { req: unknown }) => ({ req }),
     }),
   ],
+  controllers: [ThrottlerProbeController],
   providers: [
     ThrottlerProbeResolver,
     { provide: APP_GUARD, useClass: GqlThrottlerGuard },
@@ -105,6 +114,22 @@ describe('GqlThrottlerGuard integration', () => {
     const differentClient = await sendPing('203.0.113.20');
     expect(differentClient.body.data?.ping).toBe('pong');
     expect(differentClient.body.errors).toBeUndefined();
+  });
+
+  it('returns HTTP 429 for throttled REST requests', async () => {
+    const endpoint = new URL('/throttle-probe', url).toString();
+
+    const request = () => fetch(endpoint, {
+      headers: {
+        'x-forwarded-for': '203.0.113.50',
+      },
+    });
+
+    for (const expectedStatus of [200, 200, 429]) {
+      const response = await request();
+      expect(response.status).toBe(expectedStatus);
+      await response.arrayBuffer();
+    }
   });
 
   it('rejects GraphQL batched requests (array body)', async () => {

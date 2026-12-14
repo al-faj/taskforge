@@ -4,12 +4,23 @@
     "resolvePackageJsonExports": false,
     "ignoreDeprecations": "6.0",
     "paths": {
-      "@prisma/client": ["./node_modules/@prisma/client/.prisma/client"]
+      "@prisma/client": [
+        "./node_modules/@prisma/client/.prisma/client"
+      ]
     },
-    "module": "node10",
-    "moduleResolution": "node10",
-    "rootDir": "./src"
+    "module": "node16",
+    "moduleResolution": "node16",
+    "rootDir": "./src",
+    "declaration": false,
+    "declarationMap": false
   },
-  "include": ["src"],
-  "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "node_modules",
+    "test",
+    "dist",
+    "**/*spec.ts"
+  ]
 }

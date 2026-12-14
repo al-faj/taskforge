@@ -7,7 +7,7 @@ import Inbox from './Inbox'
 
 const organizations = gql`query MyOrganizations { myOrganizations { id name slug } }`
 const notifications = gql`query MyNotifications($input: NotificationsPaginationInput!) {
-  myNotifications(input: $input) { items { id organizationId taskId type message readAt createdAt } nextCursor hasMore }
+  myNotifications(input: $input) { items { id organizationId taskId projectId generalMessageId announcementId type message readAt createdAt } nextCursor hasMore }
 }`
 const unread = gql`query UnreadCount($organizationId: String!) { unreadNotificationCount(organizationId: $organizationId) }`
 
@@ -16,8 +16,8 @@ describe('Inbox notification states', () => {
     const mocks = [
       { request: { query: organizations }, result: { data: { myOrganizations: [{ id: 'org-1', name: 'First', slug: 'first' }] } } },
       { request: { query: notifications, variables: { input: { organizationId: 'org-1', first: 15 } } }, result: { data: { myNotifications: { items: [
-        { id: 'one', organizationId: 'org-1', taskId: 'task-1', type: 'TASK_ASSIGNED', message: 'New assignment', readAt: null, createdAt: '2026-11-20T00:00:00Z' },
-        { id: 'two', organizationId: 'org-1', taskId: 'task-2', type: 'TASK_COMMENTED', message: 'Past comment', readAt: '2026-11-20T01:00:00Z', createdAt: '2026-11-20T00:00:00Z' },
+        { id: 'one', organizationId: 'org-1', taskId: 'task-1', projectId: null, generalMessageId: null, announcementId: null, type: 'TASK_ASSIGNED', message: 'New assignment', readAt: null, createdAt: '2026-11-20T00:00:00Z' },
+        { id: 'two', organizationId: 'org-1', taskId: 'task-2', projectId: null, generalMessageId: null, announcementId: null, type: 'TASK_COMMENTED', message: 'Past comment', readAt: '2026-11-20T01:00:00Z', createdAt: '2026-11-20T00:00:00Z' },
       ], nextCursor: null, hasMore: false } } } },
       { request: { query: unread, variables: { organizationId: 'org-1' } }, result: { data: { unreadNotificationCount: 1 } } },
     ]

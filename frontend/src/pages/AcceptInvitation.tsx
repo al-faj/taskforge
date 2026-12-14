@@ -85,9 +85,7 @@ export default function AcceptInvitation() {
       <section className="w-full max-w-lg">
         <Link to="/dashboard" className="mb-8 flex items-center gap-3">
           <Logo className="size-[68px] shrink-0" />
-          <span className="text-2xl font-bold tracking-tight text-white">
-            TaskForge
-          </span>
+          <span className="text-2xl font-bold tracking-tight text-white tf-brand-wordmark">Task<span className="tf-brand-forge">Forge</span></span>
         </Link>
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-7 shadow-2xl sm:p-9">

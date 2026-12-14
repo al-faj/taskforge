@@ -21,11 +21,31 @@ export class ProjectsService {
     private readonly cache: CacheService,
   ) {}
 
-  private async getRole(userId: string, organizationId: string): Promise<Role> {
-    const member = await this.prisma.organizationMember.findFirst({
-      where: { userId, organizationId },
-      select: { role: true },
-    });
+  private async runWrite<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(fn, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Concurrent update detected, please retry');
+      }
+      throw error;
+    }
+  }
+
+  private async getRole(userId: string, organizationId: string, tx?: Prisma.TransactionClient): Promise<Role> {
+    // Hold the membership row against demotion/removal until the write commits.
+    const member = tx
+      ? (await tx.$queryRaw<{ role: Role }[]>`
+          SELECT "role" FROM "OrganizationMember"
+          WHERE "userId" = ${userId} AND "organizationId" = ${organizationId}
+          FOR SHARE
+        `)[0]
+      : await this.prisma.organizationMember.findFirst({
+          where: { userId, organizationId },
+          select: { role: true },
+        });
 
     if (!member) {
       throw new ForbiddenException('You are not a member of this organization');
@@ -34,8 +54,8 @@ export class ProjectsService {
     return member.role;
   }
 
-  private async assertAdmin(userId: string, organizationId: string) {
-    const role = await this.getRole(userId, organizationId);
+  private async assertAdmin(userId: string, organizationId: string, tx: Prisma.TransactionClient) {
+    const role = await this.getRole(userId, organizationId, tx);
 
     if (role !== Role.ADMIN) {
       throw new ForbiddenException('Only organization admins can manage projects');
@@ -47,27 +67,40 @@ export class ProjectsService {
     organizationId: string,
     projectId: string,
     role: Role,
+    tx?: Prisma.TransactionClient,
   ): Promise<void> {
     if (role === Role.ADMIN) {
       return;
     }
 
-    const membership = await this.prisma.projectMember.findFirst({
-      where: {
-        projectId,
-        userId,
-        organizationId,
-      },
-      select: { id: true },
-    });
+    const membership = tx
+      ? (await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "ProjectMember"
+          WHERE "projectId" = ${projectId} AND "userId" = ${userId}
+            AND "organizationId" = ${organizationId}
+          FOR SHARE
+        `)[0]
+      : await this.prisma.projectMember.findFirst({
+          where: { projectId, userId, organizationId },
+          select: { id: true },
+        });
 
     if (!membership) {
       throw new ForbiddenException('You must be a project member to access this project');
     }
   }
 
-  private async findScoped(organizationId: string, projectId: string) {
-    const project = await this.prisma.project.findFirst({
+  private async findScoped(organizationId: string, projectId: string, tx?: Prisma.TransactionClient) {
+    // Serialize project management writes, including archive and team changes.
+    if (tx) {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Project"
+        WHERE "id" = ${projectId} AND "organizationId" = ${organizationId}
+        FOR UPDATE
+      `;
+      if (locked.length !== 1) throw new NotFoundException('Project not found');
+    }
+    const project = await (tx ?? this.prisma).project.findFirst({
       where: { id: projectId, organizationId },
     });
 
@@ -106,19 +139,18 @@ export class ProjectsService {
   }
 
   async create(userId: string, input: CreateProjectInput) {
-    await this.assertAdmin(userId, input.organizationId);
-
-    const project = await this.prisma.project.create({
-      data: {
-        organizationId: input.organizationId,
-        name: this.cleanName(input.name),
-        description: this.cleanDescription(input.description),
-        createdById: userId,
-      },
+    const project = await this.runWrite(async (tx) => {
+      await this.assertAdmin(userId, input.organizationId, tx);
+      return tx.project.create({
+        data: {
+          organizationId: input.organizationId,
+          name: this.cleanName(input.name),
+          description: this.cleanDescription(input.description),
+          createdById: userId,
+        },
+      });
     });
-
     await this.invalidateOrganizationProjects(input.organizationId);
-
     return project;
   }
 
@@ -168,8 +200,37 @@ export class ProjectsService {
 
     const cached = await this.cache.getJson<ProjectList>(cacheKey);
 
-    if (cached !== null) {
-      return cached;
+    if (Array.isArray(cached)) {
+      // JSON serialization converts Prisma Date objects into strings.
+      // Restore their runtime types before GraphQL serialization.
+      const parseDate = (value: unknown): Date | null => {
+        if (!(value instanceof Date) && typeof value !== 'string') {
+          return null;
+        }
+
+        const date = value instanceof Date ? value : new Date(value);
+
+        return Number.isFinite(date.getTime()) ? date : null;
+      };
+
+      const hydrated = cached.map((project) => {
+        if (!project || project.organizationId !== organizationId) {
+          return null;
+        }
+
+        const createdAt = parseDate(project.createdAt);
+        const updatedAt = parseDate(project.updatedAt);
+
+        if (!createdAt || !updatedAt) return null;
+
+        return { ...project, createdAt, updatedAt };
+      });
+
+      if (hydrated.every((project) => project !== null)) {
+        return hydrated;
+      }
+
+      // Invalid cache entries must fall back to the database.
     }
 
     const projects = await this.prisma.project.findMany({
@@ -195,65 +256,42 @@ export class ProjectsService {
 
   async update(userId: string, input: UpdateProjectInput) {
     const { organizationId, projectId } = input;
-    const role = await this.getRole(userId, organizationId);
-
-    if (role === Role.EMPLOYEE) {
-      throw new ForbiddenException('Insufficient role');
-    }
-
-    const data: Prisma.ProjectUpdateInput = {};
-
-    if (input.name !== undefined) {
-      data.name = this.cleanName(input.name);
-    }
-
-    if (input.description !== undefined) {
-      data.description = this.cleanDescription(input.description);
-    }
-
-    if (Object.keys(data).length === 0) {
-      throw new BadRequestException('Nothing to update');
-    }
-
-    const project = await this.findScoped(organizationId, projectId);
-    await this.assertProjectAccess(userId, organizationId, projectId, role);
-
-    if (project.status === ProjectStatus.ARCHIVED) {
-      throw new BadRequestException('Archived projects cannot be updated');
-    }
-
-    const updatedProject = await this.prisma.project.update({
-      where: { id_organizationId: { id: projectId, organizationId } },
-      data,
+    const updated = await this.runWrite(async (tx) => {
+      const role = await this.getRole(userId, organizationId, tx);
+      if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
+      const data: Prisma.ProjectUpdateInput = {};
+      if (input.name !== undefined) data.name = this.cleanName(input.name);
+      if (input.description !== undefined) data.description = this.cleanDescription(input.description);
+      if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
+      const project = await this.findScoped(organizationId, projectId, tx);
+      await this.assertProjectAccess(userId, organizationId, projectId, role, tx);
+      if (project.status === ProjectStatus.ARCHIVED) {
+        throw new BadRequestException('Archived projects cannot be updated');
+      }
+      return tx.project.update({
+        where: { id_organizationId: { id: projectId, organizationId } },
+        data,
+      });
     });
-
     await this.invalidateOrganizationProjects(organizationId);
-
-    return updatedProject;
+    return updated;
   }
 
   async archive(userId: string, organizationId: string, projectId: string) {
-    const role = await this.getRole(userId, organizationId);
-
-    if (role === Role.EMPLOYEE) {
-      throw new ForbiddenException('Insufficient role');
-    }
-
-    const project = await this.findScoped(organizationId, projectId);
-    await this.assertProjectAccess(userId, organizationId, projectId, role);
-
-    if (project.status === ProjectStatus.ARCHIVED) {
-      return project;
-    }
-
-    const archivedProject = await this.prisma.project.update({
-      where: { id_organizationId: { id: projectId, organizationId } },
-      data: { status: ProjectStatus.ARCHIVED },
+    const result = await this.runWrite(async (tx) => {
+      const role = await this.getRole(userId, organizationId, tx);
+      if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
+      const project = await this.findScoped(organizationId, projectId, tx);
+      await this.assertProjectAccess(userId, organizationId, projectId, role, tx);
+      if (project.status === ProjectStatus.ARCHIVED) return { project, changed: false };
+      const archived = await tx.project.update({
+        where: { id_organizationId: { id: projectId, organizationId } },
+        data: { status: ProjectStatus.ARCHIVED },
+      });
+      return { project: archived, changed: true };
     });
-
-    await this.invalidateOrganizationProjects(organizationId);
-
-    return archivedProject;
+    if (result.changed) await this.invalidateOrganizationProjects(organizationId);
+    return result.project;
   }
 
   async listMembers(
@@ -289,64 +327,73 @@ export class ProjectsService {
     projectId: string,
     targetUserId: string,
   ) {
-    const role = await this.getRole(callerId, organizationId);
-    if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
+    return this.runWrite(async (tx) => {
+      const role = await this.getRole(callerId, organizationId, tx);
+      if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
 
-    const project = await this.findScoped(organizationId, projectId);
-    await this.assertProjectAccess(callerId, organizationId, projectId, role);
-    if (project.status === ProjectStatus.ARCHIVED) {
-      throw new BadRequestException('Archived projects cannot be updated');
-    }
+      const project = await this.findScoped(organizationId, projectId, tx);
+      await this.assertProjectAccess(callerId, organizationId, projectId, role, tx);
+      if (project.status === ProjectStatus.ARCHIVED) {
+        throw new BadRequestException('Archived projects cannot be updated');
+      }
 
-    const orgMember = await this.prisma.organizationMember.findUnique({
-      where: {
-        userId_organizationId: {
+      const targetRows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "OrganizationMember"
+        WHERE "userId" = ${targetUserId} AND "organizationId" = ${organizationId}
+        FOR SHARE
+      `;
+      if (targetRows.length !== 1) throw new NotFoundException('Member not found');
+
+      const orgMember = await tx.organizationMember.findUnique({
+        where: {
+          userId_organizationId: {
+            userId: targetUserId,
+            organizationId,
+          },
+        },
+        include: { user: true },
+      });
+
+      if (!orgMember) {
+        throw new NotFoundException('Member not found');
+      }
+      if (role === Role.MANAGER && orgMember.role !== Role.EMPLOYEE) {
+        throw new ForbiddenException('Managers can add or remove only employees from project teams');
+      }
+
+      const existing = await tx.projectMember.findUnique({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: targetUserId,
+          },
+        },
+      });
+
+      if (existing) {
+        throw new ConflictException('This user is already a member');
+      }
+
+      const created = await tx.projectMember.create({
+        data: {
+          projectId,
           userId: targetUserId,
           organizationId,
         },
-      },
-      include: { user: true },
-    });
-
-    if (!orgMember) {
-      throw new NotFoundException('Member not found');
-    }
-    if (role === Role.MANAGER && orgMember.role !== Role.EMPLOYEE) {
-      throw new ForbiddenException('Managers can add or remove only employees from project teams');
-    }
-
-    const existing = await this.prisma.projectMember.findUnique({
-      where: {
-        projectId_userId: {
-          projectId,
-          userId: targetUserId,
-        },
-      },
-    });
-
-    if (existing) {
-      throw new ConflictException('This user is already a member');
-    }
-
-    const created = await this.prisma.projectMember.create({
-      data: {
-        projectId,
-        userId: targetUserId,
-        organizationId,
-      },
-      include: {
-        orgMember: {
-          include: {
-            user: true,
+        include: {
+          orgMember: {
+            include: {
+              user: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    return {
-      ...created,
-      user: created.orgMember.user,
-    };
+      return {
+        ...created,
+        user: created.orgMember.user,
+      };
+    });
   }
 
   async removeMember(
@@ -355,48 +402,56 @@ export class ProjectsService {
     projectId: string,
     targetUserId: string,
   ): Promise<boolean> {
-    const role = await this.getRole(callerId, organizationId);
-    if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
+    return this.runWrite(async (tx) => {
+      const role = await this.getRole(callerId, organizationId, tx);
+      if (role === Role.EMPLOYEE) throw new ForbiddenException('Insufficient role');
 
-    const project = await this.findScoped(organizationId, projectId);
-    await this.assertProjectAccess(callerId, organizationId, projectId, role);
-    if (project.status === ProjectStatus.ARCHIVED) {
-      throw new BadRequestException('Archived projects cannot be updated');
-    }
-
-    const existing = await this.prisma.projectMember.findUnique({
-      where: {
-        projectId_userId: {
-          projectId,
-          userId: targetUserId,
-        },
-      },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('Member not found');
-    }
-    if (role === Role.MANAGER) {
-      const target = await this.prisma.organizationMember.findUnique({
-        where: { userId_organizationId: { userId: targetUserId, organizationId } },
-        select: { role: true },
-      });
-      if (target?.role !== Role.EMPLOYEE) {
-        throw new ForbiddenException('Managers can add or remove only employees from project teams');
+      const project = await this.findScoped(organizationId, projectId, tx);
+      await this.assertProjectAccess(callerId, organizationId, projectId, role, tx);
+      if (project.status === ProjectStatus.ARCHIVED) {
+        throw new BadRequestException('Archived projects cannot be updated');
       }
-    }
 
-    const assignedTasks = await this.prisma.task.count({
-      where: { projectId, organizationId, assigneeId: targetUserId },
+      const existing = await tx.projectMember.findUnique({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: targetUserId,
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Member not found');
+      }
+      if (role === Role.MANAGER) {
+        const targetRows = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "OrganizationMember"
+          WHERE "userId" = ${targetUserId} AND "organizationId" = ${organizationId}
+          FOR SHARE
+        `;
+        if (targetRows.length !== 1) throw new ForbiddenException('Managers can add or remove only employees from project teams');
+        const target = await tx.organizationMember.findUnique({
+          where: { userId_organizationId: { userId: targetUserId, organizationId } },
+          select: { role: true },
+        });
+        if (target?.role !== Role.EMPLOYEE) {
+          throw new ForbiddenException('Managers can add or remove only employees from project teams');
+        }
+      }
+
+      const assignedTasks = await tx.task.count({
+        where: { projectId, organizationId, assigneeId: targetUserId },
+      });
+      if (assignedTasks > 0) {
+        throw new ConflictException('Reassign tasks before removing this project member');
+      }
+
+      await tx.projectMember.delete({
+        where: { projectId_userId: { projectId, userId: targetUserId } },
+      });
+
+      return true;
     });
-    if (assignedTasks > 0) {
-      throw new ConflictException('Reassign tasks before removing this project member');
-    }
-
-    await this.prisma.projectMember.delete({
-      where: { projectId_userId: { projectId, userId: targetUserId } },
-    });
-
-    return true;
   }
 }

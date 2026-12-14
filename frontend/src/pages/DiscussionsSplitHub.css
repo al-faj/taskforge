@@ -1,0 +1,41 @@
+/* TF_DISCUSSIONS_SPLIT_HUB_V1 — resizeable conversation and context split */
+.tf-discussions-page .tf-discussions-view-controls{display:flex;align-items:center;gap:7px;align-self:end;flex-wrap:wrap}
+.tf-discussions-page .tf-discussions-view-controls button{cursor:pointer;min-height:39px;border:1px solid var(--app-border);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;color:var(--app-text);background:var(--app-surface);white-space:nowrap}
+.tf-discussions-page .tf-discussions-view-controls button:hover,.tf-discussions-page .tf-discussions-view-controls button[aria-pressed="true"]{border-color:color-mix(in srgb,var(--app-accent) 45%,var(--app-border));background:color-mix(in srgb,var(--app-accent) 11%,var(--app-surface))}
+.tf-discussions-page .tf-discussions-view-controls :is(button):focus-visible{outline:2px solid var(--app-focus);outline-offset:2px}
+.tf-discussions-page .tf-discussions-hub-region{min-width:0;min-height:0;overflow:hidden;height:100%;background:var(--app-surface);border-left:1px solid var(--app-border)}
+.tf-discussions-page .tf-discussions-hub-region > .tf-forge-panel{height:100%;min-height:0;max-height:none}
+.tf-discussions-page .tf-discussions-splitter{display:none;min-width:10px;background:color-mix(in srgb,var(--app-bg) 18%,var(--app-surface));position:relative;cursor:col-resize;touch-action:none;z-index:1}
+.tf-discussions-page .tf-discussions-splitter::after{content:"";position:absolute;left:3px;top:42%;height:16%;width:4px;border-radius:12px;background:color-mix(in srgb,var(--app-text) 21%,transparent);transition:background .14s}
+.tf-discussions-page .tf-discussions-splitter:hover::after,.tf-discussions-page .tf-discussions-splitter:focus-visible::after{background:var(--app-accent)}
+.tf-discussions-page .tf-discussions-splitter:focus-visible{outline:2px solid var(--app-focus);outline-offset:-2px}
+@media (min-width:1200px){
+  html body .tf-discussions-page .tf-discussions-shell,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai,
+  html body .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general){display:grid!important;grid-template-columns:220px minmax(0,var(--tf-chat-track,52fr)) 10px minmax(0,var(--tf-hub-track,48fr))!important}
+  .tf-discussions-page .tf-discussions-splitter{display:block}
+  .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat:has(> .tf-discussions-main > .tf-general){grid-template-columns:220px minmax(0,1fr)!important}
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-splitter,
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-hub-region{display:none!important}
+}
+@media (min-width:721px) and (max-width:1199px){
+  html body .tf-discussions-page .tf-discussions-shell,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai,
+  html body .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general){display:grid!important;grid-template-columns:205px minmax(0,1fr)!important;grid-template-rows:minmax(500px,1fr) auto!important;height:auto!important;min-height:600px!important}
+  .tf-discussions-page .tf-discussions-channels{grid-column:1;grid-row:1}
+  .tf-discussions-page .tf-discussions-main{grid-column:2;grid-row:1;height:100%;min-height:500px}
+  .tf-discussions-page .tf-discussions-splitter{display:none!important}
+  .tf-discussions-page .tf-discussions-hub-region{grid-column:1/-1;grid-row:2;height:min(52dvh,560px);min-height:340px;border-left:0;border-top:1px solid var(--app-border)}
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-hub-region{display:none!important}
+}
+@media (max-width:720px){
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors{gap:8px}
+  .tf-discussions-page .tf-discussions-view-controls{width:100%;justify-content:flex-end}
+  .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general){display:flex!important;flex-direction:column!important}
+  .tf-discussions-page .tf-discussions-shell{display:flex!important;flex-direction:column!important;min-height:0!important;height:auto!important;overflow:visible!important}
+  .tf-discussions-page .tf-discussions-splitter{display:none!important}
+  .tf-discussions-page .tf-discussions-hub-region{height:min(58dvh,580px);min-height:320px;border-left:0;border-top:1px solid var(--app-border)}
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-hub-region{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){.tf-discussions-page .tf-discussions-splitter::after{transition:none}}

@@ -3,6 +3,7 @@ import { Args, ID, Mutation, Resolver } from '@nestjs/graphql';
 import { MemberManagementService } from './member-management.service.js';
 import { OrganizationMember } from './entities/organization-member.entity.js';
 import { UpdateMemberRoleInput } from './dto/update-member-role.input.js';
+import { UpdateMemberDesignationInput } from './dto/update-member-designation.input.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { UUID_ARGUMENT_PIPE } from '../common/validation/input-validation.js';
@@ -18,6 +19,15 @@ export class MemberManagementResolver {
     @Args('input') input: UpdateMemberRoleInput,
   ) {
     return this.memberManagement.updateRole(user.id, input);
+  }
+
+  @Mutation(() => OrganizationMember)
+  @UseGuards(JwtAuthGuard)
+  updateMemberDesignation(
+    @CurrentUser() user: { id: string },
+    @Args('input') input: UpdateMemberDesignationInput,
+  ) {
+    return this.memberManagement.updateDesignation(user.id, input);
   }
 
   @Mutation(() => Boolean)

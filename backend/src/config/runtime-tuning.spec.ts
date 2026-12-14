@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 describe('runtime tuning', () => {
@@ -89,6 +90,31 @@ describe('deployment runtime profiles', () => {
     vi.stubEnv('OUTBOX_POLL_INTERVAL_MS', '20000');
 
     expect(runtimeTuning.outboxPollIntervalMs).toBe(20000);
+  });
+
+  it.each([
+    { combined: 'false', drainDelay: 5, stalledInterval: 30_000 },
+    { combined: 'true', drainDelay: 180, stalledInterval: 60_000 },
+  ])('applies the runtime profile to both email workers (combined=$combined)', async ({
+    combined,
+    drainDelay,
+    stalledInterval,
+  }) => {
+    vi.stubEnv('TASKFORGE_COMBINED', combined);
+    vi.stubEnv('WORKER_DRAIN_DELAY_SECONDS', undefined);
+    const { PasswordRecoveryProcessor } =
+      await import('../auth/password-recovery.processor.js');
+    const { EmailVerificationProcessor } =
+      await import('../email-verification/email-verification.processor.js');
+
+    for (const processor of [PasswordRecoveryProcessor, EmailVerificationProcessor]) {
+      expect(Reflect.getMetadata('bullmq:worker_metadata', processor)).toMatchObject({
+        concurrency: 2,
+        drainDelay,
+        stalledInterval,
+        limiter: { max: 20, duration: 60_000 },
+      });
+    }
   });
 
   it('rejects invalid runtime limits by using safe defaults', async () => {

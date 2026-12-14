@@ -42,7 +42,7 @@ function setup(role: Role | null = Role.ADMIN) {
     },
   };
   const notifications = { createForRecipient: vi.fn() };
-  const service = new TasksService(prisma as unknown as PrismaService, notifications as unknown as NotificationsService, {} as never);
+  const service = new TasksService(prisma as unknown as PrismaService, notifications as unknown as NotificationsService);
   return { service, prisma, tx, parent, child };
 }
 

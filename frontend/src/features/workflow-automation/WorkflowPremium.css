@@ -1,0 +1,400 @@
+/* TaskForge workflow automation */
+
+.tf-workflow {
+  --wf-card: var(--app-surface);
+  --wf-inner: var(--app-elevated, var(--app-bg));
+  --wf-line: var(--app-border);
+  --wf-amber: #805b0a;
+  --wf-danger: #9f1239;
+
+  min-width: 0;
+  color: var(--app-text);
+  font-family: var(--app-font, inherit);
+}
+
+:root[data-theme="dark"] .tf-workflow {
+  --wf-card: #151c25;
+  --wf-inner: #121820;
+  --wf-line: rgba(135, 170, 210, .15);
+  --wf-amber: #fcd588;
+  --wf-danger: #fda4af;
+}
+
+/* Viewport-safe modal */
+
+:root[data-theme] [data-tf-workflow-overlay="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow: hidden !important;
+}
+
+:root[data-theme] [data-tf-workflow-modal="true"] {
+  --wf-close: #9f1239;
+
+  display: flex !important;
+  flex-direction: column;
+  width: 100%;
+  max-width: 880px;
+  max-height: calc(100dvh - 32px) !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  overflow: hidden !important;
+}
+
+:root[data-theme="dark"] [data-tf-workflow-modal="true"] {
+  --wf-close: #fda4af;
+  background: #151c25;
+  border-color: rgba(135, 170, 210, .16);
+}
+
+:root[data-theme]
+[data-tf-workflow-modal="true"] > div:first-child {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+[data-tf-workflow-modal="true"] > div:first-child h2 {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme]
+[data-tf-workflow-modal="true"] > .tf-workflow {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Minimal close control */
+
+:root[data-theme]
+[data-tf-workflow-modal="true"] button[data-tf-close="true"] {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--wf-close) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  cursor: pointer;
+}
+
+[data-tf-workflow-modal="true"]
+button[data-tf-close="true"] svg {
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-tf-workflow-modal="true"]
+  button[data-tf-close="true"]:hover svg {
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+}
+
+/* Heading */
+
+.tf-workflow > header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--wf-line);
+}
+
+:root[data-theme] .tf-workflow > header > p:first-child {
+  color: var(--app-accent-text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .06em;
+}
+
+.tf-workflow > header h2 {
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.tf-workflow > header > p:last-child {
+  color: var(--app-muted);
+  opacity: 1;
+  line-height: 1.7;
+}
+
+/* Statistics */
+
+:root[data-theme] .tf-workflow-stats > div {
+  background: var(--wf-inner);
+  border: 1px solid var(--wf-line);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.tf-workflow-stats > div > p:first-child {
+  color: var(--app-muted);
+  opacity: 1;
+  font-size: 12px;
+}
+
+:root[data-theme]
+.tf-workflow-stats > div > p:last-child {
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme]
+.tf-workflow-stats > div:first-child > p:last-child {
+  color: var(--app-success);
+}
+
+/* Rule cards */
+
+.tf-workflow-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.tf-workflow-rules > * {
+  margin-block: 0 !important;
+}
+
+.tf-workflow-rules > h3 {
+  grid-column: 1 / -1;
+  font-weight: 500;
+  font-size: 17px;
+}
+
+:root[data-theme] .tf-workflow-rules > article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--wf-inner);
+  border: 1px solid var(--wf-line);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.tf-workflow-rules article h4 {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.tf-workflow-rules article > p {
+  flex: 1;
+  color: var(--app-muted);
+  opacity: 1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+:root[data-theme]
+.tf-workflow-rules [data-tf-workflow-state="active"] {
+  border-color: color-mix(
+    in srgb, var(--app-success) 30%, var(--wf-line)
+  );
+}
+
+/* Rule and execution status badges */
+
+:root[data-theme]
+.tf-workflow [data-tf-workflow-state] > div:first-child > span,
+:root[data-theme]
+.tf-workflow [data-tf-workflow-outcome] > div:first-child > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: var(--app-surface-hover);
+  color: var(--app-muted);
+  border-radius: 6px;
+  opacity: 1;
+  font-size: 11px;
+}
+
+.tf-workflow [data-tf-workflow-state] > div:first-child > span::before,
+.tf-workflow [data-tf-workflow-outcome] > div:first-child > span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+:root[data-theme]
+.tf-workflow [data-tf-workflow-state="active"] > div:first-child > span,
+:root[data-theme]
+.tf-workflow [data-tf-workflow-outcome="NOTIFIED"] > div:first-child > span {
+  color: var(--app-success);
+  background: color-mix(
+    in srgb, var(--app-success) 10%, transparent
+  );
+}
+
+:root[data-theme]
+.tf-workflow [data-tf-workflow-state="disabled"] > div:first-child > span,
+:root[data-theme]
+.tf-workflow [data-tf-workflow-outcome="SKIPPED"] > div:first-child > span {
+  color: var(--wf-amber);
+  background: color-mix(
+    in srgb, var(--wf-amber) 10%, transparent
+  );
+}
+
+:root[data-theme]
+.tf-workflow [data-tf-workflow-outcome="REUSED_NOTIFICATION"] > div:first-child > span {
+  color: var(--app-accent-text);
+  background: var(--app-accent-surface);
+}
+
+/* Button feedback */
+
+:root[data-theme] .tf-workflow button {
+  border: 1px solid var(--wf-line);
+  background: var(--wf-inner);
+  color: var(--app-text);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  animation: none !important;
+  transform: none !important;
+  transition: filter 180ms ease, background-color 180ms ease;
+}
+
+:root[data-theme]
+.tf-workflow button[data-tf-workflow-action="primary"] {
+  background: var(--app-primary-gradient) !important;
+  color: var(--app-on-accent) !important;
+  border-color: transparent !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme]
+.tf-workflow button[data-tf-workflow-action="disable"] {
+  color: var(--wf-amber);
+  border-color: color-mix(
+    in srgb, var(--wf-amber) 25%, var(--wf-line)
+  );
+}
+
+.tf-workflow button:not(:disabled) {
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"]
+  .tf-workflow button:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+
+  :root[data-theme="light"]
+  .tf-workflow button:not(:disabled):hover {
+    filter: brightness(.96);
+  }
+}
+
+:root[data-theme] .tf-workflow button:not(:disabled):active {
+  filter: brightness(.90);
+}
+
+:root[data-theme] .tf-workflow button:disabled {
+  background: var(--app-surface-hover) !important;
+  color: var(--app-muted) !important;
+  border-color: var(--wf-line) !important;
+  opacity: 1 !important;
+  filter: none !important;
+  cursor: not-allowed !important;
+}
+
+/* Execution history */
+
+:root[data-theme] .tf-workflow-history {
+  background: var(--wf-card);
+  border: 1px solid var(--wf-line);
+  border-radius: 11px;
+}
+
+:root[data-theme] .tf-workflow-history article {
+  background: var(--wf-inner);
+  border: 1px solid var(--wf-line);
+  border-radius: 9px;
+}
+
+.tf-workflow-history article p {
+  color: var(--app-muted);
+  opacity: 1;
+  line-height: 1.6;
+}
+
+.tf-workflow-history > p:not([role]) {
+  padding: 24px;
+  text-align: center;
+  color: var(--app-muted);
+  opacity: 1;
+  border: 1px dashed var(--wf-line);
+  border-radius: 8px;
+}
+
+/* Error states */
+
+:root[data-theme] .tf-workflow [role="alert"] {
+  padding: 12px 14px;
+  color: var(--wf-danger);
+  background: color-mix(
+    in srgb, var(--wf-danger) 5%, var(--wf-inner)
+  );
+  border: 1px solid color-mix(
+    in srgb, var(--wf-danger) 25%, var(--wf-line)
+  );
+  border-radius: 8px;
+}
+
+.tf-workflow button:focus-visible,
+[data-tf-workflow-modal="true"] button:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+
+@media (min-width: 760px) {
+  .tf-workflow-rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  :root[data-theme]
+  [data-tf-workflow-modal="true"] > .tf-workflow {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-workflow button,
+  [data-tf-workflow-modal="true"] button svg {
+    transition: none !important;
+    transform: none !important;
+  }
+}

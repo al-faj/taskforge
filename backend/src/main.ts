@@ -1,3 +1,4 @@
+import { configureGitHubWebhookBodyParser } from './github-integration/github-webhook-http.js';
 import { NestFactory } from '@nestjs/core';
 import { SafeValidationPipe } from './common/graphql/safe-validation.js';
 import { ConfigService } from '@nestjs/config';
@@ -29,11 +30,11 @@ async function bootstrap() {
     message: 'Application container created',
   });
 
-  // Limit incoming request body size to 1 MB.
+  const config = app.get(ConfigService);
+  // Limit other incoming request bodies to 1 MB.
+  configureGitHubWebhookBodyParser(app);
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-  const config = app.get(ConfigService);
 
   const isProd = config.get<string>('NODE_ENV') === 'production';
 
@@ -61,7 +62,7 @@ async function bootstrap() {
   app.enableCors({
     origin: origins,
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-request-id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-request-id', 'x-attachment-metadata'],
     exposedHeaders: ['x-request-id'],
     credentials: false,
   });
@@ -69,7 +70,9 @@ async function bootstrap() {
   app.useGlobalPipes(new SafeValidationPipe({ whitelist: true }));
 
   const port = config.get<number>('PORT', 3000);
-  const host = '0.0.0.0';
+  const host = process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'
+    ? '127.0.0.1'
+    : '0.0.0.0';
 
   logger.log({
     event: 'api.startup.listening',

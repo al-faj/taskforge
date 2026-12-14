@@ -123,7 +123,7 @@ export async function terminateAfterStartupFailure(options: {
   logger: StartupLogger;
   exit?: ExitProcess;
   cleanupTimeoutMs?: number;
-  processName?: 'api' | 'worker';
+  processName?: 'api' | 'worker' | 'ai-verifier';
 }): Promise<void> {
   const {
     app,

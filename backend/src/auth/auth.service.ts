@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -116,8 +117,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const accessToken = await this.tokenService.signAccessToken(user.id);
-    const refreshToken = await this.tokenService.issueRefreshToken(user.id);
+    if (user.emailVerificationRequired && !user.emailVerifiedAt) {
+      throw new ForbiddenException('Email verification required');
+    }
+
+    const accessToken = await this.tokenService.signAccessToken(user.id, user.authVersion);
+    const refreshToken = await this.tokenService.issueRefreshToken(user.id, user.authVersion);
 
     return { accessToken, refreshToken, user };
   }
@@ -137,11 +142,15 @@ export class AuthService {
     }
 
     // Complete fallible user lookup and JWT signing before token rotation.
-    const accessToken = await this.tokenService.signAccessToken(user.id);
+    if (user.emailVerificationRequired && !user.emailVerifiedAt) {
+      throw new ForbiddenException('Email verification required');
+    }
+
+    const accessToken = await this.tokenService.signAccessToken(user.id, user.authVersion);
 
     // Atomic one-time-use check: concurrent replays must fail.
     const rotation =
-      await this.tokenService.rotateRefreshToken(refreshToken);
+      await this.tokenService.rotateRefreshToken(refreshToken, user.authVersion);
 
     if (!rotation) {
       throw new UnauthorizedException('Invalid or expired refresh token');

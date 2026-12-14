@@ -10,6 +10,7 @@ import {
   ChevronDownIcon,
   ListIcon,
 } from '../components/icons'
+import { notificationDestination } from './inbox-destination'
 
 const MY_ORGANIZATIONS = gql`
   query MyOrganizations {
@@ -28,6 +29,9 @@ const MY_NOTIFICATIONS = gql`
         id
         organizationId
         taskId
+        projectId
+        generalMessageId
+        announcementId
         type
         message
         readAt
@@ -65,11 +69,18 @@ type NotificationType =
   | 'TASK_STATUS_CHANGED'
   | 'TASK_COMMENTED'
   | 'TASK_DEADLINE_REMINDER'
+  | 'WORKFLOW_AUTOMATION'
+  | 'PROJECT_GENERAL_MENTION'
+  | 'PROJECT_GENERAL_REPLY'
+  | 'PROJECT_ANNOUNCEMENT'
 
 type Notification = {
   id: string
   organizationId: string
-  taskId: string
+  taskId: string | null
+  projectId: string | null
+  generalMessageId: string | null
+  announcementId: string | null
   type: NotificationType
   message: string
   readAt: string | null
@@ -119,6 +130,22 @@ const TYPE_CONFIG: Record<
   TASK_DEADLINE_REMINDER: {
     label: 'Reminder',
     badgeCls: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
+  },
+  WORKFLOW_AUTOMATION: {
+    label: 'Workflow automation',
+    badgeCls: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
+  },
+  PROJECT_GENERAL_MENTION: {
+    label: 'Mention',
+    badgeCls: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+  },
+  PROJECT_GENERAL_REPLY: {
+    label: 'Reply',
+    badgeCls: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+  },
+  PROJECT_ANNOUNCEMENT: {
+    label: 'Announcement',
+    badgeCls: 'border-fuchsia-500/20 bg-fuchsia-500/10 text-fuchsia-300',
   },
 }
 
@@ -254,7 +281,7 @@ export default function Inbox() {
   }
 
   return (
-    <div className="modern-workspace-page inbox-page space-y-8">
+    <div data-tf-inbox="page content" className="modern-workspace-page inbox-page space-y-8">
       {/* Header */}
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -262,7 +289,7 @@ export default function Inbox() {
             Activity & Updates
           </p>
           <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-[32px] font-light tracking-tight text-white">
+            <h1 data-tf-inbox="heading" className="text-[32px] font-light tracking-tight text-white">
               Inbox
             </h1>
             {unreadCount > 0 && (
@@ -320,7 +347,7 @@ export default function Inbox() {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-white/[0.06]">
+      <div data-tf-inbox="tabs" className="flex border-b border-white/[0.06]">
         <button
           type="button"
           onClick={() => setFilter('ALL')}
@@ -358,7 +385,7 @@ export default function Inbox() {
           <p className="text-sm text-rose-300">{notifError.message}</p>
         </div>
       ) : notifications.length === 0 ? (
-        <div className="rounded-3xl border border-white/[0.06] bg-[#0a0a0a] py-20 text-center">
+        <div data-tf-inbox="empty" className="rounded-3xl border border-white/[0.06] bg-[#0a0a0a] py-20 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-white/5 bg-white/[0.02] text-zinc-600">
             <BellIcon className="h-6 w-6" />
           </div>
@@ -379,6 +406,7 @@ export default function Inbox() {
               badgeCls: 'border-zinc-500/20 bg-zinc-500/10 text-zinc-400',
             }
             const isUnread = !item.readAt
+            const destination = notificationDestination(item)
 
             return (
               <div
@@ -414,11 +442,11 @@ export default function Inbox() {
 
                 <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
                   <Link
-                    to="/tasks"
+                    to={destination.to}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-[11.5px] font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
                   >
                     <ListIcon className="h-3.5 w-3.5" />
-                    View task
+                    {destination.label}
                   </Link>
 
                   {isUnread && (

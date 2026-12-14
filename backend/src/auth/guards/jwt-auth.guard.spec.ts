@@ -19,11 +19,19 @@ describe('JwtAuthGuard', () => {
   const verifyAsync = vi.fn();
   const jwt = { verifyAsync } as unknown as JwtService;
 
+  const prisma = {
+    user: { findUnique: vi.fn() },
+  };
+
   let guard: JwtAuthGuard;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    guard = new JwtAuthGuard(jwt);
+    prisma.user.findUnique.mockResolvedValue({
+      authVersion: 0,
+    });
+
+    guard = new JwtAuthGuard(jwt, prisma as never);
   });
 
   it('allows a valid Bearer token and attaches the user to the request', async () => {
@@ -39,6 +47,74 @@ describe('JwtAuthGuard', () => {
     expect(verifyAsync).toHaveBeenCalledWith('valid-token', {
       algorithms: ['HS256'],
     });
+  });
+
+
+  it('rejects an access token issued before password reset', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1', av: 0 });
+
+    prisma.user.findUnique.mockResolvedValue({
+      authVersion: 1,
+    });
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer stale-token' },
+    }))).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('accepts an access token with the current authentication version', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1', av: 1 });
+
+    prisma.user.findUnique.mockResolvedValue({
+      authVersion: 1,
+    });
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer current-token' },
+    }))).resolves.toBe(true);
+  });
+
+  it('rejects legacy access tokens after password reset', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1' });
+
+    prisma.user.findUnique.mockResolvedValue({
+      authVersion: 1,
+    });
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer legacy-token' },
+    }))).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects malformed authentication versions', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1', av: '0' });
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer invalid-version' },
+    }))).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects tokens belonging to deleted users', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1', av: 0 });
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer deleted-user' },
+    }))).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('fails closed if authentication version lookup fails', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'u1', av: 0 });
+
+    prisma.user.findUnique.mockRejectedValue(
+      new Error('Synthetic database error'),
+    );
+
+    await expect(guard.canActivate(makeContext({
+      headers: { authorization: 'Bearer valid-token' },
+    }))).rejects.toThrow('Invalid or expired access token');
   });
 
   it('rejects when the authorization header is missing', async () => {

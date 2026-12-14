@@ -1,3 +1,4 @@
+import GitHubTaskReference from '../features/github/GitHubTaskReference'
 import { useApolloClient, useQuery } from '@apollo/client/react'
 import type { DocumentNode } from 'graphql'
 import { useEffect, useRef, useState } from 'react'
@@ -9,6 +10,8 @@ import {
   UPDATE_CHECKLIST_ITEM, UPDATE_SUBTASK,
 } from './task-details.graphql'
 import { TASK_PROGRESS } from './analytics.graphql'
+import { DirectoryAvatar } from '../components/DirectoryAvatar'
+import type { AvatarDirectory } from '../components/avatar-directory'
 import { ProgressBar } from './AnalyticsPanels'
 import { validateOptionalText, validateRequiredText } from '../utils/validation'
 
@@ -20,7 +23,7 @@ type Task = {
   assigneeId: string | null; dueDate: string | null; parentId?: string | null
 }
 type ChecklistItem = { id: string; content: string; completed: boolean; position: number }
-type Activity = { id: string; actorName: string | null; type: string; details: string; createdAt: string }
+type Activity = { id: string; actorId?: string | null; actorName: string | null; type: string; details: string; createdAt: string }
 
 const statusLabels: Record<Status, string> = {
   TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'In review', DONE: 'Done',
@@ -70,7 +73,7 @@ function activityDetails(value: string) {
   return ''
 }
 
-function ActivityTimeline({ organizationId, taskId, refreshKey }: { organizationId: string; taskId: string; refreshKey: number }) {
+function ActivityTimeline({ organizationId, taskId, refreshKey, avatarDirectory }: { organizationId: string; taskId: string; refreshKey: number; avatarDirectory?: AvatarDirectory }) {
   const [moreLoading, setMoreLoading] = useState(false)
   const [moreError, setMoreError] = useState('')
   const { data, loading, error, fetchMore, refetch } = useQuery<{
@@ -107,15 +110,15 @@ function ActivityTimeline({ organizationId, taskId, refreshKey }: { organization
     finally { setMoreLoading(false) }
   }
   return (
-    <section aria-label="Activity history" className="space-y-3">
-      <h3 className="text-base font-medium text-white">Activity history</h3>
+    <section data-tf-detail-section="activity" aria-label="Activity history" className="space-y-3">
+      <h3 data-tf-detail-heading="activity" className="text-base font-medium text-white">Activity history</h3>
       {loading && !page && <p role="status" className="text-sm text-zinc-500">Loading activity…</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{message(error)}</p>}
       {!loading && !error && page?.items.length === 0 && <p className="text-sm text-zinc-500">No activity yet.</p>}
       <ol className="space-y-3 border-l border-white/10 pl-4">
         {page?.items.map((entry) => (
           <li key={entry.id} className="relative text-sm text-zinc-300 before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-teal-500">
-            <span className="font-medium text-zinc-100">{entry.actorName ?? 'Former team member'}</span>{' '}
+            <span className="font-medium text-zinc-100"><DirectoryAvatar directory={!loading && !error ? avatarDirectory : undefined} userId={entry.actorId} name={entry.actorName ?? 'Former team member'} showName /></span>{' '}
             {activityLabels[entry.type] ?? 'updated the task'}
             <time dateTime={entry.createdAt} className="ml-2 text-xs text-zinc-500">{new Date(entry.createdAt).toLocaleString()}</time>
             {activityDetails(entry.details) && <p className="mt-1 break-words text-xs text-zinc-500">{activityDetails(entry.details)}</p>}
@@ -130,9 +133,10 @@ function ActivityTimeline({ organizationId, taskId, refreshKey }: { organization
   )
 }
 
-export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleAssigneeIds = [], assigneesReady = true, onClose, onTaskChanged }: {
+export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleAssigneeIds = [], assigneesReady = true, avatarDirectory, onClose, onTaskChanged }: {
   task: Task; organizationId: string; role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | undefined
   userId: string | undefined; eligibleAssigneeIds?: string[]; assigneesReady?: boolean
+  avatarDirectory?: AvatarDirectory
   onClose: () => void; onTaskChanged: () => void
 }) {
   const client = useApolloClient()
@@ -228,15 +232,21 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
-      <section role="dialog" aria-modal="true" aria-label={`Details for ${task.title}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-8">
+    <div data-tf-modal-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
+      <section data-tf-modal="details" role="dialog" aria-modal="true" aria-label={`Details for ${task.title}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-8">
         <header className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
           <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">Task details</p><h2 className="mt-2 break-words text-xl text-white">{task.title}</h2></div>
-          <button type="button" onClick={onClose} className={buttonClass}>Close</button>
+          <button data-tf-close="true" type="button" onClick={onClose} aria-label="Close" title="Close" className={buttonClass}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+            <span className="sr-only">Close</span>
+          </button>
         </header>
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-teal-500/20 bg-teal-500/10 p-3 text-sm text-teal-200">{notice}</p>}
-        <div className="mt-6 space-y-9">
+        <div className="mt-6 space-y-5">
+          {task.assigneeId && <div className="text-xs text-zinc-400"><DirectoryAvatar directory={avatarDirectory} userId={task.assigneeId} name="Assigned" showName /></div>}
           <section aria-label="Task progress" className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
             <div className="flex justify-between text-sm text-zinc-300"><h3>Task progress</h3><span>{taskProgress.data?.taskProgress.percent ?? 0}%</span></div>
             <ProgressBar percent={taskProgress.data?.taskProgress.percent ?? 0} label="Task progress" />
@@ -244,10 +254,10 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
             {taskProgress.error && <p role="alert" className="text-xs text-rose-300">Could not load progress. <button type="button" onClick={() => void taskProgress.refetch()} className="underline">Retry</button></p>}
             {taskProgress.data && <p className="text-xs text-zinc-500">Checklist {taskProgress.data.taskProgress.checklistPercent}% · Subtasks {taskProgress.data.taskProgress.subtasksCompleted}/{taskProgress.data.taskProgress.subtasksTotal} complete ({taskProgress.data.taskProgress.subtaskPercent}%)</p>}
           </section>
-          {!task.parentId && <section aria-label="Subtasks" className="space-y-4">
+          {!task.parentId && <section data-tf-detail-section="subtasks" aria-label="Subtasks" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h3 className="text-base font-medium text-white">Subtasks</h3><p className="mt-1 text-xs text-zinc-500">Break this task into trackable work.</p></div>
-              {canManage && !showSubtaskForm && <button type="button" onClick={() => { setShowSubtaskForm(true); setError(''); setNotice('') }} className={primaryButtonClass}>+ Add Subtask</button>}
+              <div><h3 data-tf-detail-heading="subtasks" className="text-base font-medium text-white">Subtasks</h3><p className="mt-1 text-xs text-zinc-500">Break this task into trackable work.</p></div>
+              {canManage && !showSubtaskForm && <button type="button" onClick={() => { setShowSubtaskForm(true); setError(''); setNotice('') }} data-tf-detail-primary="true" className={primaryButtonClass}>+ Add Subtask</button>}
             </div>
             {subtasks.loading && !subtasks.data && <p role="status" className="text-sm text-zinc-500">Loading subtasks…</p>}
             {subtasks.error && <p role="alert" className="text-sm text-rose-300">{message(subtasks.error)} <button type="button" onClick={() => void subtasks.refetch()} className="underline">Retry</button></p>}
@@ -265,6 +275,7 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
                   <input aria-label="Subtask due date" type="date" value={editDueDate} onChange={(event) => setEditDueDate(event.target.value)} className={inputClass} />
                   <div className="flex gap-2"><button disabled={Boolean(busy)} className={buttonClass}>Save subtask</button><button type="button" onClick={() => setEditSubtaskId('')} className={buttonClass}>Cancel</button></div>
                 </form>}
+                {child.assigneeId && <div className="mt-2 text-xs text-zinc-400"><DirectoryAvatar directory={!subtasks.loading && !subtasks.error ? avatarDirectory : undefined} userId={child.assigneeId} name="Assigned" showName /></div>}
                 <div className="mt-3 flex flex-wrap gap-3">
                   {(canManage || (role === 'EMPLOYEE' && child.assigneeId === userId && child.status !== 'IN_REVIEW')) && nextStatuses[child.status].length > 0 && <select aria-label={`Status for ${child.title}`} defaultValue="" disabled={Boolean(busy)} onChange={(event) => { const status = event.target.value as Status; if (nextStatuses[child.status].includes(status)) void execute('status', CHANGE_SUBTASK_STATUS, { input: { organizationId, taskId: child.id, status } }, 'subtasks') }} className={inputClass}><option value="">Change status…</option>{nextStatuses[child.status].map((status) => <option key={status} value={status}>{child.status === 'IN_REVIEW' ? status === 'DONE' ? 'Approve' : 'Request changes' : statusLabels[status]}</option>)}</select>}
                   {canManage && <select aria-label={`Assignee for ${child.title}`} value={child.assigneeId ?? ''} disabled={Boolean(busy) || members.loading || Boolean(members.error) || !assigneesReady} onChange={(event) => void execute('assign', ASSIGN_SUBTASK, { input: { organizationId, taskId: child.id, assigneeId: event.target.value || null } }, 'subtasks')} className={inputClass}><option value="">Unassigned</option>{members.data?.projectMembers.map(({ user }) => user && (role === 'ADMIN' || eligibleIds.has(user.id)) && <option key={user.id} value={user.id}>{user.name}</option>)}</select>}
@@ -272,15 +283,15 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
                 <button type="button" onClick={() => setHistorySubtaskId((value) => value === child.id ? '' : child.id)} className={`mt-3 ${buttonClass}`}>
                   {historySubtaskId === child.id ? 'Hide history' : 'View history'}
                 </button>
-                {historySubtaskId === child.id && <div className="mt-4 border-t border-white/10 pt-4"><ActivityTimeline key={child.id} organizationId={organizationId} taskId={child.id} refreshKey={activityRefresh} /></div>}
+                {historySubtaskId === child.id && <div className="mt-4 border-t border-white/10 pt-4"><ActivityTimeline key={child.id} organizationId={organizationId} taskId={child.id} refreshKey={activityRefresh} avatarDirectory={avatarDirectory} /></div>}
               </article>
             ))}</div>
             {members.error && canManage && <p role="alert" className="text-sm text-rose-300">Could not load project assignees: {message(members.error)}</p>}
-            {canManage && showSubtaskForm && <form aria-label="Add Subtask form" onSubmit={(event) => { event.preventDefault(); const title = newSubtaskTitle.trim(); const result = validateRequiredText(title, 'Subtask title', 200); if (!result.valid) { setError(result.message); return } void execute('createSubtask', CREATE_SUBTASK, { input: { organizationId, projectId: task.projectId, parentId: task.id, title } }, 'subtasks').then((saved) => { if (saved) { setNewSubtaskTitle(''); setShowSubtaskForm(false) } }) }} className="rounded-xl border border-teal-500/20 bg-teal-500/[0.04] p-3"><label htmlFor="new-subtask-title" className="mb-2 block text-xs font-medium text-zinc-300">Subtask title</label><div className="flex flex-col gap-2 sm:flex-row"><input id="new-subtask-title" aria-label="New subtask title" autoFocus value={newSubtaskTitle} maxLength={200} onChange={(event) => setNewSubtaskTitle(event.target.value)} placeholder="What needs to be done?" className={inputClass} /><button disabled={Boolean(busy) || !newSubtaskTitle.trim()} className={primaryButtonClass}>{busy === 'createSubtask' ? 'Adding…' : 'Add Subtask'}</button><button type="button" disabled={Boolean(busy)} onClick={() => { setShowSubtaskForm(false); setNewSubtaskTitle('') }} className={buttonClass}>Cancel</button></div></form>}
+            {canManage && showSubtaskForm && <form aria-label="Add Subtask form" onSubmit={(event) => { event.preventDefault(); const title = newSubtaskTitle.trim(); const result = validateRequiredText(title, 'Subtask title', 200); if (!result.valid) { setError(result.message); return } void execute('createSubtask', CREATE_SUBTASK, { input: { organizationId, projectId: task.projectId, parentId: task.id, title } }, 'subtasks').then((saved) => { if (saved) { setNewSubtaskTitle(''); setShowSubtaskForm(false) } }) }} className="rounded-xl border border-teal-500/20 bg-teal-500/[0.04] p-3"><label htmlFor="new-subtask-title" className="mb-2 block text-xs font-medium text-zinc-300">Subtask title</label><div className="flex flex-col gap-2 sm:flex-row"><input id="new-subtask-title" aria-label="New subtask title" autoFocus value={newSubtaskTitle} maxLength={200} onChange={(event) => setNewSubtaskTitle(event.target.value)} placeholder="What needs to be done?" className={inputClass} /><button disabled={Boolean(busy) || !newSubtaskTitle.trim()} data-tf-detail-primary="true" className={primaryButtonClass}>{busy === 'createSubtask' ? 'Adding…' : 'Add Subtask'}</button><button type="button" disabled={Boolean(busy)} onClick={() => { setShowSubtaskForm(false); setNewSubtaskTitle('') }} className={buttonClass}>Cancel</button></div></form>}
           </section>}
 
-          <section aria-label="Checklist" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-medium text-white">Checklist</h3><p className="mt-1 text-xs text-zinc-500">Define the acceptance steps for this task.</p></div><div className="flex items-center gap-3"><span className="text-xs text-zinc-400">{completed}/{total} complete · {progress}%</span>{canManage && !showChecklistForm && <button type="button" onClick={() => { setShowChecklistForm(true); setError(''); setNotice('') }} className={primaryButtonClass}>+ Add Checklist Item</button>}</div></div>
+          <section data-tf-detail-section="checklist" aria-label="Checklist" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 data-tf-detail-heading="checklist" className="text-base font-medium text-white">Checklist</h3><p className="mt-1 text-xs text-zinc-500">Define the acceptance steps for this task.</p></div><div className="flex items-center gap-3"><span className="text-xs text-zinc-400">{completed}/{total} complete · {progress}%</span>{canManage && !showChecklistForm && <button type="button" onClick={() => { setShowChecklistForm(true); setError(''); setNotice('') }} data-tf-detail-primary="true" className={primaryButtonClass}>+ Add Checklist Item</button>}</div></div>
             <div role="progressbar" aria-label="Checklist progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-teal-500 transition-all" style={{ width: `${progress}%` }} /></div>
             {checklist.loading && !checklist.data && <p role="status" className="text-sm text-zinc-500">Loading checklist…</p>}
             {checklist.error && <p role="alert" className="text-sm text-rose-300">{message(checklist.error)} <button type="button" onClick={() => void checklist.refetch()} className="underline">Retry</button></p>}
@@ -290,10 +301,10 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
               {editItemId === item.id ? <form className="flex min-w-0 flex-1 gap-2" onSubmit={(event) => { event.preventDefault(); const content = editItemContent.trim(); const result = validateRequiredText(content, 'Checklist content', 500); if (!result.valid) { setError(result.message); return } void execute('editItem', UPDATE_CHECKLIST_ITEM, { input: { ...scope, itemId: item.id, content } }, 'checklist').then((saved) => { if (saved) setEditItemId('') }) }}><input aria-label="Edit checklist content" className={inputClass} maxLength={500} value={editItemContent} onChange={(event) => setEditItemContent(event.target.value)} /><button disabled={Boolean(busy)} className={buttonClass}>Save</button></form> : <span className={`min-w-0 flex-1 break-words text-sm ${item.completed ? 'text-zinc-500 line-through' : 'text-zinc-200'}`}>{item.content}</span>}
               {canManage && <div className="flex gap-1"><button type="button" aria-label={`Move ${item.content} up`} disabled={Boolean(busy) || index === 0} onClick={() => void reorder(index, -1)} className={buttonClass}>↑</button><button type="button" aria-label={`Move ${item.content} down`} disabled={Boolean(busy) || index === items.length - 1} onClick={() => void reorder(index, 1)} className={buttonClass}>↓</button><button type="button" disabled={Boolean(busy)} onClick={() => { setEditItemId(item.id); setEditItemContent(item.content) }} className={buttonClass}>Edit</button><button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm('Delete this checklist item?')) void execute('deleteItem', DELETE_CHECKLIST_ITEM, { input: { ...scope, itemId: item.id } }, 'checklist') }} className={buttonClass}>Delete</button></div>}
             </li>)}</ol>
-            {canManage && showChecklistForm && <form aria-label="Add Checklist Item form" onSubmit={(event) => { event.preventDefault(); const content = newItem.trim(); const result = validateRequiredText(content, 'Checklist content', 500); if (!result.valid) { setError(result.message); return } void execute('addItem', ADD_CHECKLIST_ITEM, { input: { ...scope, content } }, 'checklist').then((saved) => { if (saved) { setNewItem(''); setShowChecklistForm(false) } }) }} className="rounded-xl border border-teal-500/20 bg-teal-500/[0.04] p-3"><label htmlFor="new-checklist-item" className="mb-2 block text-xs font-medium text-zinc-300">Checklist item</label><div className="flex flex-col gap-2 sm:flex-row"><input id="new-checklist-item" aria-label="New checklist item" autoFocus className={inputClass} maxLength={500} value={newItem} onChange={(event) => setNewItem(event.target.value)} placeholder="What must be completed?" /><button disabled={Boolean(busy) || !newItem.trim()} className={primaryButtonClass}>{busy === 'addItem' ? 'Adding…' : 'Add Checklist Item'}</button><button type="button" disabled={Boolean(busy)} onClick={() => { setShowChecklistForm(false); setNewItem('') }} className={buttonClass}>Cancel</button></div></form>}
+            {canManage && showChecklistForm && <form aria-label="Add Checklist Item form" onSubmit={(event) => { event.preventDefault(); const content = newItem.trim(); const result = validateRequiredText(content, 'Checklist content', 500); if (!result.valid) { setError(result.message); return } void execute('addItem', ADD_CHECKLIST_ITEM, { input: { ...scope, content } }, 'checklist').then((saved) => { if (saved) { setNewItem(''); setShowChecklistForm(false) } }) }} className="rounded-xl border border-teal-500/20 bg-teal-500/[0.04] p-3"><label htmlFor="new-checklist-item" className="mb-2 block text-xs font-medium text-zinc-300">Checklist item</label><div className="flex flex-col gap-2 sm:flex-row"><input id="new-checklist-item" aria-label="New checklist item" autoFocus className={inputClass} maxLength={500} value={newItem} onChange={(event) => setNewItem(event.target.value)} placeholder="What must be completed?" /><button disabled={Boolean(busy) || !newItem.trim()} data-tf-detail-primary="true" className={primaryButtonClass}>{busy === 'addItem' ? 'Adding…' : 'Add Checklist Item'}</button><button type="button" disabled={Boolean(busy)} onClick={() => { setShowChecklistForm(false); setNewItem('') }} className={buttonClass}>Cancel</button></div></form>}
           </section>
-          <section aria-label="Dependencies" className="space-y-3">
-            <h3 className="text-base font-medium text-white">Dependencies</h3>
+          <section data-tf-detail-section="dependencies" aria-label="Dependencies" className="space-y-3">
+            <h3 data-tf-detail-heading="dependencies" className="text-base font-medium text-white">Dependencies</h3>
             {dependencies.loading && !dependencies.data && <p role="status" className="text-sm text-zinc-500">Loading dependencies…</p>}
             {dependencies.error && <p role="alert" className="text-sm text-rose-300">Could not load dependencies. <button type="button" onClick={() => void dependencies.refetch()} className="underline">Retry</button></p>}
             {!dependencies.loading && !dependencies.error && dependencies.data?.taskDependencies.length === 0 && <p className="text-sm text-zinc-500">No dependencies yet.</p>}
@@ -310,10 +321,13 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
               </select>
               {candidates.loading && <p role="status" className="text-xs text-zinc-500">Loading project tasks…</p>}
               {candidates.error && <p role="alert" className="text-xs text-rose-300">Could not load project tasks. <button type="button" onClick={() => void candidates.refetch()} className="underline">Retry</button></p>}
-              <button type="button" disabled={!selectedBlocker || Boolean(busy) || candidates.loading || Boolean(candidates.error)} onClick={() => void changeDependency('add', selectedBlocker)} className={primaryButtonClass}>Add dependency</button>
+              <button type="button" disabled={!selectedBlocker || Boolean(busy) || candidates.loading || Boolean(candidates.error)} onClick={() => void changeDependency('add', selectedBlocker)} data-tf-detail-primary="true" className={primaryButtonClass}>Add dependency</button>
             </div>}
           </section>
-          <ActivityTimeline key={task.id} organizationId={organizationId} taskId={task.id} refreshKey={activityRefresh} />
+          {import.meta.env.VITE_GITHUB_INTEGRATION_ENABLED === 'true' && (
+            <GitHubTaskReference key={task.id} taskId={task.id} />
+          )}
+          <ActivityTimeline key={task.id} organizationId={organizationId} taskId={task.id} refreshKey={activityRefresh} avatarDirectory={avatarDirectory} />
         </div>
       </section>
     </div>

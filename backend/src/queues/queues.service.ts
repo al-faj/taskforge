@@ -1,3 +1,4 @@
+import type { WorkflowEventSnapshot } from '../workflow-automation/workflow-event.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Job, JobsOptions, Queue } from 'bullmq';
@@ -8,6 +9,7 @@ export interface TestJobPayload {
 }
 
 export interface TaskEventPayload {
+  workflow?: WorkflowEventSnapshot;
   eventId: string;
   organizationId: string;
   taskId: string;

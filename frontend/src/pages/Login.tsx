@@ -1,7 +1,9 @@
+import PasswordInput from '../components/PasswordInput'
+import { AuthShowcase } from '../components/AuthShowcase'
+import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { Logo } from '../components/Logo' // Naya Logo Import
 import { validateEmail, validateLoginPassword } from '../utils/validation'
 
 const EMAIL_MAX_LENGTH = 254
@@ -51,26 +53,35 @@ export default function Login() {
     try {
       await login(normalizedEmail, password)
       navigate(redirectTo, { replace: true })
-    } catch {
-      setError('Unable to sign in. Check your credentials and try again.')
+    } catch (failure) {
+      if (
+        CombinedGraphQLErrors.is(failure) &&
+        failure.errors.some(item =>
+          item.message === 'Email verification required' &&
+          item.extensions?.code === 'FORBIDDEN'
+        )
+      ) {
+        setPassword('')
+        setError('Verify your email address before signing in.')
+      } else {
+        setError('Unable to sign in. Check your credentials and try again.')
+      }
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="auth-page relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050505] px-5 py-10 text-zinc-300 selection:bg-teal-500/30">
+    <main className="auth-page tf-auth-split relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050505] px-5 py-10 text-zinc-300 selection:bg-teal-500/30">
       <div className="bg-grid-pattern absolute inset-0 -z-10" />
       <div className="absolute left-1/2 top-0 -z-10 h-150 w-250 -translate-x-1/2 bg-teal-500/10 blur-[150px] animate-float rounded-[100%]" />
       <div className="absolute inset-0 bg-noise -z-10 mix-blend-overlay" />
 
+      <AuthShowcase />
       <section className="w-full max-w-md">
 
         {/* Naya Reusable Logo, Size Bada */}
-        <Link to="/" className="mb-8 flex items-center justify-center gap-3 transition-transform hover:scale-105">
-          <Logo className="size-28" />
-          <span className="text-[24px] font-semibold tracking-tight text-white">TaskForge</span>
-        </Link>
+
 
         <div className="relative overflow-hidden rounded-3xl border border-white/6 bg-[#0a0a0a] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
           <div className="emerald-bg absolute inset-0" />
@@ -86,7 +97,7 @@ export default function Login() {
             </h1>
 
             <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">
-              Sign in to manage your projects and collaborate with your team.
+              Pick up where you left off. Keep your projects, priorities, and team in sync.
             </p>
 
             {sessionMessage && (
@@ -130,7 +141,7 @@ export default function Login() {
                   Password <span className="ml-1 text-rose-500">*</span>
                 </label>
 
-                <input
+                <PasswordInput
                   id="password"
                   name="password"
                   type="password"
@@ -148,6 +159,20 @@ export default function Login() {
                   className={`w-full rounded-full border ${fieldErrors.password ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-white/10 focus:border-teal-500/50 focus:ring-teal-500/20'} bg-[#0a0a0a]/50 px-5 py-3 text-[14px] text-zinc-200 placeholder:text-zinc-600 outline-none backdrop-blur-md transition-all hover:border-white/20 focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/20`}
                 />
                 {fieldErrors.password && <p id="login-password-error" role="alert" className="mt-2 text-xs text-rose-400">{fieldErrors.password}</p>}
+                <div className="mt-3 text-right">
+                  <Link
+                    to="/forgot-password"
+                    className="cursor-pointer text-[13px] font-medium text-teal-400 transition-colors hover:text-teal-300"
+                  >
+                    Forgot password?
+                  </Link>
+                  <Link
+                    to="/verify-email"
+                    className="mt-2 block cursor-pointer text-[13px] font-medium text-teal-400 hover:text-teal-300"
+                  >
+                    Resend verification email
+                  </Link>
+                </div>
               </div>
 
               {error && (

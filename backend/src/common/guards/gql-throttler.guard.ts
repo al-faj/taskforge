@@ -1,6 +1,6 @@
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerException, ThrottlerGuard } from '@nestjs/throttler';
 import { GraphQLError } from 'graphql';
 
 @Injectable()
@@ -13,7 +13,13 @@ export class GqlThrottlerGuard extends ThrottlerGuard {
     return super.getRequestResponse(context);
   }
 
-  protected async throwThrottlingException(): Promise<void> {
+  protected async throwThrottlingException(
+    context: ExecutionContext,
+  ): Promise<void> {
+    if (context.getType<string>() !== 'graphql') {
+      throw new ThrottlerException();
+    }
+
     throw new GraphQLError('Too many requests, please try again later', {
       extensions: { code: 'TOO_MANY_REQUESTS' },
     });

@@ -1,16 +1,31 @@
+import './TasksPremium.css'
+import { renderDiscussionMarkdown } from './task-discussion-markdown'
+import { shouldGroupAdjacentMessages } from '../features/discussions/message-grouping'
+import '../features/discussions/DiscussionsPolishOne.css'
+import '../features/discussions/ThreadReplyContext.css'
+import type { SearchTarget } from '../lib/search-target'
+import KanbanBoard from '../components/KanbanBoard'
+import TimelineWorkspace from './ProjectTimeline'
 import { gql } from '@apollo/client'
 import { useMutation, useQuery } from '@apollo/client/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/useAuth'
-import { TaskDetailsPanel } from './TaskDetailsPanel'
+import { DirectoryAvatar } from '../components/DirectoryAvatar'
+import { useAvatarDirectory, type AvatarDirectory } from '../components/avatar-directory'
+import { TaskDetailsPanel } from './LazyTaskDetailsPanel'
 import './workspace-pages.css'
 import { MY_ORGANIZATIONS, ORGANIZATION_MEMBERS, ORGANIZATION_PROJECTS, SEARCH_PROJECT_TASKS, TASK_PROJECT_MEMBERS } from './tasks.graphql'
 import { validateOptionalText, validateRequiredText } from '../utils/validation'
+import { isCommentSendKey } from '../lib/comment-send-key'
+import { taskCommentMentionFragment } from '../lib/task-comment-mentions'
+import { AttachmentComposer, AttachmentList } from '../features/discussions/DiscussionAttachments'
+import { useAttachmentSession, useDiscussionAttachments, useDiscussionFileList } from '../features/discussions/use-discussion-attachments'
+import { assertAttachmentSession, type Scope } from '../features/discussions/discussion-attachment-api'
 
 type Organization = { id: string; name: string; slug: string }
 type Project = { id: string; organizationId: string; name: string; status: string }
 
-type Task = {
+export type Task = {
   id: string
   organizationId: string
   projectId: string
@@ -57,11 +72,17 @@ type TaskComment = {
   id: string
   content: string
   createdAt: string
+  authorId: string
+  parentId?: string | null
+  deletedAt?: string | null
+  pinnedAt?: string | null
+  mentionedUserIds?: string[]
   author?: { id: string; name: string }
 }
 
 type TaskCommentsPageData = {
   items: TaskComment[]
+  parents: TaskComment[]
   nextCursor: string | null
   hasMore: boolean
 }
@@ -101,6 +122,7 @@ type ChangeStatusVariables = {
     organizationId: string
     taskId: string
     status: TaskStatus
+    expectedStatus: TaskStatus
   }
 }
 
@@ -176,11 +198,17 @@ const TASK_COMMENTS = gql`
         id
         content
         createdAt
+        authorId
+        parentId
+        deletedAt
+        pinnedAt
+        mentionedUserIds
         author {
           id
           name
         }
       }
+      parents { id authorId parentId content createdAt deletedAt author { id name } }
       nextCursor
       hasMore
     }
@@ -201,7 +229,51 @@ const CREATE_TASK_COMMENT = gql`
   }
 `
 
+
+const DELETE_TASK_COMMENT = gql`
+  mutation DeleteTaskComment($organizationId: ID!, $taskId: ID!, $commentId: ID!) {
+    deleteTaskComment(organizationId: $organizationId, taskId: $taskId, commentId: $commentId)
+  }
+`
+const PIN_TASK_COMMENT = gql`
+  mutation PinTaskComment($organizationId: ID!, $taskId: ID!, $commentId: ID!, $pinned: Boolean!) {
+    setTaskCommentPinned(organizationId: $organizationId, taskId: $taskId, commentId: $commentId, pinned: $pinned) { id pinnedAt }
+  }
+`
+const REPORT_TASK_COMMENT = gql`
+  mutation ReportTaskComment($organizationId: ID!, $taskId: ID!, $commentId: ID!, $reason: String!) {
+    reportTaskComment(organizationId: $organizationId, taskId: $taskId, commentId: $commentId, reason: $reason)
+  }
+`
+const TASK_COMMENT_REPORTS = gql`
+  query TaskCommentReports($organizationId: ID!, $taskId: ID!) {
+    taskCommentReports(organizationId: $organizationId, taskId: $taskId) {
+      id commentId reporterId reason contentPreview createdAt
+    }
+  }
+`
+const PINNED_TASK_COMMENTS = gql`
+  query PinnedTaskComments($organizationId: ID!, $taskId: ID!) {
+    pinnedTaskComments(organizationId: $organizationId, taskId: $taskId) { id content pinnedAt deletedAt author { id name } }
+  }
+`
+const TASK_COMMENT_MENTION_CANDIDATES = gql`
+  query TaskCommentMentionCandidates($organizationId: ID!, $taskId: ID!) {
+    taskCommentMentionCandidates(organizationId: $organizationId, taskId: $taskId) { id name }
+  }
+`
+
+const SEARCH_DESTINATION_TASK = gql`
+  query SearchDestinationTask($organizationId: ID!, $taskId: ID!) {
+    task(organizationId: $organizationId, taskId: $taskId) {
+      id organizationId projectId parentId title description
+      status priority createdById assigneeId dueDate createdAt updatedAt
+    }
+  }
+`
+
 const PAGE_SIZE = 10
+const BOARD_PAGE_SIZE = 50
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   TODO: 'To do',
@@ -357,13 +429,13 @@ function TaskModal({
   }
 
   return (
-    <div
+    <div data-tf-modal-overlay="true"
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) onClose()
       }}
     >
-      <section
+      <section data-tf-task-form-dialog="true" data-tf-modal="task"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-task-title"
@@ -391,7 +463,7 @@ function TaskModal({
               </p>
             </div>
 
-            <button
+            <button data-tf-close-icon="true" data-tf-close="true"
               type="button"
               onClick={onClose}
               disabled={saving}
@@ -639,7 +711,7 @@ function TaskEditModal({
         if (event.target === event.currentTarget && !state.loading) onClose()
       }}
     >
-      <form
+      <form data-tf-modal="edit-task" data-tf-task-form-dialog="true" role="dialog" aria-modal="true" aria-labelledby="edit-task-heading"
         onSubmit={(event) => void save(event)}
         className="my-8 w-full max-w-xl rounded-3xl border border-white/10 bg-[#101012] p-6 shadow-2xl sm:p-8"
       >
@@ -648,16 +720,31 @@ function TaskEditModal({
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">
               Task management
             </p>
-            <h2 className="mt-2 text-2xl font-light text-white">Edit task</h2>
+            <h2 id="edit-task-heading" className="mt-2 text-2xl font-light text-white">Edit task</h2>
           </div>
           <button
-            type="button"
-            onClick={onClose}
-            disabled={state.loading}
-            className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-400 hover:bg-white/5 disabled:opacity-40"
+          data-tf-close="true"
+          type="button"
+          onClick={onClose}
+          disabled={state.loading}
+          aria-label="Close edit task"
+          title="Close"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-40"
+        >
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            Close
-          </button>
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
         </div>
 
         <div className="space-y-5">
@@ -790,20 +877,62 @@ function TaskEditModal({
   )
 }
 
-function TaskCommentsPanel({
+
+
+export function TaskCommentsPanel({
   task,
   organizationId,
   onClose,
+  avatarDirectory,
+  role,
+  embedded = false,
 }: {
   task: Task
   organizationId: string
   onClose: () => void
+  avatarDirectory: AvatarDirectory
+  role?: OrganizationRole
+  embedded?: boolean
 }) {
+  const { user } = useAuth()
+  const attachmentSession = useAttachmentSession()
+  const attachmentScope: Scope = { organizationId, projectId: task.projectId, kind: 'TASK', taskId: task.id }
+  const attachments = useDiscussionAttachments(attachmentScope, user?.id ?? '')
+  const [sendingAttachments, setSendingAttachments] = useState(false)
+  const isModerator = role === 'ADMIN' || role === 'MANAGER'
   const [content, setContent] = useState('')
+  const [editorCursor, setEditorCursor] = useState(0)
+  const editorRef = useRef<HTMLTextAreaElement>(null)
+  const historyRef = useRef<HTMLDivElement>(null)
+  const didInitialScroll = useRef(false)
+  const submissionInFlight = useRef(false)
+  const linkRange = useRef({ start: 0, end: 0 })
+  const [previewMode, setPreviewMode] = useState(false)
+  const [linkEditorOpen, setLinkEditorOpen] = useState(false)
+  const [linkDraftText, setLinkDraftText] = useState('link text')
+  const [linkDraftUrl, setLinkDraftUrl] = useState('https://')
   const [error, setError] = useState('')
+  const [replyTo, setReplyTo] = useState<TaskComment | null>(null)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const [mentioned, setMentioned] = useState<{ id: string; name: string }[]>([])
+  const [deleteComment, deleteState] = useMutation(DELETE_TASK_COMMENT)
+  const [pinComment, pinState] = useMutation(PIN_TASK_COMMENT)
+  const [reportComment, reportState] = useMutation(REPORT_TASK_COMMENT)
+  const { data: reportsData, refetch: refetchReports } = useQuery<{ taskCommentReports: {
+    id: string; commentId: string; reporterId: string; reason: string; contentPreview: string; createdAt: string
+  }[] }>(TASK_COMMENT_REPORTS, {
+    variables: { organizationId, taskId: task.id }, skip: !isModerator, fetchPolicy: 'cache-and-network',
+  })
+  const { data: pinnedData, refetch: refetchPins } = useQuery<{ pinnedTaskComments: TaskComment[] }>(PINNED_TASK_COMMENTS, {
+    variables: { organizationId, taskId: task.id }, fetchPolicy: 'cache-and-network',
+  })
+  const { data: mentionData } = useQuery<{ taskCommentMentionCandidates: { id: string; name: string }[] }>(TASK_COMMENT_MENTION_CANDIDATES, {
+    variables: { organizationId, taskId: task.id }, fetchPolicy: 'cache-and-network',
+  })
   const [createComment, createState] = useMutation(CREATE_TASK_COMMENT)
 
-  const { data, loading, error: queryError, fetchMore } = useQuery<TaskCommentsData>(TASK_COMMENTS, {
+  const { data, loading, error: queryError, fetchMore, refetch } = useQuery<TaskCommentsData>(TASK_COMMENTS, {
     variables: {
       input: {
         organizationId,
@@ -816,152 +945,508 @@ function TaskCommentsPanel({
 
   const page = data?.taskComments
   const comments = page?.items ?? []
+  const commentFiles = useDiscussionFileList(attachmentScope, comments.filter(comment => !comment.deletedAt).map(comment => comment.id))
+  // Authorized, redacted root previews supplied by TaskComments pagination.
+  const rootById = new Map<string, TaskComment>(
+    [...(page?.parents ?? []), ...comments].map((comment) => [comment.id, comment]),
+  )
+  const commentTargets = mentionData?.taskCommentMentionCandidates ?? []
+  const cursor = Math.min(editorCursor, content.length)
+  const mentionFragment = taskCommentMentionFragment(content, cursor)
+  const mentionOptions = mentionFragment
+    ? commentTargets.filter((person) => person.name.toLowerCase().includes(mentionFragment.search.toLowerCase())).slice(0, 6)
+    : []
+
+  function chooseMention(person: { id: string; name: string }) {
+    const input = editorRef.current
+    if (!input) return
+    const pos = input.selectionStart
+    const match = taskCommentMentionFragment(content, pos)
+    if (!match) return
+    const prefix = match.leadingSpace ? ' ' : ''
+    const start = match.start
+    const addition = `${prefix}@${person.name} `
+    const next = content.slice(0, start) + addition + content.slice(pos)
+    if (next.length > 5000) return
+    setContent(next)
+    setEditorCursor(start + addition.length)
+    setMentioned((list) => [...list.filter((item) => item.id !== person.id), person])
+    window.requestAnimationFrame(() => {
+      input.focus(); input.setSelectionRange(start + addition.length, start + addition.length)
+    })
+  }
+  function beginThreadReply(comment: TaskComment) {
+    if (submissionInFlight.current) return
+    const rootId = comment.parentId ?? comment.id
+    const root = rootById.get(rootId)
+    if (!root) {
+      setError('Original message is unavailable. Refresh or load older comments.')
+      return
+    }
+    if (root.deletedAt) {
+      setError('Cannot reply to a removed message.')
+      return
+    }
+    // One-level threads: a reply to a reply continues the original thread.
+    setReplyTo(root)
+    setError('')
+    editorRef.current?.focus()
+  }
+
+  function jumpToThreadRoot(id: string) {
+    document.getElementById(`tf-task-comment-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+
+
+  async function performAction(comment: TaskComment, action: 'delete' | 'pin' | 'report') {
+    setMenuFor(null)
+    try {
+      const variables = { organizationId, taskId: task.id, commentId: comment.id }
+      if (action === 'delete') {
+        if (!window.confirm('Remove this comment? A moderation record will be kept.')) return
+        await deleteComment({ variables })
+      } else if (action === 'pin') {
+        await pinComment({ variables: { ...variables, pinned: !comment.pinnedAt } })
+      } else {
+        const reason = window.prompt('Why are you reporting this comment? (5–500 characters)')
+        if (reason === null) return
+        if (reason.trim().length < 5 || reason.trim().length > 500) {
+          setError('A report reason must be 5–500 characters.'); return
+        }
+        await reportComment({ variables: { ...variables, reason: reason.trim() } })
+        setError('Report submitted for moderation.')
+      }
+      if (action !== 'report') { await refetch(); await refetchPins(); if (isModerator) await refetchReports() }
+    } catch (cause) { setError(getErrorMessage(cause)) }
+  }
+
+  useEffect(() => {
+    if (!menuFor) return
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target as Element)?.closest?.('[data-tf-comment-actions]')) setMenuFor(null)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuFor(null)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menuFor])
+
+  useEffect(() => {
+    if (!page || didInitialScroll.current) return
+    didInitialScroll.current = true
+    const raf = window.requestAnimationFrame(() => {
+      const list = historyRef.current
+      if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'auto' })
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [page])
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (createState.loading || attachments.busy || submissionInFlight.current) return
     const trimmed = content.trim()
     const contentResult = validateRequiredText(trimmed, 'Comment', 5000, true)
-    if (!contentResult.valid) {
+    if (!contentResult.valid && (trimmed.length > 0 || !attachments.files.length)) {
       setError(contentResult.message)
       return
     }
 
     setError('')
+    submissionInFlight.current = true
     try {
+      if (attachments.files.length) setSendingAttachments(true)
+      const attachmentIds = attachments.files.length ? await attachments.prepare() : []
+      if (attachmentIds.length) assertAttachmentSession(attachmentSession)
       await createComment({
         variables: {
           input: {
             organizationId,
             taskId: task.id,
             content: trimmed,
+            ...(attachmentIds.length ? { attachmentIds } : {}),
+            ...(replyTo ? { parentId: replyTo.id } : {}),
+            mentionedUserIds: mentioned.filter((person) => trimmed.includes(`@${person.name}`)).map((person) => person.id),
           },
         },
       })
+      attachments.clear()
       setContent('')
+      setEditorCursor(0)
+      setReplyTo(null)
+      setMentioned([])
+      setPreviewMode(false)
+      setLinkEditorOpen(false)
+      try {
+        await refetch()
+        // Wait for React to paint the updated query result before scrolling.
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          const list = historyRef.current
+          if (list) list.scrollTo({
+            top: list.scrollHeight,
+            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          })
+        }))
+      } catch {
+        // Mutation succeeded; never encourage a duplicate submission.
+        setError('Comment saved, but discussion refresh failed. Use Refresh comments to reload.')
+      }
     } catch (cause) {
       setError(getErrorMessage(cause))
+    } finally {
+      submissionInFlight.current = false
+      setSendingAttachments(false)
     }
   }
 
+
+
+  function openLinkEditor() {
+    const input = editorRef.current
+    if (!input) return
+    const start = input.selectionStart
+    const end = input.selectionEnd
+    linkRange.current = { start, end }
+    setLinkDraftText(content.slice(start, end) || 'link text')
+    setLinkDraftUrl('https://')
+    setError('')
+    setLinkEditorOpen(true)
+  }
+
+  function applyLink() {
+    const label = linkDraftText.trim()
+      .replaceAll('[', '')
+      .replaceAll(']', '')
+      .replace(/[\r\n]/g, '')
+    const rawUrl = linkDraftUrl.trim()
+    if (!label || /[)\s]/.test(rawUrl)) {
+      setError('Enter link text and a valid HTTPS URL.')
+      return
+    }
+    let url: URL
+    try {
+      url = new URL(rawUrl)
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Invalid scheme')
+    } catch {
+      setError('Only valid HTTP or HTTPS links are supported.')
+      return
+    }
+    const { start, end } = linkRange.current
+    const insert = `[${label}](${url.href})`
+    const updated = content.slice(0, start) + insert + content.slice(end)
+    if (updated.length > 5000) {
+      setError('A comment cannot exceed 5000 characters.')
+      return
+    }
+    setContent(updated)
+    setEditorCursor(start + insert.length)
+    setError('')
+    setLinkEditorOpen(false)
+    window.requestAnimationFrame(() => {
+      editorRef.current?.focus()
+      editorRef.current?.setSelectionRange(start + insert.length, start + insert.length)
+    })
+  }
+
+  function insertFormatting(before: string, after: string, placeholder: string) {
+    const input = editorRef.current
+    if (!input) return
+    const start = input.selectionStart
+    const end = input.selectionEnd
+    const selected = content.slice(start, end) || placeholder
+    const result = content.slice(0, start) + before + selected + after + content.slice(end)
+    if (result.length > 5000) return
+    setContent(result)
+    setEditorCursor(start + before.length + selected.length)
+    window.requestAnimationFrame(() => {
+      input.focus()
+      input.setSelectionRange(start + before.length, start + before.length + selected.length)
+    })
+  }
+
+  useEffect(() => {
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || createState.loading) return
+      if (embedded && !linkEditorOpen && !menuFor) return
+      if (linkEditorOpen) {
+        setLinkEditorOpen(false)
+      } else if (menuFor) {
+        setMenuFor(null)
+      } else {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => document.removeEventListener('keydown', dismissOnEscape)
+  }, [createState.loading, linkEditorOpen, menuFor, onClose, embedded])
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
+    <div data-tf-modal-overlay="true" className={embedded ? 'tf-discussion-embedded-frame' : 'fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm'}
+      onPointerDown={(event) => {
+        // Only pointer presses directly on the backdrop dismiss the dialog.
+        if (!embedded && event.target === event.currentTarget && !createState.loading) onClose()
+      }}
+    >
       <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Comments for ${task.title}`}
-        className="my-8 flex max-h-[85vh] w-full max-w-2xl flex-col rounded-3xl border border-white/10 bg-[#101012] shadow-2xl"
+        data-tf-modal="comments"
+        data-tf-comments-dialog="true"
+        data-tf-discussion-embedded={embedded ? "true" : undefined}
+        className="tf-thread-dialog"
+        role={embedded ? "region" : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-labelledby="tf-thread-title"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-white/[0.06] p-6 sm:p-8">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">
-              Discussion
+        <header className="tf-thread-header">
+          <span className="tf-thread-header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 11.5a7.7 7.7 0 0 1-8 7.5c-1.35 0-2.5-.22-3.6-.75L4 20l1.1-4A7.6 7.6 0 0 1 4 11.5 7.75 7.75 0 0 1 12 4a7.75 7.75 0 0 1 8 7.5Z" />
+              <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" strokeWidth="2.3" />
+            </svg>
+          </span>
+          <div className="tf-thread-header-copy">
+            <p className="tf-thread-eyebrow">Discussion</p>
+            <h2 id="tf-thread-title">{task.title}</h2>
+            <p className="tf-thread-subtitle">
+              {comments.length}{page?.hasMore ? '+' : ''} {comments.length === 1 && !page?.hasMore ? 'comment' : 'comments'}
+              <span aria-hidden="true"> · </span> Team conversation
             </p>
-            <h2 className="mt-2 break-words text-xl font-light text-white">
-              {task.title}
-            </h2>
-            <p className="mt-1 text-sm text-zinc-500">Task comments</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-400 hover:bg-white/5"
-          >
-            Close
-          </button>
+          <div className="tf-thread-header-actions">
+            {isModerator && <button type="button" className="tf-collab-reports-toggle" aria-expanded={reportsOpen}
+              onClick={() => setReportsOpen((open) => !open)}>Reports ({reportsData?.taskCommentReports.length ?? 0})</button>}
+            <button type="button" className="tf-thread-icon-button" onClick={() => void refetch().catch((cause) => setError(getErrorMessage(cause)))} aria-label="Refresh comments" title="Refresh comments">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.2 9a7 7 0 0 1 12-2l1.8 2M4 15l1.8 2a7 7 0 0 0 12-2" />
+              </svg>
+            </button>
+          </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 sm:p-8">
-          {loading && !page && (
-            <p className="text-sm text-zinc-500">Loading comments…</p>
-          )}
-          {queryError && (
-            <p role="alert" className="text-sm text-rose-300">
-              {getErrorMessage(queryError)}
-            </p>
-          )}
+        <div data-tf-comments-list="true" ref={historyRef} className="tf-thread-history" aria-live="polite" aria-relevant="additions">
+          {loading && !page && <p role="status" className="tf-thread-note">Loading conversation…</p>}
+          {queryError && <p role="alert" className="tf-thread-error">{getErrorMessage(queryError)}</p>}
+
           {!loading && comments.length === 0 && !queryError && (
-            <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-zinc-500">
-              No comments yet. Start the conversation.
-            </p>
+            <div className="tf-thread-empty">
+              <span className="tf-thread-empty-icon" aria-hidden="true">✦</span>
+              <p className="font-medium">Start the conversation</p>
+              <p>Share the first update with your team.</p>
+            </div>
           )}
-          {comments.map((comment: TaskComment) => (
-            <article
-              key={comment.id}
-              className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-zinc-200">
-                  {comment.author?.name ?? 'Team member'}
-                </p>
-                <time className="text-xs text-zinc-600">
-                  {formatDate(comment.createdAt)}
-                </time>
-              </div>
-              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-400">
-                {comment.content}
-              </p>
-            </article>
-          ))}
+          {reportsOpen && isModerator && <section className="tf-collab-reports" aria-label="Reported comments">
+            <h3>Reported comments</h3>
+            {!(reportsData?.taskCommentReports.length) && <p>No open reports for this task.</p>}
+            {reportsData?.taskCommentReports.map((report) => <article key={report.id}>
+              <p className="tf-collab-report-preview">{report.contentPreview}</p>
+              <p><strong>Reason:</strong> {report.reason}</p>
+              <button type="button" onClick={async () => {
+                if (!window.confirm('Remove the reported comment?')) return
+                try {
+                  await deleteComment({ variables: { organizationId, taskId: task.id, commentId: report.commentId } })
+                  await Promise.all([refetch(), refetchReports(), refetchPins()])
+                } catch (cause) { setError(getErrorMessage(cause)) }
+              }}>Remove reported comment</button>
+            </article>)}
+          </section>}
+          {Boolean(pinnedData?.pinnedTaskComments.length) && (
+            <div className="tf-collab-pins" aria-label="Pinned messages">
+              <strong>📌 Pinned</strong>
+              {pinnedData?.pinnedTaskComments.map((comment) => (
+                <p key={comment.id}><span>{comment.author?.name || 'Team member'}:</span> {comment.content.slice(0, 180)}</p>
+              ))}
+            </div>
+          )}
           {page?.hasMore && page.nextCursor && (
-            <button
-              type="button"
-              onClick={() =>
-                void fetchMore({
-                  variables: {
-                    input: {
-                      organizationId,
-                      taskId: task.id,
-                      first: 10,
-                      after: page.nextCursor,
-                    },
-                  },
-                  updateQuery: (previous: TaskCommentsData, { fetchMoreResult }: { fetchMoreResult: TaskCommentsData }) => {
-                    if (!fetchMoreResult) return previous
-                    return {
-                      ...fetchMoreResult,
-                      taskComments: {
-                        ...fetchMoreResult.taskComments,
-                        items: [
-                          ...(previous?.taskComments?.items ?? []),
-                          ...(fetchMoreResult.taskComments?.items ?? []),
-                        ],
-                      },
-                    }
-                  },
-                })
-              }
-              className="w-full rounded-xl border border-white/10 px-4 py-3 text-sm text-zinc-400 transition hover:bg-white/5"
-            >
-              Load more comments
+            <button type="button" className="tf-thread-load-more" onClick={() => void fetchMore({
+              variables: { input: { organizationId, taskId: task.id, first: 10, after: page.nextCursor } },
+              updateQuery: (previous: TaskCommentsData, { fetchMoreResult }: { fetchMoreResult: TaskCommentsData }) => {
+                if (!fetchMoreResult) return previous
+                const existing = previous?.taskComments?.items ?? []
+                const existingIds = new Set(existing.map((item) => item.id))
+                return { ...fetchMoreResult, taskComments: { ...fetchMoreResult.taskComments,
+                  items: [...fetchMoreResult.taskComments.items.filter((item) => !existingIds.has(item.id)), ...existing],
+                  parents: [...new Map([...(previous.taskComments.parents ?? []), ...(fetchMoreResult.taskComments.parents ?? [])]
+                    .map((item) => [item.id, item])).values()] } }
+              },
+            })}>
+              Load older comments
             </button>
           )}
+          <ol className="tf-thread-messages">
+            {comments.map((comment: TaskComment, index: number) => (
+              <li key={comment.id} id={embedded ? `tf-discussion-comment-${comment.id}` : `tf-task-comment-${comment.id}`} className={`tf-thread-message ${comment.parentId ? 'tf-collab-reply' : ''}${shouldGroupAdjacentMessages(comments[index - 1], comment) ? ' tf-chat-compact-followup' : ''}`} onContextMenu={(event) => {
+                event.preventDefault()
+                setMenuFor(comment.id)
+              }}>
+                <div className="tf-thread-avatar">
+                  <DirectoryAvatar
+                    directory={!loading && !queryError ? avatarDirectory : undefined}
+                    userId={comment.author?.id}
+                    name={comment.author?.name}
+                  />
+                </div>
+                <div className="tf-thread-message-body">
+                  <div className="tf-thread-message-meta">
+                    <span className="tf-thread-author">{comment.author?.name || 'Former member'}</span>
+                    {embedded && !comment.deletedAt && comment.author?.id === user?.id && <span className="tf-message-own-label" aria-label="Your message">You</span>}
+                    {comment.parentId && <span className="tf-collab-label">↳ In thread</span>}
+                    {comment.pinnedAt && <span className="tf-collab-label">📌 Pinned</span>}
+                    <time dateTime={comment.createdAt} title={new Date(comment.createdAt).toLocaleString()}>
+                      {formatDate(comment.createdAt)} · {new Date(comment.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                    </time>
+                  </div>
+                  {comment.parentId && (() => {
+                    const parent = rootById.get(comment.parentId!)
+                    return <div className="tf-reply-parent-context" aria-label="Original thread message">
+                      {parent ? <button type="button" className="tf-reply-parent-jump"
+                        onClick={() => jumpToThreadRoot(parent.id)}
+                        title="Jump to original message (if loaded)">
+                        <span>↳ Reply to <strong>{parent.author?.name || 'Former member'}</strong></span>
+                        <small>{parent.deletedAt ? 'Message removed' : parent.content.replace(/\s+/g, ' ').slice(0, 130)}</small>
+                      </button> : <span className="tf-reply-parent-unavailable">↳ In an earlier thread · original message unavailable</span>}
+                    </div>
+                  })()}
+                  <p className={`tf-thread-message-text ${comment.deletedAt ? 'tf-collab-removed' : ''}`}>
+                    {comment.deletedAt ? 'This comment was removed by moderation.' : renderDiscussionMarkdown(comment.content)}
+                  </p>
+                  {!comment.deletedAt && <AttachmentList scope={attachmentScope} items={commentFiles.rows.filter(file => file.parentId === comment.id)} />}
+                  {!comment.deletedAt && <div className="tf-collab-toolbar" data-tf-comment-actions>
+                    <button type="button" onClick={() => { beginThreadReply(comment) }}>↩ Reply</button>
+                    <button type="button" aria-label={`More actions for ${comment.author?.name || 'comment'}`} aria-expanded={menuFor === comment.id} onClick={() => setMenuFor(menuFor === comment.id ? null : comment.id)}>···</button>
+                    {menuFor === comment.id && <div className="tf-collab-menu" role="menu" aria-label="Comment actions">
+                      <button type="button" role="menuitem" onClick={() => { setMenuFor(null); beginThreadReply(comment) }}>↩ Reply</button>
+                      {isModerator && <button type="button" role="menuitem" disabled={pinState.loading} onClick={() => void performAction(comment, 'pin')}>{comment.pinnedAt ? 'Unpin' : '📌 Pin comment'}</button>}
+                      {(comment.authorId === user?.id || isModerator) && <button type="button" role="menuitem" disabled={deleteState.loading} onClick={() => void performAction(comment, 'delete')}>🗑 Remove comment</button>}
+                      {comment.authorId !== user?.id && <button type="button" role="menuitem" disabled={reportState.loading} onClick={() => void performAction(comment, 'report')}>⚑ Report comment</button>}
+                    </div>}
+                  </div>}
+                </div>
+              </li>
+            ))}
+          </ol>
+
         </div>
 
-        <form onSubmit={(event) => void submit(event)} className="border-t border-white/[0.06] p-6 sm:p-8">
-          <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-zinc-500">
-            Add a comment
-          </label>
-          <textarea
-            rows={3}
-            maxLength={5000}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            placeholder="Share an update with your team…"
-            className="w-full resize-y rounded-xl border border-white/10 bg-[#080808] px-4 py-3 text-sm text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-teal-500/50"
-          />
-          {(error || createState.error) && (
-            <p role="alert" className="mt-2 text-sm text-rose-300">
-              {error || getErrorMessage(createState.error)}
-            </p>
-          )}
-          <div className="mt-3 flex justify-end">
-            <button
-              type="submit"
-              disabled={!content.trim() || createState.loading}
-              className="rounded-xl bg-gradient-to-b from-white to-zinc-200 px-5 py-3 text-sm font-semibold text-zinc-900 transition hover:from-white hover:to-white disabled:opacity-40"
-            >
-              {createState.loading ? 'Posting…' : 'Post comment'}
-            </button>
+        <form data-tf-comments-composer="true" className="tf-thread-composer" onSubmit={(event) => void submit(event)}>
+          <div className="tf-thread-editor">
+            {replyTo && <div className="tf-collab-reply-target">
+              <span>↩ Replying in <strong>{replyTo.author?.name || 'original'}'s thread</strong>
+                <small className="tf-reply-draft-preview">{replyTo.content.replace(/\s+/g, ' ').slice(0, 90)}</small>
+              </span>
+              <button type="button" onClick={() => setReplyTo(null)} disabled={sendingAttachments || createState.loading} aria-label="Cancel reply">×</button>
+            </div>}
+            <label htmlFor="tf-thread-message-input" className="sr-only">Write a comment</label>
+            <textarea
+              ref={editorRef}
+              disabled={sendingAttachments || createState.loading}
+              id="tf-thread-message-input"
+              rows={1}
+              maxLength={5000}
+              value={content}
+              onChange={(event) => {
+                setContent(event.target.value)
+                setEditorCursor(event.target.selectionStart)
+              }}
+              onSelect={(event) => setEditorCursor(event.currentTarget.selectionStart)}
+              onKeyDown={(event) => {
+                // Enter sends, Shift+Enter inserts a newline. Keep IME input safe.
+                if (event.nativeEvent.isComposing || event.key === 'Process') return
+                if (event.key === 'Enter' && event.repeat) {
+                  event.preventDefault() // Holding Enter must never post repeatedly.
+                  return
+                }
+                if (isCommentSendKey({
+                  key: event.key,
+                  shiftKey: event.shiftKey,
+                  altKey: event.altKey,
+                  repeat: event.repeat,
+                  isComposing: event.nativeEvent.isComposing,
+                })) {
+                  event.preventDefault()
+                  if (linkEditorOpen) return
+                  if (mentionOptions.length > 0) {
+                    chooseMention(mentionOptions[0]) // Complete mention, don't send yet.
+                    return
+                  }
+                  if ((content.trim() || attachments.files.length) && !attachments.busy && !createState.loading && !submissionInFlight.current) {
+                    event.currentTarget.form?.requestSubmit() // Reuse validated mutation path.
+                  }
+                  return
+                }
+                if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+                const key = event.key.toLowerCase()
+                if (key === 'b') {
+                  event.preventDefault()
+                  insertFormatting('**', '**', 'bold text')
+                } else if (key === 'i') {
+                  event.preventDefault()
+                  insertFormatting('*', '*', 'italic text')
+                } else if (key === 'k') {
+                  event.preventDefault()
+                  openLinkEditor()
+                }
+              }}
+              placeholder="Write a comment…"
+              aria-label="Write a comment"
+              className={previewMode ? 'tf-thread-editor-hidden' : undefined}
+            />
+            {mentionOptions.length > 0 && !previewMode && <div className="tf-collab-mentions" role="listbox" aria-label="Mention a project member">
+              {mentionOptions.map((person) => <button type="button" role="option" aria-selected="false" key={person.id} onClick={() => chooseMention(person)}>@{person.name}</button>)}
+            </div>}
+            {previewMode && (
+              <div className="tf-thread-preview" role="region" aria-label="Formatted comment preview">
+                <p className="tf-thread-preview-caption">PREVIEW</p>
+                <p className="tf-thread-message-text">
+                  {content.trim() ? renderDiscussionMarkdown(content) : 'Write a comment to see its formatting.'}
+                </p>
+              </div>
+            )}
+            {linkEditorOpen && (
+              <div className="tf-thread-link-editor" role="group" aria-label="Insert a link">
+                <label>Display text
+                  <input value={linkDraftText} maxLength={160} onChange={(event) => setLinkDraftText(event.target.value)} />
+                </label>
+                <label>HTTPS link
+                  <input type="url" inputMode="url" value={linkDraftUrl} onChange={(event) => setLinkDraftUrl(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyLink() } }} />
+                </label>
+                <div className="tf-thread-link-actions">
+                  <button type="button" onClick={() => setLinkEditorOpen(false)}>Cancel</button>
+                  <button type="button" className="tf-thread-link-insert" onClick={applyLink}>Insert link</button>
+                </div>
+              </div>
+            )}
+            {(error || createState.error) && (
+              <p role="alert" className="tf-thread-error tf-thread-composer-error">
+                {error || getErrorMessage(createState.error)}
+              </p>
+            )}
+            <AttachmentComposer draft={attachments} disabled={createState.loading || (sendingAttachments && !attachments.busy)} />
+            <div className="tf-thread-editor-footer">
+              <div className="tf-thread-format-tools" role="group" aria-label="Text formatting">
+                <button type="button" title="Bold" aria-label="Bold" disabled={previewMode || sendingAttachments || createState.loading} onClick={() => insertFormatting('**', '**', 'bold text')}><strong>B</strong></button>
+                <button type="button" title="Italic" aria-label="Italic" disabled={previewMode || sendingAttachments || createState.loading} onClick={() => insertFormatting('*', '*', 'italic text')}><em>I</em></button>
+                <button type="button" title="Inline code" aria-label="Inline code" disabled={previewMode || sendingAttachments || createState.loading} onClick={() => insertFormatting('`', '`', 'code')}><code>&lt;/&gt;</code></button>
+                <button type="button" title="Insert link" aria-label="Insert link" disabled={previewMode || sendingAttachments || createState.loading} onClick={openLinkEditor}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 3.9l-1.4 1.4"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.4-1.4"/></svg>
+                </button>
+                <button type="button" title="Bullet item" aria-label="Bullet item" disabled={previewMode || sendingAttachments || createState.loading} onClick={() => insertFormatting('• ', '', 'List item')}>☷</button>
+                <button type="button" title="Mention a member" aria-label="Mention a member" disabled={previewMode || sendingAttachments || createState.loading} onClick={() => insertFormatting('@', '', '')}>@</button>
+                <button type="button" className="tf-thread-preview-toggle" aria-label={previewMode ? 'Edit comment' : 'Preview comment'} aria-pressed={previewMode} title="Preview formatting"
+                  onClick={() => setPreviewMode((current) => !current)}>{previewMode ? 'Edit' : 'Preview'}</button>
+              </div>
+              <div className="tf-thread-submit-controls">
+                <span className="tf-thread-tip">Enter to send · Shift+Enter for new line</span>
+                <button type="submit" className="tf-thread-submit" disabled={(!content.trim() && !attachments.files.length) || attachments.busy || sendingAttachments || createState.loading}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
+                  {createState.loading ? 'Posting…' : 'Post comment'}
+                </button>
+              </div>
+            </div>
           </div>
         </form>
       </section>
@@ -969,15 +1454,26 @@ function TaskCommentsPanel({
   )
 }
 
-export default function Tasks() {
+export default function Tasks({
+  searchTarget,
+}: { searchTarget?: SearchTarget } = {}) {
   const { user } = useAuth()
-  const [organizationId, setOrganizationId] = useState('')
-  const [projectId, setProjectId] = useState('')
+  const [organizationId, setOrganizationId] =
+    useState(searchTarget?.organizationId ?? '')
+  const [focusedId, setFocusedId] =
+    useState(searchTarget?.id ?? '')
+  const [projectId, setProjectId] =
+    useState(searchTarget?.projectId ?? '')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
   const [offset, setOffset] = useState(0)
+  const [taskView, setTaskView] = useState<'list' | 'board'>('list')
+  const pageSize = taskView === 'board' ? BOARD_PAGE_SIZE : PAGE_SIZE
+  const [statusBusy, setStatusBusy] = useState(false)
+  const statusInFlight = useRef(false)
+  const statusEpoch = useRef(0)
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [commentsTask, setCommentsTask] = useState<Task | null>(null)
@@ -998,7 +1494,9 @@ export default function Tasks() {
     data: organizationsData,
     loading: organizationsLoading,
     error: organizationsError,
-  } = useQuery<OrganizationsData>(MY_ORGANIZATIONS)
+  } = useQuery<OrganizationsData>(MY_ORGANIZATIONS, {
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-first',
+  })
 
   const organizations = organizationsData?.myOrganizations ?? []
 
@@ -1006,7 +1504,7 @@ export default function Tasks() {
     (organization) => organization.id === organizationId,
   )
     ? organizationId
-    : organizations[0]?.id ?? ''
+    : focusedId ? '' : (organizations[0]?.id ?? '')
 
   const { data: membersData, loading: membersLoading, error: membersError } = useQuery<
     OrganizationMembersData,
@@ -1014,8 +1512,10 @@ export default function Tasks() {
   >(ORGANIZATION_MEMBERS, {
     variables: { organizationId: selectedOrganizationId },
     skip: !selectedOrganizationId,
-    fetchPolicy: 'cache-and-network',
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
   })
+
+  const avatarDirectory = useAvatarDirectory(selectedOrganizationId, user?.id)
 
   const currentMember = (membersData?.organizationMembers ?? []).find(
     (member) => member.user.id === user?.id,
@@ -1033,7 +1533,7 @@ export default function Tasks() {
       includeArchived: false,
     },
     skip: !selectedOrganizationId,
-    fetchPolicy: 'cache-and-network',
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
   })
 
   const projects = useMemo(
@@ -1045,7 +1545,7 @@ export default function Tasks() {
     (project) => project.id === projectId,
   )
     ? projectId
-    : projects[0]?.id ?? ''
+    : focusedId ? '' : (projects[0]?.id ?? '')
 
   const {
     data: projectMembersData,
@@ -1054,7 +1554,7 @@ export default function Tasks() {
   } = useQuery<ProjectMembersData>(TASK_PROJECT_MEMBERS, {
     variables: { organizationId: selectedOrganizationId, projectId: selectedProjectId },
     skip: !canManageTasks || !selectedProjectId,
-    fetchPolicy: 'cache-and-network',
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
   })
   const projectMemberIds = new Set(projectMembersData?.projectMembers.map((member) => member.userId) ?? [])
   const eligibleAssignees = !projectMembersLoading && !projectMembersError
@@ -1063,10 +1563,49 @@ export default function Tasks() {
       (currentRole === 'ADMIN' || member.role === 'EMPLOYEE'))
     : []
 
+  const destinationReady = Boolean(
+    focusedId &&
+    searchTarget &&
+    currentRole &&
+    !organizationsLoading &&
+    !organizationsError &&
+    !projectsLoading &&
+    !projectsError &&
+    selectedOrganizationId === searchTarget.organizationId &&
+    selectedProjectId === searchTarget.projectId
+  )
+
+  const destination = useQuery<{ task: Task }>(
+    SEARCH_DESTINATION_TASK,
+    {
+      variables: {
+        organizationId: selectedOrganizationId,
+        taskId: focusedId,
+      },
+      skip: !destinationReady,
+      fetchPolicy: 'no-cache',
+    },
+  )
+
+  const destinationTask = destination.data?.task
+
+  const focusedTask =
+    destinationReady &&
+    !destination.loading &&
+    !destination.error &&
+    destinationTask &&
+    destinationTask.id === focusedId &&
+    destinationTask.organizationId === selectedOrganizationId &&
+    destinationTask.projectId === selectedProjectId
+      ? destinationTask
+      : null
+
+  const visibleDetailsTask = detailsTask ?? focusedTask
+
   const filters: SearchTasksVariables['filters'] = {
     sortBy: 'CREATED_AT',
     sortDirection: 'DESC',
-    limit: PAGE_SIZE,
+    limit: pageSize,
     offset,
     ...(statusFilter ? { status: statusFilter as TaskStatus } : {}),
     ...(priorityFilter ? { priority: priorityFilter as TaskPriority } : {}),
@@ -1085,7 +1624,7 @@ export default function Tasks() {
       filters,
     },
     skip: !selectedOrganizationId || !selectedProjectId,
-    fetchPolicy: 'cache-and-network',
+    fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
     notifyOnNetworkStatusChange: true,
   })
 
@@ -1104,11 +1643,21 @@ export default function Tasks() {
     DeleteTaskVariables
   >(DELETE_TASK)
 
-  const page = tasksData?.searchProjectTasks
-  const tasks = useMemo(() => page?.tasks ?? [], [page])
+  const receivedPage = tasksData?.searchProjectTasks
+  const page = receivedPage?.limit === pageSize &&
+    receivedPage.offset === offset
+    ? receivedPage
+    : undefined
+  const tasks = useMemo(
+    () => (page?.tasks ?? []).filter(task =>
+      task.organizationId === selectedOrganizationId &&
+      task.projectId === selectedProjectId
+    ),
+    [page, selectedOrganizationId, selectedProjectId],
+  )
   const totalCount = page?.totalCount ?? 0
   const hasNextPage = page?.hasNextPage ?? false
-  const pageNumber = Math.floor(offset / PAGE_SIZE) + 1
+  const pageNumber = Math.floor(offset / pageSize) + 1
 
   const taskCounts = useMemo(
     () => ({
@@ -1119,6 +1668,49 @@ export default function Tasks() {
     }),
     [tasks],
   )
+
+  const boardScope = JSON.stringify([
+    user?.id,
+    selectedOrganizationId,
+    selectedProjectId,
+    statusFilter,
+    priorityFilter,
+    debouncedSearch,
+    offset,
+    taskView,
+  ])
+
+  useLayoutEffect(() => {
+    statusEpoch.current += 1
+
+    return () => {
+      statusEpoch.current += 1
+    }
+  }, [boardScope])
+
+  function canMoveTask(task: Task, status: TaskStatus): boolean {
+    if (
+      !user ||
+      !currentRole ||
+      tasksLoading ||
+      tasksError ||
+      task.organizationId !== selectedOrganizationId ||
+      task.projectId !== selectedProjectId ||
+      !NEXT_STATUSES[task.status].includes(status)
+    ) return false
+
+    if (currentRole === 'ADMIN') return true
+
+    if (currentRole === 'MANAGER') {
+      return !projectMembersLoading &&
+        !projectMembersError &&
+        projectMemberIds.has(user.id)
+    }
+
+    return currentRole === 'EMPLOYEE' &&
+      task.assigneeId === user.id &&
+      task.status !== 'IN_REVIEW'
+  }
 
   function resetPagination() {
     setOffset(0)
@@ -1171,24 +1763,70 @@ export default function Tasks() {
   }
 
   async function handleStatusChange(task: Task, status: TaskStatus) {
+    if (
+      statusInFlight.current ||
+      statusState.loading ||
+      !canMoveTask(task, status)
+    ) return
+
+    const current = tasks.find(item => item.id === task.id)
+
+    if (!current ||
+        current.status !== task.status ||
+        current.updatedAt !== task.updatedAt) return
+
+    const epoch = statusEpoch.current
+
+    statusInFlight.current = true
+    setStatusBusy(true)
     setMutationError('')
     setNotice('')
 
     try {
-      await changeTaskStatus({
+      const result = await changeTaskStatus({
         variables: {
           input: {
             organizationId: selectedOrganizationId,
             taskId: task.id,
             status,
+            expectedStatus: task.status,
           },
         },
+        fetchPolicy: 'no-cache',
       })
 
+      if (epoch !== statusEpoch.current) return
+
+      const changed = result.data?.changeTaskStatus
+
+      if (
+        !changed ||
+        changed.id !== task.id ||
+        changed.organizationId !== selectedOrganizationId ||
+        changed.projectId !== selectedProjectId ||
+        changed.status !== status
+      ) {
+        throw new Error('Unable to confirm task status change.')
+      }
+
       setNotice(`Task status updated to ${STATUS_LABELS[status]}.`)
-      await refetchTasks()
+
+      try {
+        await refetchTasks()
+      } catch {
+        if (epoch === statusEpoch.current) {
+          setMutationError(
+            'Status saved, but refreshing failed. Refresh the task list.',
+          )
+        }
+      }
     } catch (error) {
-      setMutationError(getErrorMessage(error))
+      if (epoch === statusEpoch.current) {
+        setMutationError(getErrorMessage(error))
+      }
+    } finally {
+      statusInFlight.current = false
+      setStatusBusy(false)
     }
   }
 
@@ -1218,7 +1856,7 @@ export default function Tasks() {
 
       const nextOffset =
         tasks.length === 1 && offset > 0
-          ? Math.max(0, offset - PAGE_SIZE)
+          ? Math.max(0, offset - pageSize)
           : offset
 
       if (nextOffset !== offset) {
@@ -1283,38 +1921,37 @@ export default function Tasks() {
   }
 
   return (
-    <div className="modern-workspace-page tasks-page relative min-h-screen bg-[#09090b] text-zinc-300 selection:bg-teal-500/30">
+    <div data-tf-task-ui="page" className="modern-workspace-page tasks-page relative min-h-screen bg-[#09090b] text-zinc-300 selection:bg-teal-500/30">
       {/* Premium Background Elements */}
       <div className="bg-grid-pattern pointer-events-none absolute inset-0 -z-10 opacity-40" />
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[600px] w-[1000px] -translate-x-1/2 animate-float rounded-[100%] bg-teal-500/[0.04] blur-[150px]" />
       <div className="bg-noise pointer-events-none absolute inset-0 -z-10 mix-blend-overlay opacity-50" />
 
-      <div className="mx-auto max-w-[1200px] pb-16 pt-10">
+      <div data-tf-task-ui="content" className="mx-auto max-w-[1200px] pb-16 pt-10">
         {/* Hero Section */}
-        <section className="relative overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+        <section data-tf-task-ui="hero" className="relative overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
           <div className="emerald-bg absolute inset-0" />
           <div className="camo-grid absolute inset-0" />
           <div className="absolute inset-0 bg-gradient-to-br from-teal-500/[0.05] to-transparent" />
 
-          <div className="relative rounded-[22px] bg-gradient-to-b from-white/[0.02] to-transparent p-6 sm:p-10">
+          <div data-tf-task-finish="hero-inner" className="relative rounded-[22px] bg-gradient-to-b from-white/[0.02] to-transparent p-6 sm:p-10">
             <div className="flex flex-col justify-between gap-8 xl:flex-row xl:items-end">
               <div className="max-w-2xl">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-teal-400">
                   Workspace / Task management
                 </p>
 
-                <h1 className="mt-3 text-[42px] font-light tracking-tight text-white sm:text-[48px]">
+                <h1 data-tf-task-ui="heading" className="mt-3 text-[42px] font-light tracking-tight text-white sm:text-[48px]">
                   Manage your tasks<span className="text-teal-400">.</span>
                 </h1>
 
                 <p className="mt-3.5 max-w-lg text-[15px] font-light leading-relaxed tracking-wide text-zinc-400">
-                  Organize work, track progress, and keep your team moving forward.
-                  Everything you need in one place.
+                  Turn priorities into progress. Organize, track, and deliver work with clarity.
                 </p>
               </div>
 
               {canManageTasks && (
-              <button
+              <button data-tf-task-ui="create"
                 type="button"
                 onClick={() => {
                   setMutationError('')
@@ -1333,8 +1970,9 @@ export default function Tasks() {
               )}
             </div>
 
+            <p className="mt-4 text-xs text-zinc-500">Status counts · displayed tasks</p>
             {/* Stats Cards */}
-            <div className="relative mt-10 grid grid-cols-2 gap-4 border-t border-white/[0.06] pt-8 sm:grid-cols-4">
+            <div data-tf-task-ui="stats" className="relative mt-10 grid grid-cols-2 gap-4 border-t border-white/[0.06] pt-8 sm:grid-cols-4">
               {(
                 [
                   ['To do', taskCounts.TODO, 'text-zinc-300'],
@@ -1360,12 +1998,13 @@ export default function Tasks() {
         </section>
 
         {/* Filter Section */}
-        <section className="mt-6 grid gap-5 rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 p-6 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4">
+        <section data-tf-task-ui="filters" className="mt-6 grid gap-5 rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 p-6 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4">
           <Select
             label="Organization"
             value={selectedOrganizationId}
             onChange={(value) => {
               setOrganizationId(value)
+              setFocusedId('')
               setProjectId('')
               setCreateModalOpen(false)
               setEditingTask(null)
@@ -1387,6 +2026,7 @@ export default function Tasks() {
             value={selectedProjectId}
             onChange={(value) => {
               setProjectId(value)
+              setFocusedId('')
               setCreateModalOpen(false)
               setEditingTask(null)
               setDetailsTask(null)
@@ -1439,11 +2079,18 @@ export default function Tasks() {
           </Select>
         </section>
 
+        <TimelineWorkspace
+          key={selectedOrganizationId + ':' + selectedProjectId}
+          organizationId={selectedOrganizationId}
+          projectId={selectedProjectId}
+          canManage={canManageTasks}
+          onSaved={async () => { await refetchTasks() }}
+        >
         {/* Tasks List Section */}
         <section className="mt-10 space-y-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <h3 className="text-[24px] font-light tracking-tight text-white">
+              <h3 data-tf-task-ui="list-heading" className="text-[24px] font-light tracking-tight text-white">
                 Project tasks
               </h3>
               <p className="mt-1 text-[13.5px] font-light tracking-wide text-zinc-500">
@@ -1451,7 +2098,7 @@ export default function Tasks() {
               </p>
             </div>
 
-            <div className="relative w-full sm:max-w-xs">
+            <div data-tf-task-ui="search" className="relative w-full sm:max-w-xs">
               <svg
                 className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-zinc-500"
                 viewBox="0 0 24 24"
@@ -1468,10 +2115,41 @@ export default function Tasks() {
                 maxLength={100}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                aria-label="Search tasks"
                 placeholder="Search tasks..."
                 className="h-11 w-full rounded-full border border-white/10 bg-[#0a0a0a]/50 py-2.5 pl-11 pr-4 text-[13.5px] font-light text-zinc-200 placeholder:text-zinc-600 outline-none backdrop-blur-md transition-all hover:border-white/20 focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
+          </div>
+
+          <div data-tf-task-finish="list-navigation"
+            role="group"
+            aria-label="Task display mode"
+            className="kanban-view-switch"
+          >
+            <button
+              type="button"
+              aria-pressed={taskView === 'list'}
+              disabled={statusBusy}
+              onClick={() => {
+                setTaskView('list')
+                resetPagination()
+              }}
+            >
+              Task list
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={taskView === 'board'}
+              disabled={statusBusy}
+              onClick={() => {
+                setTaskView('board')
+                resetPagination()
+              }}
+            >
+              Kanban board
+            </button>
           </div>
 
           {notice && (
@@ -1492,6 +2170,16 @@ export default function Tasks() {
             </div>
           )}
 
+          {focusedId && destinationReady && destination.loading && (
+            <p role="status">Opening selected task…</p>
+          )}
+
+          {focusedId && destinationReady && destination.error && (
+            <p role="alert">
+              The selected task is no longer available or accessible.
+            </p>
+          )}
+
           {tasksError && (
             <div
               role="alert"
@@ -1510,13 +2198,51 @@ export default function Tasks() {
                 Create a project or select another organization to start managing tasks.
               </p>
             </div>
-          ) : tasksLoading && !page ? (
+          ) : tasksLoading && (taskView === 'board' || !page) ? (
             <div className="grid min-h-[300px] place-items-center rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/50">
               <div className="text-center">
                 <div className="mx-auto size-8 animate-spin rounded-full border-2 border-zinc-800 border-t-teal-500" />
                 <p className="mt-4 text-[13.5px] font-light text-zinc-500">
                   Loading tasks…
                 </p>
+              </div>
+            </div>
+          ) : taskView === 'board' ? (
+            <div className="space-y-4">
+              <KanbanBoard
+                key={boardScope}
+                tasks={tasksLoading || tasksError ? [] : tasks}
+                busy={statusBusy || statusState.loading || tasksLoading || Boolean(tasksError)}
+                canMove={canMoveTask}
+                onMove={(task, status) => {
+                  void handleStatusChange(task, status)
+                }}
+                onOpen={setDetailsTask}
+                renderAssignee={task => task.assigneeId ? <DirectoryAvatar directory={avatarDirectory} userId={task.assigneeId} name="Assigned" showName /> : null}
+              />
+
+              <div data-tf-task-finish="pagination" className="kanban-pagination">
+                <p>
+                  Page {pageNumber} · {tasks.length} displayed · {totalCount} matching tasks
+                </p>
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={offset === 0 || tasksLoading || statusBusy}
+                    onClick={() => setOffset(value => Math.max(0, value - pageSize))}
+                  >
+                    Previous
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!hasNextPage || tasksLoading || statusBusy}
+                    onClick={() => setOffset(value => value + pageSize)}
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             </div>
           ) : tasks.length === 0 ? (
@@ -1553,8 +2279,8 @@ export default function Tasks() {
               )}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-              <div className="hidden grid-cols-[minmax(0,1fr)_130px_100px_150px] gap-6 border-b border-white/[0.06] bg-white/[0.02] px-8 py-4 md:grid">
+            <div data-tf-task-ui="list" className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/60 shadow-[0_0_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+              <div data-tf-task-ui="list-header" className="hidden grid-cols-[minmax(0,1fr)_130px_100px_150px] gap-6 border-b border-white/[0.06] bg-white/[0.02] px-8 py-4 md:grid">
                 {['Task', 'Status', 'Priority', 'Due date'].map((label) => (
                   <span
                     key={label}
@@ -1567,10 +2293,10 @@ export default function Tasks() {
 
               <div className="divide-y divide-white/[0.04]">
                 {tasks.map((task) => {
-                  const nextStatuses = NEXT_STATUSES[task.status]
+                  const nextStatuses = NEXT_STATUSES[task.status].filter(status => canMoveTask(task, status))
 
                   return (
-                    <article
+                    <article data-tf-task-ui="row"
                       key={task.id}
                       className="group relative grid gap-6 px-8 py-6 transition-all duration-200 hover:bg-white/[0.02] md:grid-cols-[minmax(0,1fr)_130px_100px_150px] md:items-center"
                     >
@@ -1597,13 +2323,16 @@ export default function Tasks() {
                             Edit
                           </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setCommentsTask(task)}
+                          <a
+                            href={`/discussions?${new URLSearchParams({
+                              organizationId: task.organizationId,
+                              projectId: task.projectId,
+                              taskId: task.id,
+                            }).toString()}`}
                             className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-teal-500/30 hover:text-teal-300"
                           >
                             Comments
-                          </button>
+                          </a>
                           <button
                             type="button"
                             onClick={() => setDetailsTask(task)}
@@ -1657,8 +2386,9 @@ export default function Tasks() {
                           (canManageTasks || task.status !== 'IN_REVIEW') && (
                           <label className="relative w-full">
                             <select
+                              aria-label={`Change status for ${task.title}`}
                               value=""
-                              disabled={statusState.loading}
+                              disabled={statusState.loading || statusBusy || tasksLoading}
                               onChange={(event) => {
                                 const nextStatus = event.target.value as TaskStatus
                                 if (nextStatuses.includes(nextStatus)) {
@@ -1713,9 +2443,9 @@ export default function Tasks() {
                         )}
 
                         {task.assigneeId && (
-                          <p className="mt-1 truncate text-[11.5px] font-light text-zinc-600">
-                            Assigned
-                          </p>
+                          <div className="mt-1 text-[11.5px] font-light text-zinc-400">
+                            <DirectoryAvatar directory={!tasksLoading && !tasksError ? avatarDirectory : undefined} userId={task.assigneeId} name="Assigned" showName />
+                          </div>
                         )}
                       </div>
                     </article>
@@ -1732,7 +2462,7 @@ export default function Tasks() {
                   <button
                     type="button"
                     disabled={offset === 0 || tasksLoading}
-                    onClick={() => setOffset((value) => Math.max(0, value - PAGE_SIZE))}
+                    onClick={() => setOffset((value) => Math.max(0, value - pageSize))}
                     className="rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-[12.5px] font-medium tracking-wide text-zinc-300 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     Previous
@@ -1741,7 +2471,7 @@ export default function Tasks() {
                   <button
                     type="button"
                     disabled={!hasNextPage || tasksLoading}
-                    onClick={() => setOffset((value) => value + PAGE_SIZE)}
+                    onClick={() => setOffset((value) => value + pageSize)}
                     className="rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-[12.5px] font-medium tracking-wide text-zinc-300 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     Next
@@ -1751,6 +2481,7 @@ export default function Tasks() {
             </div>
           )}
         </section>
+        </TimelineWorkspace>
       </div>
 
       {canManageTasks && editingTask && (
@@ -1767,25 +2498,44 @@ export default function Tasks() {
         />
       )}
 
-      {commentsTask && (
+      {commentsTask && commentsTask.organizationId === selectedOrganizationId && commentsTask.projectId === selectedProjectId && (
         <TaskCommentsPanel
+          key={commentsTask.id}
+          avatarDirectory={avatarDirectory}
           task={commentsTask}
           organizationId={selectedOrganizationId}
+          role={currentRole}
           onClose={() => setCommentsTask(null)}
         />
       )}
 
-      {detailsTask && detailsTask.organizationId === selectedOrganizationId && detailsTask.projectId === selectedProjectId && (
+      {visibleDetailsTask && visibleDetailsTask.organizationId === selectedOrganizationId && visibleDetailsTask.projectId === selectedProjectId && (
         <TaskDetailsPanel
-          key={detailsTask.id}
-          task={tasks.find((item) => item.id === detailsTask.id) ?? detailsTask}
+          key={visibleDetailsTask.id}
+          task={
+            focusedTask?.id === visibleDetailsTask.id
+              ? focusedTask
+              : tasks.find(item => item.id === visibleDetailsTask.id) ?? visibleDetailsTask
+          }
           organizationId={selectedOrganizationId}
           role={currentRole}
           userId={user?.id}
+          avatarDirectory={avatarDirectory}
           eligibleAssigneeIds={eligibleAssignees.map((member) => member.user.id)}
           assigneesReady={!projectMembersLoading && !projectMembersError && Boolean(projectMembersData)}
-          onClose={() => setDetailsTask(null)}
-          onTaskChanged={() => { void refetchTasks() }}
+          onClose={() => {
+            setDetailsTask(null)
+            setFocusedId('')
+          }}
+          onTaskChanged={() => {
+            void refetchTasks()
+
+            if (focusedTask) {
+              void destination.refetch().catch(() => {
+                setMutationError('Unable to refresh the selected task.')
+              })
+            }
+          }}
         />
       )}
 

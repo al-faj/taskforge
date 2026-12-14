@@ -12,10 +12,11 @@
   },
   "dependencies": {
     "@apollo/client": "^4.3.5",
+    "@fontsource-variable/geist": "5.3.0",
     "graphql": "^17.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "^7.18.5",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
@@ -42,9 +43,10 @@
   },
   "pnpm": {
     "overrides": {
-      "eslint>minimatch": "11.0.1",
-      "@eslint/config-array>minimatch": "11.0.1",
-      "@typescript-eslint/typescript-estree>minimatch": "11.0.1"
+      "eslint>minimatch": "11.0.10",
+      "@eslint/config-array>minimatch": "11.0.10",
+      "@typescript-eslint/typescript-estree>minimatch": "11.0.10",
+      "eslint>cross-spawn": "7.1.1"
     }
   }
 }

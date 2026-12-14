@@ -1,0 +1,82 @@
+import { recoveryFrontendUrl } from './password-recovery-url.js';
+import { InjectQueue } from '@nestjs/bullmq';
+import {
+  BadRequestException,
+  Injectable,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac, randomUUID } from 'node:crypto';
+import { Queue } from 'bullmq';
+import { validateSync } from 'class-validator';
+import { ForgotPasswordInput } from './dto/password-recovery.input.js';
+
+export const PASSWORD_RECOVERY_QUEUE = 'password-recovery';
+
+export type PasswordRecoveryJob = {
+  email: string;
+  requestedAt: number;
+};
+
+@Injectable()
+export class PasswordRecoveryQueueService {
+  constructor(
+    @InjectQueue(PASSWORD_RECOVERY_QUEUE)
+    private readonly queue: Queue<PasswordRecoveryJob>,
+    private readonly config: ConfigService,
+  ) {}
+
+  async request(email: string): Promise<boolean> {
+    if (typeof email !== 'string') {
+      throw new BadRequestException('Invalid email address');
+    }
+
+    const normalized = email.trim().toLowerCase();
+
+    const input = Object.assign(
+      new ForgotPasswordInput(),
+      { email: normalized },
+    );
+
+    if (validateSync(input).length > 0) {
+      throw new BadRequestException('Invalid email address');
+    }
+
+    try {
+      // Fail safely if reset links cannot be configured.
+      recoveryFrontendUrl(this.config);
+
+      const secret = this.config.getOrThrow<string>(
+        'JWT_ACCESS_SECRET',
+      );
+
+      const key = createHmac('sha256', secret)
+        .update('password-recovery-v1\0')
+        .update(normalized)
+        .digest('hex');
+
+      await this.queue.add(
+        'request-password-reset',
+        {
+          email: normalized,
+          requestedAt: Date.now(),
+        },
+        {
+          jobId: randomUUID(),
+          deduplication: {
+            id: key,
+            ttl: 120_000,
+          },
+          attempts: 1,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      );
+
+      return true;
+    } catch {
+      throw new Error(
+        'Password recovery is temporarily unavailable',
+      );
+    }
+  }
+}

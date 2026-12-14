@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from './env.validation.js';
+import {
+  validateApiEnv,
+  validateEnv,
+  validateVerifierEnv,
+  validateWorkerEnv,
+} from './env.validation.js';
 
 describe('validateEnv', () => {
   const validConfig = {
@@ -166,6 +171,18 @@ describe('validateEnv', () => {
       }),
     ).toThrow(/NODE_ENV must be one of/);
   });
+
+  it.each(['0', '101', '1.5', 'invalid'])(
+    'should reject invalid AI planner global daily limit: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({
+          ...validConfig,
+          AI_PLANNER_GLOBAL_DAILY_LIMIT: value,
+        }),
+      ).toThrow(/AI_PLANNER_GLOBAL_DAILY_LIMIT must be an integer/);
+    },
+  );
 
   // CORS validation
 
@@ -413,4 +430,199 @@ describe('validateEnv', () => {
       ).toThrow(/TRUST_PROXY/);
     },
   );
+
+  it('keeps the AI planner disabled by default without new required settings', () => {
+    expect(validateEnv(validConfig)).toEqual(validConfig);
+  });
+
+  it.each(['disabled', 'mock'])(
+    'accepts the %s AI planner provider without provider credentials',
+    (provider) => {
+      const config = { ...validConfig, AI_PLANNER_PROVIDER: provider };
+      expect(validateEnv(config)).toEqual(config);
+    },
+  );
+
+  it('requires the local n8n contract and two separate secrets', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
+      }),
+    ).toThrow(/AI_N8N_HMAC_SECRET/);
+
+    const config = {
+      ...validConfig,
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+      AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      AI_N8N_WEBHOOK_AUTH_SECRET: 'w'.repeat(32),
+      AI_N8N_VERIFIER_BIND_HOST: '127.0.0.1',
+      AI_N8N_VERIFIER_PORT: '3001',
+      NODE_ENV: 'test',
+    };
+    expect(validateEnv(config)).toEqual(config);
+  });
+
+  it('rejects unknown AI providers, non-local test URLs, and ungated production mode', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'gemini',
+      }),
+    ).toThrow(/AI_PLANNER_PROVIDER/);
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://n8n.example.com/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      }),
+    ).toThrow(/AI_N8N_WEBHOOK_URL/);
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        NODE_ENV: 'production',
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://127.0.0.1:5679/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      }),
+    ).toThrow(/AI_N8N_PRODUCTION_ENABLED/);
+  });
+
+  it('rejects reused n8n webhook and internal verifier secrets', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AI_PLANNER_PROVIDER: 'n8n',
+        AI_N8N_WEBHOOK_URL: 'http://localhost:5679/webhook/taskforge-ai',
+        AI_N8N_HMAC_SECRET: 's'.repeat(32),
+        AI_N8N_INTERNAL_VERIFY_SECRET: 's'.repeat(32),
+      }),
+    ).toThrow(/must be different/);
+  });
+
+  it('forbids the mock provider in production', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        NODE_ENV: 'production',
+        METRICS_ACCESS_TOKEN: 'm'.repeat(32),
+        CORS_ORIGINS: 'https://app.example.com',
+        AI_PLANNER_PROVIDER: 'mock',
+      }),
+    ).toThrow(/mock is forbidden/);
+  });
+
+  it('accepts production n8n only behind the explicit HTTPS and IP gates', () => {
+    const config = {
+      ...validConfig,
+      NODE_ENV: 'production',
+      METRICS_ACCESS_TOKEN: 'm'.repeat(32),
+      CORS_ORIGINS: 'https://app.example.com',
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_PRODUCTION_ENABLED: 'true',
+      AI_N8N_GENERAL_PLANNING: 'true',
+      AI_N8N_WEBHOOK_URL: 'https://n8n.internal:5678/webhook/taskforge-ai',
+      AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST: 'https://n8n.internal:5678',
+      AI_N8N_WEBHOOK_IP_ALLOWLIST: '10.44.0.10/32',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+      AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      AI_N8N_WEBHOOK_AUTH_SECRET: 'w'.repeat(32),
+      AI_N8N_VERIFIER_BIND_HOST: '10.45.0.10',
+      AI_N8N_VERIFIER_PORT: '3001',
+    };
+    expect(validateEnv(config)).toEqual(config);
+    expect(validateEnv({ ...config, AI_N8N_GENERAL_PLANNING: 'false' })).toBeTruthy();
+    expect(() => validateEnv({ ...config, AI_N8N_VERIFIER_BIND_HOST: '0.0.0.0' })).toThrow(/AI_N8N_VERIFIER_BIND_HOST/);
+    expect(
+      validateApiEnv({
+        ...config,
+        AI_N8N_WEBHOOK_URL: undefined,
+        AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST: undefined,
+        AI_N8N_WEBHOOK_IP_ALLOWLIST: undefined,
+        AI_N8N_HMAC_SECRET: undefined,
+        AI_N8N_INTERNAL_VERIFY_SECRET: undefined,
+        AI_N8N_WEBHOOK_AUTH_SECRET: undefined,
+        AI_N8N_VERIFIER_BIND_HOST: undefined,
+        AI_N8N_VERIFIER_PORT: undefined,
+      }),
+    ).toBeTruthy();
+    expect(
+      validateWorkerEnv({
+        ...config,
+        AI_N8N_INTERNAL_VERIFY_SECRET: undefined,
+        AI_N8N_VERIFIER_BIND_HOST: undefined,
+        AI_N8N_VERIFIER_PORT: undefined,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('rejects non-HTTPS, non-allowlisted, wildcard, and literal-IP production endpoints', () => {
+    const base = {
+      ...validConfig,
+      NODE_ENV: 'production',
+      METRICS_ACCESS_TOKEN: 'm'.repeat(32),
+      CORS_ORIGINS: 'https://app.example.com',
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_PRODUCTION_ENABLED: 'true',
+      AI_N8N_GENERAL_PLANNING: 'true',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+      AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      AI_N8N_WEBHOOK_AUTH_SECRET: 'w'.repeat(32),
+      AI_N8N_VERIFIER_BIND_HOST: '10.45.0.10',
+      AI_N8N_VERIFIER_PORT: '3001',
+      AI_N8N_WEBHOOK_IP_ALLOWLIST: '10.44.0.10/32',
+    };
+    for (const [url, origins] of [
+      [
+        'http://n8n.internal:5678/webhook/taskforge-ai',
+        'http://n8n.internal:5678',
+      ],
+      [
+        'https://evil.internal:5678/webhook/taskforge-ai',
+        'https://n8n.internal:5678',
+      ],
+      [
+        'https://10.44.0.10:5678/webhook/taskforge-ai',
+        'https://10.44.0.10:5678',
+      ],
+      [
+        'https://n8n.internal:5678/webhook/taskforge-ai',
+        'https://*.internal:5678',
+      ],
+    ]) {
+      expect(() =>
+        validateEnv({
+          ...base,
+          AI_N8N_WEBHOOK_URL: url,
+          AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST: origins,
+        }),
+      ).toThrow(/AI_N8N_WEBHOOK/);
+    }
+  });
+
+  it('validates the verifier without API or outbound provider secrets', () => {
+    const config = {
+      DATABASE_URL: validConfig.DATABASE_URL,
+      DATABASE_URL_UNPOOLED: validConfig.DATABASE_URL_UNPOOLED,
+      NODE_ENV: 'production',
+      AI_PLANNER_PROVIDER: 'n8n',
+      AI_N8N_PRODUCTION_ENABLED: 'true',
+      AI_N8N_GENERAL_PLANNING: 'true',
+      AI_N8N_HMAC_SECRET: 'h'.repeat(32),
+      AI_N8N_INTERNAL_VERIFY_SECRET: 'v'.repeat(32),
+      AI_N8N_VERIFIER_BIND_HOST: '10.45.0.10',
+      AI_N8N_VERIFIER_PORT: '3001',
+      REDIS_HOST: 'redis',
+      REDIS_PORT: '6379',
+    };
+    expect(validateVerifierEnv(config)).toEqual(config);
+    expect(validateVerifierEnv({ ...config, AI_N8N_GENERAL_PLANNING: 'false' })).toBeTruthy();
+    expect(() => validateVerifierEnv({ ...config, AI_N8N_VERIFIER_BIND_HOST: '0.0.0.0' })).toThrow(/AI_N8N_VERIFIER_BIND_HOST/);
+  });
 });

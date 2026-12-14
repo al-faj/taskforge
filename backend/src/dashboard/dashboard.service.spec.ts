@@ -70,6 +70,9 @@ describe('DashboardService', () => {
           inProgressTasks: 2,
           completedTasks: 6,
           overdueTasks: 2,
+          inReviewTasks: 4,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
 
@@ -157,6 +160,9 @@ describe('DashboardService', () => {
           inProgressTasks: 0,
           completedTasks: 0,
           overdueTasks: 0,
+          inReviewTasks: 0,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
 
@@ -174,6 +180,9 @@ describe('DashboardService', () => {
           inProgressTasks: 0,
           completedTasks: 0,
           overdueTasks: 2,
+          inReviewTasks: 8,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
     });
@@ -275,6 +284,9 @@ describe('DashboardService', () => {
           inProgressTasks: 1,
           completedTasks: 0,
           overdueTasks: 0,
+          inReviewTasks: 0,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
 
@@ -385,6 +397,9 @@ describe('DashboardService', () => {
           inProgressTasks: 0,
           completedTasks: 1,
           overdueTasks: 0,
+          inReviewTasks: 0,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
     });
@@ -403,6 +418,9 @@ describe('DashboardService', () => {
           inProgressTasks: 0,
           completedTasks: 0,
           overdueTasks: 0,
+          inReviewTasks: 0,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
 
@@ -419,6 +437,9 @@ describe('DashboardService', () => {
           inProgressTasks: 0,
           completedTasks: 0,
           overdueTasks: 0,
+          inReviewTasks: 0,
+          highPriorityPendingTasks: expect.any(Number),
+          upcomingDeadlineTasks: expect.any(Number),
         });
       });
     });

@@ -10,6 +10,7 @@ import { Prisma, Role } from '@prisma/client';
 import { EmailService, isEmailDeliveryError } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { InviteMemberInput } from './dto/invite-member.input.js';
+import { normalizeDesignation } from './member-designation.js';
 
 const NOT_A_MEMBER = 'You are not a member of this organization';
 const INVALID_INVITE = 'Invalid or expired invitation';
@@ -41,81 +42,105 @@ export class InvitationsService {
     private emailService: EmailService,
   ) {}
 
-  async inviteMember(callerId: string, input: InviteMemberInput) {
+  private async createInvitation(callerId: string, input: InviteMemberInput, email: string) {
     const { organizationId, role } = input;
+    try {
+      // Serializable also prevents two admins from committing overlapping active invites.
+      return await this.prisma.$transaction(async (tx) => {
+        // Hold the caller's membership against concurrent demotion or removal.
+        const [caller] = await tx.$queryRaw<{ role: Role }[]>`
+          SELECT "role" FROM "OrganizationMember"
+          WHERE "userId" = ${callerId} AND "organizationId" = ${organizationId}
+          FOR SHARE
+        `;
+
+        if (!caller) {
+          throw new ForbiddenException(NOT_A_MEMBER);
+        }
+
+        if (caller.role !== Role.ADMIN) {
+          throw new ForbiddenException(
+            'Only organization admins can invite members',
+          );
+        }
+
+        const designation = normalizeDesignation(input.designation ?? null);
+
+        const existingMember = await tx.organizationMember.findFirst({
+          where: {
+            organizationId,
+            user: { email: { equals: email, mode: 'insensitive' } },
+          },
+          select: { id: true },
+        });
+
+        if (existingMember) {
+          throw new ConflictException('This user is already a member');
+        }
+
+        const pending = await tx.organizationInvitation.findFirst({
+          where: {
+            organizationId,
+            email,
+            acceptedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          select: { id: true },
+        });
+
+        if (pending) {
+          throw new ConflictException(
+            'An active invitation already exists for this email',
+          );
+        }
+
+        const organization = await tx.organization.findUnique({
+          where: { id: organizationId },
+          select: { name: true },
+        });
+
+        if (!organization) {
+          throw new BadRequestException('Organization not found');
+        }
+
+        const token = randomBytes(32).toString('hex');
+        const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+
+        const invitation = await tx.organizationInvitation.create({
+          data: {
+            organizationId,
+            email,
+            role,
+            ...(designation !== null ? { designation } : {}),
+            tokenHash: hashToken(token),
+            invitedById: callerId,
+            expiresAt,
+          },
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            expiresAt: true,
+          },
+        });
+
+        return { invitation, organization, token };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === 'P2034' || (error.code === 'P2010' &&
+            (error.meta?.code === '40001' || error.meta?.code === '40P01')))) {
+        throw new ConflictException('Concurrent update detected, please retry');
+      }
+      throw error;
+    }
+  }
+
+  async inviteMember(callerId: string, input: InviteMemberInput) {
+    const { role } = input;
     const email = input.email.trim().toLowerCase();
 
-    const caller = await this.prisma.organizationMember.findUnique({
-      where: { userId_organizationId: { userId: callerId, organizationId } },
-      select: { role: true },
-    });
-
-    if (!caller) {
-      throw new ForbiddenException(NOT_A_MEMBER);
-    }
-
-    if (caller.role !== Role.ADMIN) {
-      throw new ForbiddenException(
-        'Only organization admins can invite members',
-      );
-    }
-
-    const existingMember = await this.prisma.organizationMember.findFirst({
-      where: {
-        organizationId,
-        user: { email: { equals: email, mode: 'insensitive' } },
-      },
-      select: { id: true },
-    });
-
-    if (existingMember) {
-      throw new ConflictException('This user is already a member');
-    }
-
-    const pending = await this.prisma.organizationInvitation.findFirst({
-      where: {
-        organizationId,
-        email,
-        acceptedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    });
-
-    if (pending) {
-      throw new ConflictException(
-        'An active invitation already exists for this email',
-      );
-    }
-
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { name: true },
-    });
-
-    if (!organization) {
-      throw new BadRequestException('Organization not found');
-    }
-
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
-
-    const invitation = await this.prisma.organizationInvitation.create({
-      data: {
-        organizationId,
-        email,
-        role,
-        tokenHash: hashToken(token),
-        invitedById: callerId,
-        expiresAt,
-      },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        expiresAt: true,
-      },
-    });
+    const { invitation, organization, token } = await this.createInvitation(callerId, input, email);
 
     const configuredFrontendUrl =
       this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:5173';
@@ -251,6 +276,7 @@ export class InvitationsService {
         organizationId: true,
         email: true,
         role: true,
+        designation: true,
         expiresAt: true,
         acceptedAt: true,
       },
@@ -287,6 +313,9 @@ export class InvitationsService {
           userId,
           organizationId: invitation.organizationId,
           role: invitation.role,
+          ...(invitation.designation != null
+            ? { designation: invitation.designation }
+            : {}),
         },
       });
     } catch (error) {

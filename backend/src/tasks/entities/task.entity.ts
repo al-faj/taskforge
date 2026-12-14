@@ -39,6 +39,10 @@ export class Task {
   @Field(() => Date, { nullable: true })
   dueDate?: Date | null;
 
+  @Field(() => Date, { nullable: true })
+  startDate?: Date | null;
+
+
   @Field()
   createdAt!: Date;
 

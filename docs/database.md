@@ -1,9 +1,9 @@
 # Database Architecture
 
-TaskForge uses PostgreSQL with Prisma ORM. The database contains
-15 models and 7 enums, supporting multi-tenancy, authentication,
-project management, task workflows, notifications, and reliable
-background processing.
+TaskForge uses PostgreSQL with Prisma ORM. The
+[Prisma schema](../backend/prisma/schema.prisma) contains the full data model,
+including collaboration, sprint planning, integrations and workflow automation.
+The diagram below focuses on core workspace and task relationships.
 
 ## Entity Relationship Diagram
 

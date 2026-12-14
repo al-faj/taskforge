@@ -1,18 +1,19 @@
 services:
   postgres:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:pg18-trixie
     container_name: taskforge-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-taskforge}
       POSTGRES_USER: ${POSTGRES_USER:-taskforge}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taskforge_local_only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong local PostgreSQL password}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - taskforge_postgres_data:/var/lib/postgresql/data
+      - taskforge_pg18_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-taskforge} -d ${POSTGRES_DB:-taskforge}"]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,11 +22,28 @@ services:
     image: redis:7-alpine
     container_name: taskforge-redis
     restart: unless-stopped
-    command: redis-server --save "" --appendonly no
+    # Local Redis only. Use a 64-character random hexadecimal password.
+    user: redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set a 64-character hexadecimal Redis password}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$REDIS_PASSWORD" in
+          *[!0-9a-fA-F]*|'') echo 'Invalid Redis password format' >&2; exit 1 ;;
+        esac
+        test "$${#REDIS_PASSWORD}" -eq 64 || { echo 'Invalid Redis password length' >&2; exit 1; }
+        umask 077
+        printf 'protected-mode yes\ndir /data\nsave ""\nappendonly yes\nappendfsync everysec\nmaxmemory-policy noeviction\nrequirepass %s\n' "$$REDIS_PASSWORD" > /tmp/taskforge-redis.conf
+        exec redis-server /tmp/taskforge-redis.conf
+    volumes:
+      - taskforge_redis_aof_data:/data
+    tmpfs:
+      - /tmp:size=8m,mode=1777,nosuid,nodev,noexec
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -35,16 +53,27 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: taskforge-backend
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,nosuid,nodev
     restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 256
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
+      - WORKFLOW_AUTOMATION_ENABLED=${WORKFLOW_AUTOMATION_ENABLED:-false}
       - DATABASE_URL=${DATABASE_URL}
       - DATABASE_URL_UNPOOLED=${DATABASE_URL_UNPOOLED}
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+      - METRICS_ACCESS_TOKEN
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - REFRESH_TOKEN_TTL_DAYS=${REFRESH_TOKEN_TTL_DAYS:-7}
       - NODE_ENV=${NODE_ENV:-production}
@@ -53,6 +82,7 @@ services:
       - FRONTEND_URL=${FRONTEND_URL}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?Set a 64-character hexadecimal Redis password}
       - REDIS_TLS=${REDIS_TLS:-false}
       - SMTP_HOST=${SMTP_HOST}
       - SMTP_PORT=${SMTP_PORT}
@@ -60,10 +90,24 @@ services:
       - SMTP_PASS=${SMTP_PASS}
       - SMTP_FROM=${SMTP_FROM}
       - TRUST_PROXY
+      # GitHub remains disabled unless an operator explicitly enables both
+      # gates and supplies all secrets from the deployment secret store.
+      - GITHUB_INTEGRATION_ENABLED=${GITHUB_INTEGRATION_ENABLED:-false}
+      - GITHUB_WEBHOOK_ENABLED=${GITHUB_WEBHOOK_ENABLED:-false}
+      - GITHUB_APP_ID=${GITHUB_APP_ID:-}
+      - GITHUB_APP_SLUG=${GITHUB_APP_SLUG:-}
+      - GITHUB_APP_CLIENT_ID=${GITHUB_APP_CLIENT_ID:-}
+      - GITHUB_APP_CLIENT_SECRET=${GITHUB_APP_CLIENT_SECRET:-}
+      - GITHUB_APP_PRIVATE_KEY_BASE64=${GITHUB_APP_PRIVATE_KEY_BASE64:-}
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
+      - GITHUB_CONNECTION_SECRET=${GITHUB_CONNECTION_SECRET:-}
+      - GITHUB_OAUTH_CALLBACK_URL=${GITHUB_OAUTH_CALLBACK_URL:-}
+      - GITHUB_WEBHOOK_ACTIVE_KEY_ID=${GITHUB_WEBHOOK_ACTIVE_KEY_ID:-}
+      - GITHUB_WEBHOOK_ENCRYPTION_KEYS=${GITHUB_WEBHOOK_ENCRYPTION_KEYS:-}
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health/ready"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/health/ready"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -73,21 +117,49 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: taskforge-worker
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,nosuid,nodev
     restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 256
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
+      FRONTEND_URL: ${FRONTEND_URL}
+      WORKFLOW_AUTOMATION_ENABLED: "${WORKFLOW_AUTOMATION_ENABLED:-false}"
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      METRICS_ACCESS_TOKEN:
+      CORS_ORIGINS:
       NODE_ENV: ${NODE_ENV:-production}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set a 64-character hexadecimal Redis password}
       REDIS_TLS: ${REDIS_TLS:-false}
+      GITHUB_INTEGRATION_ENABLED: ${GITHUB_INTEGRATION_ENABLED:-false}
+      GITHUB_WEBHOOK_ENABLED: ${GITHUB_WEBHOOK_ENABLED:-false}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+      GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+      GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
+      GITHUB_APP_PRIVATE_KEY_BASE64: ${GITHUB_APP_PRIVATE_KEY_BASE64:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_CONNECTION_SECRET: ${GITHUB_CONNECTION_SECRET:-}
+      GITHUB_OAUTH_CALLBACK_URL: ${GITHUB_OAUTH_CALLBACK_URL:-}
+      GITHUB_WEBHOOK_ACTIVE_KEY_ID: ${GITHUB_WEBHOOK_ACTIVE_KEY_ID:-}
+      GITHUB_WEBHOOK_ENCRYPTION_KEYS: ${GITHUB_WEBHOOK_ENCRYPTION_KEYS:-}
     command: ["node", "dist/worker.js"]
+    healthcheck:
+      disable: true # API HTTP probe does not apply to the worker.
 
   frontend:
     build:
@@ -95,13 +167,27 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_GRAPHQL_URL: ${VITE_GRAPHQL_URL:-http://localhost:3000/graphql}
+        VITE_GITHUB_INTEGRATION_ENABLED: ${VITE_GITHUB_INTEGRATION_ENABLED:-false}
+        VITE_WORKFLOW_AUTOMATION_ENABLED: ${VITE_WORKFLOW_AUTOMATION_ENABLED:-false}
     container_name: taskforge-frontend
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 128
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "127.0.0.1:80:80"
+      - "127.0.0.1:80:8080"
 
 volumes:
-  taskforge_postgres_data:
+  # Fresh PG18 storage; legacy volumes must be recovered/migrated separately.
+  taskforge_pg18_data:
+  # Dedicated durable BullMQ state; do not share between environments.
+  taskforge_redis_aof_data:

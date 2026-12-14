@@ -26,7 +26,7 @@ export const PROJECT_ANALYTICS = gql`
       statusDistribution { status count }
       overdueTasks health
       memberWorkload { userId name assigned completed overdue }
-      recentActivity { taskId type actorName createdAt }
+      recentActivity { taskId type actorName actorId createdAt }
     }
   }
 `

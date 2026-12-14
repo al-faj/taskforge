@@ -1,0 +1,278 @@
+.tf-profile-photo {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tf-profile-photo-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.tf-profile-photo-avatar {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50% !important;
+}
+
+.tf-profile-photo-controls {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.tf-profile-photo-controls p {
+  font-size: 12px;
+  opacity: .75;
+}
+
+.tf-profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tf-profile-photo-actions button {
+  padding: 9px 12px;
+  font-size: 12px;
+  border: 1px solid #77778a55;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tf-profile-photo-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.tf-photo-crop {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #77778a55;
+  border-radius: 12px;
+}
+
+.tf-photo-crop-preview {
+  width: 180px;
+  height: 180px;
+  max-width: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+}
+
+.tf-photo-crop label {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 320px);
+  font-size: 12px;
+}
+
+.tf-photo-crop input[type="range"] {
+  width: 100%;
+  cursor: pointer;
+  accent-color: #8983f7;
+}
+
+.tf-profile-photo-actions .tf-photo-save {
+  background: #625bd0;
+  color: #fff;
+}
+
+
+/* PROFESSIONAL PHOTO EDITOR START */
+
+.tf-avatar-camera-button {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+:root[data-theme] .tf-avatar-camera-button .tf-avatar {
+  width: 88px !important;
+  height: 88px !important;
+  border-radius: 50% !important;
+}
+
+.tf-avatar-camera {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border: 3px solid #171c26;
+  border-radius: 50%;
+  background: #7469dc;
+  color: white;
+}
+
+:root[data-theme="light"] .tf-avatar-camera {
+  border-color: #fff;
+}
+
+:root[data-theme] dialog.tf-photo-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+
+  width: min(440px, calc(100% - 32px)) !important;
+  max-height: calc(100dvh - 32px);
+  height: fit-content;
+
+  padding: 0 !important;
+  overflow: auto;
+
+  border: 1px solid #343847;
+  border-radius: 18px;
+
+  background: #14161e;
+  color: #edf0f7;
+
+  box-shadow: 0 24px 90px #0008;
+}
+
+.tf-photo-dialog::backdrop {
+  background: rgba(0, 0, 0, .72);
+  backdrop-filter: blur(5px);
+}
+
+.tf-photo-dialog-inner {
+  display: grid;
+  gap: 22px;
+  padding: 24px;
+}
+
+.tf-photo-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tf-photo-dialog-header h3 {
+  font-size: 19px !important;
+  font-weight: 600;
+  margin: 0;
+}
+
+.tf-photo-dialog-header p {
+  font-size: 12px;
+  opacity: .65;
+  margin-top: 5px;
+}
+
+.tf-photo-close {
+  background: transparent !important;
+  border: 0 !important;
+  color: #ef777e;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.tf-photo-editor-stage {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px 10px;
+
+  background: #090b11;
+  border-radius: 12px;
+}
+
+:root[data-theme]
+.settings-page
+.tf-photo-dialog
+canvas.tf-photo-crop-preview {
+  display: block !important;
+
+  width: min(244px, 100%) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+
+  border-radius: 50% !important;
+  clip-path: circle(50% at 50% 50%) !important;
+
+  overflow: hidden !important;
+  padding: 0 !important;
+
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tf-photo-dialog canvas.tf-photo-crop-preview:active {
+  cursor: grabbing;
+}
+
+.tf-photo-editor-stage p {
+  font-size: 11px;
+  opacity: .65;
+  text-align: center;
+}
+
+.tf-photo-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tf-photo-zoom-row input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #8983f7;
+  cursor: pointer;
+}
+
+.tf-photo-zoom-row button,
+.tf-photo-dialog-footer button {
+  padding: 10px 16px;
+  border: 1px solid #77778a55;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tf-photo-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+
+  border-top: 1px solid #77778a33;
+  padding-top: 16px;
+}
+
+.tf-photo-dialog-footer .tf-photo-save {
+  background: #7469dc !important;
+  color: #fff !important;
+  border-color: #8983f7;
+}
+
+.tf-photo-dialog button:disabled,
+.tf-avatar-camera-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+:root[data-theme="light"] dialog.tf-photo-dialog {
+  background: #fff;
+  color: #171923;
+  border-color: #dcdde5;
+}
+
+:root[data-theme="light"] .tf-photo-editor-stage {
+  background: #edf0f5;
+}
+
+/* PROFESSIONAL PHOTO EDITOR END */

@@ -25,6 +25,13 @@ export class NotificationsResolver {
     return this.notificationsService.findMyNotifications(user.id, input);
   }
 
+@Query(() => NotificationsPage, { name: 'discussionNotifications' })
+discussionNotifications(
+  @CurrentUser() user: { id: string },
+  @Args('input') input: NotificationsPaginationInput,
+) {
+  return this.notificationsService.findDiscussionNotifications(user.id, input);
+}
   @Query(() => Int, { name: 'unreadNotificationCount' })
   unreadNotificationCount(
     @CurrentUser() user: { id: string },

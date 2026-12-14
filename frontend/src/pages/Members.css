@@ -6,7 +6,7 @@
 
 .members-content {
   max-width: 1200px;
-  padding: 8px 0 48px;
+  padding: 4px 0 32px;
 }
 
 .members-page section[class*="border"] {
@@ -36,8 +36,8 @@
 .members-page article > p:nth-of-type(2) {
   margin-top: 12px;
   color: var(--app-text);
-  font-size: 32px;
-  font-weight: 650;
+  font-size: 26px;
+  font-weight: 580;
   letter-spacing: -.035em;
 }
 
@@ -55,7 +55,7 @@
 
 .members-page .member-role-badge {
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 550;
   letter-spacing: .035em;
 }
 
@@ -84,7 +84,7 @@
 }
 
 .members-page :is(input, select) {
-  min-height: 42px;
+  min-height: 38px;
   border: 1px solid var(--app-border);
   border-radius: 8px;
   background: var(--app-surface);
@@ -145,13 +145,13 @@
 }
 
 .members-page tbody td {
-  padding-block: 16px;
+  padding-block: 12px;
 }
 
 .members-page tbody td:first-child p:first-child {
   color: var(--app-text);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .members-page tbody td:first-child p:last-child,
@@ -219,7 +219,7 @@
   }
 
   .members-page article {
-    padding: 18px;
+    padding: 15px;
   }
 
   .members-page [role="dialog"],
@@ -236,7 +236,1362 @@
 :root[data-theme="dark"] .members-page section[class*="border-white"],
 :root[data-theme="dark"] .members-page section[class*="border-zinc"],
 :root[data-theme="dark"] .members-page article {
-    border-color: transparent;
-    border-radius: 16px;
+    border-color: var(--app-border);
+    border-radius: 12px;
     box-shadow: var(--app-shadow);
+}
+
+/* TaskForge signature Team design */
+
+.members-page {
+  --team-surface: var(--app-surface);
+  --team-inner: var(--app-elevated, var(--app-surface));
+  --team-line: var(--app-border);
+
+  background: transparent;
+  font-family: var(--app-font);
+  font-weight: 400;
+}
+
+:root[data-theme='dark'] .members-page {
+  --team-surface: #151c25;
+  --team-inner: #121820;
+  --team-line: rgba(135,170,210,.15);
+}
+
+:root[data-theme] .members-page
+[data-tf-team="content"] {
+  width: 100%;
+  max-width: 1600px;
+  min-width: 0;
+  margin-inline: auto;
+  background: transparent;
+}
+
+@media (min-width: 1100px) {
+  :root[data-theme] .members-page
+  [data-tf-team="content"] {
+    padding-inline: 0;
+  }
+}
+
+:root[data-theme] .members-page h1 {
+  font-size: clamp(26px,2.4vw,30px);
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+
+.members-page h2 {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+/* Consistent workspace surfaces */
+
+:root[data-theme] .members-page
+section[class*="rounded"][class*="border"] {
+  background: var(--team-surface);
+  border: 1px solid var(--team-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+:root[data-theme] .members-page
+[data-tf-team="stats"] {
+  gap: 14px;
+}
+
+:root[data-theme] .members-page
+[data-tf-team="stats"] > * {
+  position: relative;
+  min-height: 106px;
+  padding: 16px;
+
+  background: var(--team-surface);
+  border: 1px solid var(--team-line);
+  border-radius: 11px;
+  box-shadow: none;
+
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+
+.members-page [data-tf-team="stats"] > *
+> :first-child {
+  padding-right: 34px;
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.members-page [data-tf-team="stats"] > *
+> :last-child {
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.members-page [data-tf-team="stats"] > *
+:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Metric accents */
+
+[data-tf-team="stats"] > :nth-child(1) {
+  --member-tone: var(--icon-blue, #79b8f5);
+}
+
+[data-tf-team="stats"] > :nth-child(2) {
+  --member-tone: var(--app-accent-text);
+}
+
+[data-tf-team="stats"] > :nth-child(3) {
+  --member-tone: var(--icon-amber, #e4b66c);
+}
+
+[data-tf-team="stats"] > :nth-child(4) {
+  --member-tone: var(--app-success);
+}
+
+[data-tf-team="stats"] > *::after {
+  content: '';
+  position: absolute;
+  top: 19px;
+  right: 19px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--member-tone);
+  box-shadow: 0 0 0 6px color-mix(
+    in srgb,
+    var(--member-tone) 12%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Search and filters */
+
+:root[data-theme] .members-page
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select, textarea) {
+  background-color: var(--team-inner);
+  color: var(--app-text);
+  border-color: var(--team-line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+:root[data-theme] .members-page
+:is(input, select, textarea):focus-visible {
+  border-color: var(--app-focus);
+  outline: 1px solid var(--app-focus);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.members-page input::placeholder {
+  color: var(--app-muted);
+}
+
+/* Member rows */
+
+:root[data-theme] .members-page table {
+  background: transparent;
+  border-collapse: collapse;
+}
+
+:root[data-theme] .members-page thead {
+  background: color-mix(
+    in srgb,
+    var(--team-surface) 95%,
+    var(--app-secondary)
+  );
+}
+
+.members-page th {
+  padding-block: 13px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .025em;
+  text-transform: none;
+}
+
+.members-page td {
+  padding-block: 15px;
+  border-color: var(--team-line);
+  font-size: 13px;
+}
+
+:root[data-theme] .members-page tbody tr {
+  background: transparent;
+}
+
+.members-page
+:is(td, article) span[class*="rounded-xl"][class*="size-"] {
+  border-radius: 50%;
+}
+
+.members-page button {
+  font-weight: 450;
+}
+
+.members-page button:disabled {
+  cursor: not-allowed;
+}
+
+/* Desktop hover */
+
+@media (hover:hover) and (pointer:fine)
+and (prefers-reduced-motion:no-preference) {
+
+  :root[data-theme] .members-page
+  [data-tf-team="stats"] > *:hover {
+    transform: translateY(-2px) scale(1.008);
+
+    border-color: color-mix(
+      in srgb,
+      var(--app-secondary) 30%,
+      var(--team-line)
+    );
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  [data-tf-team="stats"] > * {
+    transition: none;
+  }
+}
+
+/* Members signature finish START */
+
+.members-page {
+  --team-surface: var(--app-surface);
+  --team-inner: var(--app-elevated);
+  --team-line: var(--app-border);
+
+  font-family: var(--app-font);
+  font-weight: 400;
+}
+
+:root[data-theme="dark"] .members-page {
+  --team-surface: #151c25;
+  --team-inner: #121820;
+  --team-line: rgba(135, 170, 210, .15);
+}
+
+/* Typography */
+
+:root[data-theme] .members-page h1 {
+  font-size: clamp(26px, 2.4vw, 30px);
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+.members-page h1 + p {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+
+  color: color-mix(
+    in srgb,
+    var(--app-muted) 80%,
+    var(--app-text)
+  );
+}
+
+.members-page h2 {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+/* Premium statistic cards */
+
+:root[data-theme]
+.members-page [data-tf-team="stats"] {
+  gap: 14px;
+}
+
+:root[data-theme]
+.members-page [data-tf-team="stats"] > * {
+  position: relative;
+
+  min-width: 0;
+  min-height: 110px;
+  padding: 16px;
+
+  background: var(--team-surface);
+  border: 1px solid var(--team-line);
+  border-radius: 11px;
+  box-shadow: none;
+
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.members-page [data-tf-team="stats"] > *
+> :first-child {
+  padding-right: 38px;
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.members-page [data-tf-team="stats"] > *
+> p:nth-of-type(2) {
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.members-page [data-tf-team="stats"] > *
+> :last-child {
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+
+/* Semantic icon palette */
+
+.members-page [data-tf-team="stats"]
+> :nth-child(1) {
+  --team-tone: var(--icon-blue, #79b8f5);
+}
+
+.members-page [data-tf-team="stats"]
+> :nth-child(2) {
+  --team-tone: var(--icon-violet, #b7a8f4);
+}
+
+.members-page [data-tf-team="stats"]
+> :nth-child(3) {
+  --team-tone: var(--icon-amber, #e4b66c);
+}
+
+.members-page [data-tf-team="stats"]
+> :nth-child(4) {
+  --team-tone: var(--app-success);
+}
+
+/* Dashboard-style circular icons */
+
+:root[data-theme]
+.members-page [data-tf-team="stats"] > *::after {
+  content: "";
+  position: absolute;
+
+  top: 15px;
+  right: 15px;
+  width: 34px;
+  height: 34px;
+
+  border-radius: 50%;
+
+  background: color-mix(
+    in srgb,
+    var(--team-tone) 11%,
+    transparent
+  );
+
+  box-shadow: none;
+  pointer-events: none;
+}
+
+:root[data-theme]
+.members-page [data-tf-team="stats"] > *::before {
+  content: "";
+  position: absolute;
+
+  top: 23px;
+  right: 23px;
+  width: 18px;
+  height: 18px;
+
+  background: var(--team-tone);
+
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Member table */
+
+.members-page th,
+.members-page [role="columnheader"] {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .015em;
+  text-transform: none;
+}
+
+.members-page td {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.members-page tbody tr {
+  transition: background-color 180ms ease;
+}
+
+.members-page .member-role-badge {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .025em;
+}
+
+/* Refined search field */
+
+:root[data-theme]
+.members-page input[placeholder*="Search by name"] {
+  height: 42px;
+  min-height: 42px;
+  padding-left: 38px;
+
+  background-color: var(--team-inner);
+
+  border-radius: 8px;
+  border-width: 1px;
+
+  font-size: 13px;
+}
+
+.members-page
+input[placeholder*="Search by name"]::placeholder {
+  color: var(--app-muted);
+  opacity: .95;
+}
+
+/* Accessible input treatment */
+
+:root[data-theme] .members-page
+:is(input, textarea, select):not(
+  [type="checkbox"],
+  [type="radio"],
+  [type="hidden"],
+  [aria-invalid="true"]
+):focus {
+  border-width: 1px;
+  border-color: var(--app-focus, var(--app-secondary));
+  box-shadow: none;
+}
+
+/* Compact invitation dialog */
+
+:root[data-theme] body
+[data-tf-team-dialog="invite"] {
+
+  width: min(520px, calc(100vw - 32px)) !important;
+  max-width: 520px !important;
+  min-width: 0 !important;
+
+  flex-shrink: 0;
+  box-sizing: border-box;
+
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  color: var(--app-text);
+  background: var(--app-surface);
+
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+
+  box-shadow:
+    0 24px 70px -25px rgba(0, 0, 0, .4);
+}
+
+:root[data-theme="dark"] body
+[data-tf-team-dialog="invite"] {
+  background: #151c25;
+  border-color: rgba(135, 170, 210, .19);
+}
+
+[data-tf-team-dialog="invite"] > header {
+  padding: 24px;
+  background: transparent;
+  border-color: var(--app-border);
+}
+
+:root[data-theme]
+[data-tf-team-dialog="invite"] h2 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.3;
+}
+
+[data-tf-team-dialog="invite"] h2 + p {
+  margin-top: 7px;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+[data-tf-team-dialog="invite"] form {
+  padding: 24px;
+  background: transparent;
+}
+
+[data-tf-team-dialog="invite"] label {
+  font-size: 13px;
+  font-weight: 450;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+:root[data-theme]
+[data-tf-team-dialog="invite"]
+:is(input, select, textarea) {
+  min-height: 43px;
+  padding-inline: 12px;
+
+  font-family: var(--app-font);
+  font-size: 14px;
+  font-weight: 400;
+
+  border-radius: 8px;
+  border-width: 1px;
+}
+
+:root[data-theme]
+[data-tf-team-dialog="invite"]
+:is(input, textarea, select):not(
+  [aria-invalid="true"]
+):focus {
+  border-width: 1px;
+  border-color: var(--app-focus, var(--app-secondary));
+  box-shadow: none;
+}
+
+[data-tf-team-dialog="invite"] button {
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+[data-tf-team-dialog="invite"]
+button[type="submit"] {
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+/* Professional red close controls */
+
+:root[data-theme="dark"]
+[data-tf-team-dialog="invite"]
+button[data-tf-close="true"] {
+  color: #f0a0b2;
+  background: rgba(225, 93, 122, .075);
+  border: 1px solid rgba(225, 93, 122, .22);
+}
+
+:root[data-theme="dark"]
+[data-tf-team-dialog="invite"]
+button[data-tf-close="true"]:not(:disabled):hover {
+  background: rgba(225, 93, 122, .14);
+  border-color: rgba(225, 93, 122, .35);
+}
+
+/* Subtle premium interactions */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .members-page tbody tr:hover {
+    background: color-mix(
+      in srgb,
+      var(--team-surface) 95%,
+      var(--app-secondary)
+    );
+  }
+}
+
+@media (hover: hover)
+and (pointer: fine)
+and (prefers-reduced-motion: no-preference) {
+
+  :root[data-theme]
+  .members-page [data-tf-team="stats"] > *:hover {
+    transform: translateY(-2px) scale(1.01);
+
+    border-color: color-mix(
+      in srgb,
+      var(--app-secondary) 30%,
+      var(--team-line)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .members-page [data-tf-team="stats"] > *,
+  .members-page tbody tr {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+
+  [data-tf-team-dialog="invite"] > header,
+  [data-tf-team-dialog="invite"] form {
+    padding: 18px;
+  }
+}
+
+.members-page [data-tf-team="stats"] > :nth-child(1)::before {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%227%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M22%2021v-2a4%204%200%200%200-3-3.9M16%203.2a4%204%200%200%201%200%207.6%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.members-page [data-tf-team="stats"] > :nth-child(2)::before {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2022s8-4%208-11V5l-8-3-8%203v6c0%207%208%2011%208%2011Z%22%2F%3E%3Cpath%20d%3D%22m9%2012%202%202%204-4%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.members-page [data-tf-team="stats"] > :nth-child(3)::before {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%207V5a2%202%200%200%201%202-2h4a2%202%200%200%201%202%202v2M3%2012h18M10%2012v2h4v-2%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.members-page [data-tf-team="stats"] > :nth-child(4)::before {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%228%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M4%2021v-2a5%205%200%200%201%205-5h6a5%205%200%200%201%205%205v2%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.members-page :not(:has(> svg)) > input[placeholder*="Search by name"] {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2379b8f5%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%227%22%2F%3E%3Cpath%20d%3D%22m16%2016%205%205%22%2F%3E%3C%2Fsvg%3E");
+  background-size: 16px;
+  background-position: 12px center;
+  background-repeat: no-repeat;
+}
+
+.members-page :has(> input[placeholder*="Search by name"]) > svg {
+  color: var(--icon-blue, #79b8f5);
+}
+
+/* Members signature finish END */
+
+
+/* Member designation and card view */
+
+.members-page .member-avatar {
+  border-radius: 50%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  object-fit: cover;
+}
+
+.member-view-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--team-line);
+  border-radius: 10px;
+}
+
+.members-page .member-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.member-view-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.members-page .member-view-toggle button[aria-pressed="true"] {
+  color: var(--app-secondary);
+  background: color-mix(in srgb, var(--app-secondary) 14%, transparent);
+}
+
+.member-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+  padding: 24px;
+}
+
+.members-page .member-profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 26px 18px 18px;
+  text-align: center;
+  background: var(--team-surface);
+  border: 1px solid var(--team-line);
+  border-radius: 16px;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.member-profile-card .member-avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 24px;
+}
+
+.member-card-name {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.member-card-you {
+  margin-left: 8px;
+  color: var(--app-secondary);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.member-designation {
+  color: var(--app-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.member-card-email,
+.member-card-date {
+  font-size: 12px;
+  opacity: .75;
+  overflow-wrap: anywhere;
+}
+
+.member-card-footer {
+  margin-top: auto;
+  padding-top: 15px;
+  width: 100%;
+  border-top: 1px solid var(--team-line);
+}
+
+.member-profile-card .member-actions {
+  justify-content: center;
+}
+
+.members-page .member-edit-designation {
+  padding: 7px 10px;
+  border: 1px solid var(--team-line);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--app-secondary);
+  cursor: pointer;
+}
+
+.member-designation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .7);
+  backdrop-filter: blur(5px);
+}
+
+.member-designation-dialog {
+  width: min(100%, 460px);
+  padding: 26px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background: #101522;
+  color: #f1f3fb;
+  border: 1px solid var(--team-line);
+  border-radius: 17px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+}
+
+:root[data-theme="light"] .member-designation-dialog {
+  background: #fff;
+  color: #172033;
+}
+
+.member-designation-dialog h2 {
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.member-designation-dialog > p {
+  margin: 8px 0 24px;
+  opacity: .7;
+}
+
+.member-designation-dialog label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.member-designation-input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--team-line, #697089);
+  border-radius: 8px;
+  outline: none;
+}
+
+.member-designation-input:focus {
+  border-color: var(--app-focus, #9694ff);
+}
+
+.member-designation-help {
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: .75;
+}
+
+.member-designation-error {
+  margin-top: 12px;
+  color: #e65a77;
+  font-size: 13px;
+}
+
+.member-designation-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.member-designation-footer button {
+  padding: 10px 15px;
+  border: 1px solid var(--team-line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.member-designation-footer button[type="submit"] {
+  background: linear-gradient(135deg, #6764da, #514fbc);
+  color: white;
+}
+
+.member-designation-footer button:disabled,
+.members-page .member-edit-designation:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .members-page .member-profile-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--app-secondary);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .members-page .member-profile-card {
+    transition: none;
+  }
+}
+
+
+/* PREMIUM MEMBER CARD REFINEMENT START */
+
+:root[data-theme] .members-page .member-card-grid {
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(100%, 248px), 280px));
+
+  justify-content: start;
+  align-items: stretch;
+  gap: 16px;
+  padding: 20px;
+}
+
+/* Sophisticated midnight-indigo surface */
+
+:root[data-theme="dark"]
+.members-page .member-profile-card {
+  background: linear-gradient(
+    145deg,
+    #191d30 0%,
+    #151a29 48%,
+    #111724 100%
+  ) !important;
+
+  border: 1px solid #2e344c !important;
+
+  box-shadow:
+    inset 0 1px 0 rgba(184, 179, 255, .045),
+    0 5px 18px rgba(0, 0, 0, .12);
+}
+
+:root[data-theme]
+.members-page .member-profile-card {
+  position: relative;
+
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+
+  padding: 20px 16px 14px;
+  gap: 9px;
+
+  border-radius: 14px;
+
+  text-align: center;
+
+  transition:
+    transform .2s ease,
+    border-color .2s ease,
+    box-shadow .2s ease;
+}
+
+/* Perfect circular avatar */
+
+:root[data-theme]
+.members-page .member-profile-card .member-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px;
+  min-height: 64px;
+
+  border-radius: 50% !important;
+
+  background: linear-gradient(
+    145deg,
+    rgba(145, 128, 245, .20),
+    rgba(105, 112, 205, .07)
+  );
+
+  border: 1px solid rgba(165, 155, 255, .24);
+
+  color: #c5baff;
+
+  font-size: 21px !important;
+  font-weight: 500 !important;
+
+  object-fit: cover;
+  overflow: hidden;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    0 4px 12px rgba(0, 0, 0, .10);
+}
+
+/* Member name */
+
+:root[data-theme]
+.members-page .member-profile-card .member-card-name {
+  margin: 4px 0 0 !important;
+
+  max-width: 100%;
+
+  font-size: 15px !important;
+  font-weight: 550 !important;
+  line-height: 1.4 !important;
+  letter-spacing: -.2px;
+
+  overflow-wrap: anywhere;
+}
+
+/* Professional designation */
+
+:root[data-theme]
+.members-page .member-profile-card .member-designation {
+  margin: 0 !important;
+
+  max-width: 100%;
+
+  font-size: 12px !important;
+  font-weight: 450 !important;
+  line-height: 1.5 !important;
+
+  color: #b5aaf5;
+  overflow-wrap: anywhere;
+}
+
+/* Correct oversized email typography */
+
+:root[data-theme]
+.members-page .member-profile-card p.member-card-email {
+  display: block !important;
+
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+
+  margin: 6px 0 0 !important;
+  padding: 0 !important;
+
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+
+  letter-spacing: 0 !important;
+
+  color: #929bb1;
+
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+
+  opacity: 1 !important;
+}
+
+/* Account creation date */
+
+:root[data-theme]
+.members-page .member-profile-card p.member-card-date {
+  margin: 0 0 4px !important;
+
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+
+  color: #7e879d;
+  opacity: 1 !important;
+}
+
+/* Compact role badge */
+
+:root[data-theme]
+.members-page .member-profile-card .member-role-badge {
+  font-size: 10px !important;
+  padding: 3px 10px !important;
+}
+
+/* Compact management controls */
+
+:root[data-theme]
+.members-page .member-profile-card .member-card-footer {
+  padding-top: 11px;
+  margin-top: auto;
+  width: 100%;
+
+  border-top: 1px solid rgba(148, 154, 190, .14);
+}
+
+:root[data-theme]
+.members-page .member-profile-card .member-actions {
+  justify-content: center;
+  gap: 6px;
+}
+
+:root[data-theme]
+.members-page .member-profile-card .member-actions
+:is(button, select) {
+  min-height: 30px;
+  padding: 5px 8px !important;
+
+  font-size: 11px !important;
+  font-weight: 500 !important;
+
+  border-radius: 7px;
+}
+
+.members-page .member-profile-card
+:is(button, select):not(:disabled) {
+  cursor: pointer;
+}
+
+.members-page .member-profile-card
+:is(button, select):disabled {
+  cursor: not-allowed;
+}
+
+/* Refined light theme */
+
+:root[data-theme="light"]
+.members-page .member-profile-card {
+  background: linear-gradient(
+    145deg,
+    #f9f8ff,
+    #f0f2fa
+  ) !important;
+
+  border: 1px solid #dcdcec !important;
+
+  box-shadow: 0 4px 15px rgba(54, 47, 110, .05);
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card .member-avatar {
+  color: #6254b3;
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card .member-designation {
+  color: #6555b4;
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card p.member-card-email {
+  color: #626c81;
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card p.member-card-date {
+  color: #737d91;
+}
+
+/* Premium hover without excessive animation */
+
+@media (hover: hover) and (pointer: fine)
+and (prefers-reduced-motion: no-preference) {
+
+  :root[data-theme="dark"]
+  .members-page .member-profile-card:hover {
+    transform: translateY(-3px);
+
+    border-color: #635a91 !important;
+
+    box-shadow:
+      0 12px 30px rgba(0, 0, 0, .22),
+      0 0 18px rgba(133, 112, 245, .055);
+  }
+
+  :root[data-theme="light"]
+  .members-page .member-profile-card:hover {
+    transform: translateY(-3px);
+
+    border-color: #b7afe4 !important;
+
+    box-shadow: 0 10px 24px rgba(72, 59, 130, .10);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .members-page .member-profile-card {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* PREMIUM MEMBER CARD REFINEMENT END */
+
+
+/* DISTINCT MEMBER CARD FINISH START */
+
+:root[data-theme="dark"]
+.members-page .member-profile-card {
+  background:
+    radial-gradient(
+      ellipse at 10% 0%,
+      rgba(77, 172, 181, .14),
+      transparent 62%
+    ),
+    linear-gradient(
+      155deg,
+      #17323d 0%,
+      #142532 48%,
+      #101b28 100%
+    ) !important;
+
+  border: 1px solid #345361 !important;
+
+  box-shadow:
+    inset 0 1px 0 rgba(159, 220, 226, .09),
+    0 8px 24px rgba(0, 0, 0, .18);
+}
+
+:root[data-theme="dark"]
+.members-page .member-profile-card .member-designation {
+  color: #a2d4d0 !important;
+}
+
+:root[data-theme="dark"]
+.members-page .member-profile-card p.member-card-email {
+  color: #a7b5c4;
+}
+
+:root[data-theme="dark"]
+.members-page .member-profile-card p.member-card-date {
+  color: #96a5b6;
+}
+
+:root[data-theme="dark"]
+.members-page .member-profile-card .member-card-footer {
+  border-color: rgba(145, 203, 214, .15);
+}
+
+:root[data-theme="dark"]
+.members-page .member-profile-card .member-edit-designation {
+  background: rgba(109, 190, 193, .07);
+  border-color: rgba(109, 190, 193, .20);
+  color: #b4d9dc;
+}
+
+@media (hover: hover) and (pointer: fine)
+and (prefers-reduced-motion: no-preference) {
+
+  :root[data-theme="dark"]
+  .members-page .member-profile-card:hover {
+    transform: translateY(-3px);
+
+    border-color: #527d87 !important;
+
+    box-shadow:
+      inset 0 1px 0 rgba(159, 220, 226, .12),
+      0 14px 32px rgba(0, 0, 0, .25),
+      0 0 20px rgba(79, 171, 181, .08);
+  }
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card {
+  background: linear-gradient(
+    145deg,
+    #eef8f8,
+    #eaf0f6
+  ) !important;
+
+  border-color: #c5dadd !important;
+}
+
+:root[data-theme="light"]
+.members-page .member-profile-card .member-designation {
+  color: #356c73 !important;
+}
+
+/* DISTINCT MEMBER CARD FINISH END */
+
+/* SHARED TEAM PROFILE PHOTOS */
+
+.members-page .member-avatar {
+  border-radius: 50% !important;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.members-page .member-avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50% !important;
+}
+
+.members-page .member-profile-card .member-avatar {
+  width: 64px !important;
+  height: 64px !important;
+}
+
+.members-page td .member-avatar {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+/* UI-02: compact, neutral Team cards; preserve roles, actions and avatar photos. */
+:root[data-theme] .app-shell .members-page {
+  --team-surface: var(--app-surface);
+  --team-inner: var(--app-elevated);
+  --team-line: var(--app-border);
+}
+:root[data-theme] .app-shell .members-page [data-tf-team='stats'] > * {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: none;
+  border-radius: 10px;
+}
+:root[data-theme] .app-shell .members-page [data-tf-team='stats'] > *:hover { transform: none; box-shadow: none; }
+:root[data-theme] .app-shell .members-page [data-tf-team='stats'] > *::after { box-shadow: none; }
+:root[data-theme] .app-shell .members-page .member-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 242px), 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card {
+  background: var(--app-surface) !important;
+  border: 1px solid var(--app-border) !important;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 18px 14px 14px;
+  gap: 6px;
+  transform: none;
+  transition: border-color 150ms ease;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card:hover {
+  border-color: var(--tf-ui-border-hover) !important;
+  background: var(--app-surface) !important;
+  transform: none;
+  box-shadow: none;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card .member-avatar {
+  width: 52px !important;
+  height: 52px !important;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 50% !important;
+  background: var(--app-accent-surface);
+  color: var(--app-accent-text);
+  border-color: var(--app-border);
+  box-shadow: none;
+  font-size: 18px !important;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card .member-card-name {
+  color: var(--app-text);
+  font-size: 15px !important;
+  font-weight: 550 !important;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card .member-designation {
+  color: var(--app-muted) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card :is(p.member-card-email, p.member-card-date) {
+  color: var(--app-muted);
+  font-size: 12px !important;
+  opacity: 1;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card .member-card-footer { border-color: var(--app-border); }
+:root[data-theme] .app-shell .members-page .member-profile-card .member-actions { flex-wrap: wrap; }
+:root[data-theme] .app-shell .members-page .member-profile-card .member-actions :is(button, select) {
+  min-height: 32px;
+  font-size: 12px !important;
+}
+:root[data-theme] .app-shell .members-page .member-profile-card .member-edit-designation {
+  background: var(--app-elevated);
+  color: var(--app-text);
+  border-color: var(--app-border);
+}
+:root[data-theme] .app-shell .members-page .member-role-badge {
+  font-size: 11px !important;
+  font-weight: 500;
+  letter-spacing: .01em;
+  text-transform: none;
+}
+:root[data-theme] .app-shell .members-page .role-admin {
+  background: var(--app-accent-surface);
+  color: var(--app-accent-text);
+  border-color: color-mix(in srgb, var(--app-accent) 32%, var(--app-border));
+}
+:root[data-theme] .app-shell .members-page .role-manager {
+  background: color-mix(in srgb, var(--app-success) 9%, var(--app-surface));
+  color: var(--app-success);
+  border-color: color-mix(in srgb, var(--app-success) 22%, var(--app-border));
+}
+:root[data-theme] .app-shell .members-page .role-employee {
+  background: var(--app-elevated);
+  color: var(--app-muted);
+  border-color: var(--app-border);
+}
+@media (max-width: 480px) {
+  :root[data-theme] .app-shell .members-page .member-card-grid { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] .app-shell .members-page .member-profile-card { transition: none; }
 }

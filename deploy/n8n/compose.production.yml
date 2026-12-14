@@ -1,0 +1,225 @@
+name: taskforge-n8n-production
+
+services:
+  worker:
+    image: ${TASKFORGE_BACKEND_IMAGE:?set an immutable TaskForge backend image digest}
+    restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 256
+    command: ["node", "dist/worker.js"]
+    healthcheck:
+      disable: true # Worker heartbeat is monitored through the API.
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?required}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?required}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?required by the shared worker runtime}
+      METRICS_ACCESS_TOKEN: ${METRICS_ACCESS_TOKEN:?required by production validation}
+      CORS_ORIGINS: ${CORS_ORIGINS:?required by production validation}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_TLS: ${REDIS_TLS:-false}
+      AI_PLANNER_PROVIDER: ${AI_PLANNER_PROVIDER:-disabled}
+      AI_N8N_PRODUCTION_ENABLED: ${AI_N8N_PRODUCTION_ENABLED:-false}
+      AI_N8N_GENERAL_PLANNING: ${AI_N8N_GENERAL_PLANNING:-false}
+      NODE_EXTRA_CA_CERTS: /run/tls/n8n-ca.crt
+      AI_N8N_WEBHOOK_URL: https://n8n.internal:5678/webhook/taskforge-ai
+      AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST: https://n8n.internal:5678
+      AI_N8N_WEBHOOK_IP_ALLOWLIST: 10.44.0.10/32
+      AI_N8N_HMAC_SECRET: ${AI_N8N_HMAC_SECRET:?required}
+      AI_N8N_WEBHOOK_AUTH_SECRET: ${AI_N8N_WEBHOOK_AUTH_SECRET:?required}
+      AI_PLANNER_GLOBAL_DAILY_LIMIT: ${AI_PLANNER_GLOBAL_DAILY_LIMIT:-100}
+    volumes:
+      - ${N8N_TLS_CA_PATH:?required}:/run/tls/n8n-ca.crt:ro
+    networks:
+      taskforge_data: {}
+      provider:
+        ipv4_address: 10.44.0.20
+      egress: {}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+
+  ai-verifier:
+    profiles: ["ai"]
+    image: ${TASKFORGE_BACKEND_IMAGE:?set an immutable TaskForge backend image digest}
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
+    command: ["node", "dist/verifier.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('node:net').connect(3001,'10.45.0.10');s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2000)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?required}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?required}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_TLS: ${REDIS_TLS:-false}
+      AI_PLANNER_PROVIDER: ${AI_PLANNER_PROVIDER:-disabled}
+      AI_N8N_PRODUCTION_ENABLED: ${AI_N8N_PRODUCTION_ENABLED:-false}
+      AI_N8N_GENERAL_PLANNING: ${AI_N8N_GENERAL_PLANNING:-false}
+      AI_N8N_HMAC_SECRET: ${AI_N8N_HMAC_SECRET:?required}
+      AI_N8N_INTERNAL_VERIFY_SECRET: ${AI_N8N_INTERNAL_VERIFY_SECRET:?required}
+      AI_N8N_VERIFIER_BIND_HOST: 10.45.0.10
+      AI_N8N_VERIFIER_PORT: "3001"
+      AI_PLANNER_GLOBAL_DAILY_LIMIT: ${AI_PLANNER_GLOBAL_DAILY_LIMIT:-100}
+    expose: ["3001"]
+    networks:
+      taskforge_data: {}
+      verifier:
+        ipv4_address: 10.45.0.10
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+
+  n8n:
+    profiles: ["ai"]
+    image: ${N8N_IMAGE:?set an immutable official n8n image digest}
+    restart: unless-stopped
+    depends_on:
+      n8n-postgres:
+        condition: service_healthy
+    environment:
+      N8N_HOST: n8n.internal
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: https
+      N8N_SSL_KEY: /run/tls/n8n.key
+      N8N_SSL_CERT: /run/tls/n8n.crt
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?required}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_SECURE_COOKIE: "true"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_PUBLIC_API_DISABLED: "true"
+      N8N_TEMPLATES_ENABLED: "false"
+      NODES_EXCLUDE: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger","n8n-nodes-base.e2eTest","n8n-nodes-base.dynamicCredentialCheck","n8n-nodes-base.readWriteFile","n8n-nodes-base.ssh"]'
+      N8N_RUNNERS_MODE: external
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?required}
+      N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 10.46.0.10
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_SAVE_ON_PROGRESS: "false"
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_HARD_DELETE_BUFFER: "0"
+      EXECUTIONS_DATA_PRUNE_HARD_DELETE_INTERVAL: "1"
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: ${N8N_DATABASE_NAME:?required}
+      DB_POSTGRESDB_USER: ${N8N_DATABASE_USER:?required}
+      DB_POSTGRESDB_PASSWORD: ${N8N_DATABASE_PASSWORD:?required}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ${N8N_TLS_CERT_PATH:?required}:/run/tls/n8n.crt:ro
+      - ${N8N_TLS_KEY_PATH:?required}:/run/tls/n8n.key:ro
+    networks:
+      n8n_db: {}
+      provider:
+        ipv4_address: 10.44.0.10
+        aliases: ["n8n.internal"]
+      verifier: {}
+      runner:
+        ipv4_address: 10.46.0.10
+        aliases: ["n8n-broker"]
+      egress: {}
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+      - /home/node/.cache:size=64m,uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    pids_limit: 256
+    mem_limit: 1g
+
+  n8n-runner:
+    profiles: ["ai"]
+    image: ${N8N_RUNNERS_IMAGE:?set an immutable hardened TaskForge runner image digest}
+    build:
+      context: ./hardened-runner
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    user: "65532:65532"
+    depends_on:
+      - n8n
+    environment:
+      N8N_RUNNERS_TASK_BROKER_URI: http://n8n-broker:5679
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?required}
+    volumes:
+      - ./runner-hardened.json:/etc/n8n-task-runners.json:ro
+    networks:
+      runner:
+        ipv4_address: 10.46.0.20
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    pids_limit: 128
+    mem_limit: 512m
+
+  n8n-postgres:
+    profiles: ["ai"]
+    image: ${N8N_POSTGRES_IMAGE:?set an immutable official PostgreSQL image digest}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${N8N_DATABASE_NAME:?required}
+      POSTGRES_USER: ${N8N_DATABASE_USER:?required}
+      POSTGRES_PASSWORD: ${N8N_DATABASE_PASSWORD:?required}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - n8n_postgres_data:/var/lib/postgresql
+    networks:
+      n8n_db: {}
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+
+networks:
+  taskforge_data:
+    external: true
+    name: ${TASKFORGE_DATA_NETWORK:?required}
+  provider:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.44.0.0/24
+  verifier:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.45.0.0/24
+  runner:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.46.0.0/24
+  n8n_db:
+    internal: true
+  egress: {}
+
+volumes:
+  n8n_data: {}
+  n8n_postgres_data: {}

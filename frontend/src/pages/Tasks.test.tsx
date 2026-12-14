@@ -1,5 +1,6 @@
+import { gql } from '@apollo/client'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MockedProvider } from '@apollo/client/testing/react'
 import Tasks from './Tasks'
 import { MY_ORGANIZATIONS, ORGANIZATION_MEMBERS, ORGANIZATION_PROJECTS, SEARCH_PROJECT_TASKS, TASK_PROJECT_MEMBERS } from './tasks.graphql'
@@ -7,6 +8,25 @@ import { MY_ORGANIZATIONS, ORGANIZATION_MEMBERS, ORGANIZATION_PROJECTS, SEARCH_P
 vi.mock('../auth/useAuth', () => ({
   useAuth: () => ({ user: { id: 'user-1', name: 'Alex', email: 'alex@example.test' } }),
 }))
+
+const CHANGE_TASK_STATUS = gql`
+  mutation ChangeTaskStatus($input: ChangeTaskStatusInput!) {
+    changeTaskStatus(input: $input) {
+      id
+      organizationId
+      projectId
+      title
+      description
+      status
+      priority
+      createdById
+      assigneeId
+      dueDate
+      createdAt
+      updatedAt
+    }
+  }
+`
 
 const organizationId = 'org-1'
 const projectId = 'project-1'
@@ -17,7 +37,14 @@ const task = {
   createdAt: '2026-11-20T00:00:00Z', updatedAt: '2026-11-20T00:00:00Z',
 }
 
-function renderTasks(role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'missing' | 'error', taskItems = [task]) {
+function renderTasks(
+  role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'missing' | 'error',
+  taskItems = [task],
+  options: {
+    move?: 'success' | 'blocked'
+    paginated?: boolean
+  } = {},
+) {
   const members = role === 'missing' ? [] : [
     { id: 'member-1', role, user: { id: 'user-1', name: 'Alex', email: 'alex@example.test' } },
     { id: 'member-2', role: 'ADMIN', user: { id: 'admin-1', name: 'Admin User', email: 'admin@example.test' } },
@@ -34,7 +61,114 @@ function renderTasks(role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'missing' | 'error
     { request: { query: TASK_PROJECT_MEMBERS, variables: { organizationId, projectId } }, result: { data: { projectMembers: [{ userId: 'user-1' }, { userId: 'admin-1' }, { userId: 'manager-1' }, { userId: 'employee-1' }] } } },
     { request: { query: SEARCH_PROJECT_TASKS, variables: { organizationId, projectId, filters: { sortBy: 'CREATED_AT', sortDirection: 'DESC', limit: 10, offset: 0 } } }, result: { data: { searchProjectTasks: { tasks: taskItems, totalCount: taskItems.length, hasNextPage: false, limit: 10, offset: 0 } } } },
   ]
-  return render(<MockedProvider mocks={mocks}><Tasks /></MockedProvider>)
+  const boardVariables = {
+    organizationId,
+    projectId,
+    filters: {
+      sortBy: 'CREATED_AT',
+      sortDirection: 'DESC',
+      limit: 50,
+      offset: 0,
+    },
+  }
+
+  const changedTask = {
+    ...task,
+    status: 'IN_PROGRESS',
+    updatedAt: '2026-11-21T00:00:00Z',
+  }
+
+  const boardMocks = [
+    {
+      request: {
+        query: SEARCH_PROJECT_TASKS,
+        variables: boardVariables,
+      },
+      result: {
+        data: {
+          searchProjectTasks: {
+            tasks: taskItems,
+            totalCount: options.paginated ? 51 : taskItems.length,
+            hasNextPage: Boolean(options.paginated),
+            limit: 50,
+            offset: 0,
+          },
+        },
+      },
+    },
+    ...(options.move ? [{
+      request: {
+        query: CHANGE_TASK_STATUS,
+        variables: {
+          input: {
+            organizationId,
+            taskId: task.id,
+            status: 'IN_PROGRESS',
+            expectedStatus: 'TODO',
+          },
+        },
+      },
+      ...(options.move === 'blocked'
+        ? { error: new Error('Complete blocking tasks before starting work') }
+        : { result: { data: { changeTaskStatus: changedTask } } }),
+    }] : []),
+    ...(options.move === 'success' ? [{
+      request: {
+        query: SEARCH_PROJECT_TASKS,
+        variables: boardVariables,
+      },
+      result: {
+        data: {
+          searchProjectTasks: {
+            tasks: [changedTask],
+            totalCount: 1,
+            hasNextPage: false,
+            limit: 50,
+            offset: 0,
+          },
+        },
+      },
+    }] : []),
+    ...(options.paginated ? [{
+      request: {
+        query: SEARCH_PROJECT_TASKS,
+        variables: {
+          ...boardVariables,
+          filters: {
+            ...boardVariables.filters,
+            offset: 50,
+          },
+        },
+      },
+      result: {
+        data: {
+          searchProjectTasks: {
+            tasks: [{
+              ...task,
+              id: 'task-51',
+              title: 'Last page task',
+            }],
+            totalCount: 51,
+            hasNextPage: false,
+            limit: 50,
+            offset: 50,
+          },
+        },
+      },
+    }] : []),
+  ]
+
+  return render(
+    <MockedProvider mocks={[
+      ...mocks,
+      ...boardMocks,
+      ...mocks.filter(mock =>
+        mock.request.query === SEARCH_PROJECT_TASKS
+      ),
+    ]}>
+      <Tasks />
+    </MockedProvider>,
+  )
 }
 
 describe('task permission controls', () => {
@@ -51,7 +185,7 @@ describe('task permission controls', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete task/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Assignee' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Comments' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Comments' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument()
     expect(screen.getByText('Change status…')).toBeInTheDocument()
   })
@@ -105,5 +239,211 @@ describe('task permission controls', () => {
     expect(screen.getByRole('option', { name: 'Manager User (MANAGER)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Eligible Employee (EMPLOYEE)' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Outside Project/ })).not.toBeInTheDocument()
+  })
+})
+
+
+describe('Kanban integration', () => {
+  async function openBoard() {
+    await screen.findByText('Plan launch')
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Kanban board',
+    }))
+
+    return screen.findByRole('region', { name: 'To do' })
+  }
+
+  it('switches from the existing task list to the Kanban board', async () => {
+    renderTasks('ADMIN')
+
+    const column = await openBoard()
+
+    expect(within(column).getByText('Plan launch'))
+      .toBeInTheDocument()
+
+    expect(screen.getByRole('region', { name: 'In progress' }))
+      .toBeInTheDocument()
+
+    expect(screen.getByRole('region', { name: 'In review' }))
+      .toBeInTheDocument()
+
+    expect(screen.getByRole('region', { name: 'Done' }))
+      .toBeInTheDocument()
+  })
+
+  it('preserves the existing task list when switching back', async () => {
+    renderTasks('ADMIN')
+
+    await openBoard()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Task list',
+    }))
+
+    expect(screen.queryByRole('region', { name: 'To do' }))
+      .not.toBeInTheDocument()
+
+    expect(await screen.findByText('Plan launch'))
+      .toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(screen.getByText('Change status…'))
+        .toBeInTheDocument()
+    })
+  })
+
+  it('allows an employee to move their assigned task', async () => {
+    renderTasks('EMPLOYEE')
+
+    await openBoard()
+
+    expect(await screen.findByRole('combobox', {
+      name: 'Move Plan launch',
+    })).toBeInTheDocument()
+
+    expect(screen.queryByRole('option', { name: 'Approve' }))
+      .not.toBeInTheDocument()
+  })
+
+  it('does not let an employee move another employee task', async () => {
+    renderTasks('EMPLOYEE', [{
+      ...task,
+      assigneeId: 'another-employee',
+    }])
+
+    await openBoard()
+
+    expect(screen.queryByRole('combobox', {
+      name: 'Move Plan launch',
+    })).not.toBeInTheDocument()
+  })
+
+  it('prevents employees from approving submitted work', async () => {
+    renderTasks('EMPLOYEE', [{
+      ...task,
+      status: 'IN_REVIEW',
+    }])
+
+    await openBoard()
+
+    expect(within(screen.getByRole('region', {
+      name: 'In review',
+    })).getByText('Plan launch')).toBeInTheDocument()
+
+    expect(screen.queryByRole('combobox', {
+      name: 'Move Plan launch',
+    })).not.toBeInTheDocument()
+  })
+
+  it('preserves manager review controls', async () => {
+    renderTasks('MANAGER', [{
+      ...task,
+      status: 'IN_REVIEW',
+    }])
+
+    await openBoard()
+
+    const select = await screen.findByRole('combobox', {
+      name: 'Move Plan launch',
+    })
+
+    expect(within(select).getByRole('option', {
+      name: 'Approve',
+    })).toBeInTheDocument()
+
+    expect(within(select).getByRole('option', {
+      name: 'Request changes',
+    })).toBeInTheDocument()
+  })
+
+  it('denies movement when organization membership is unavailable', async () => {
+    renderTasks('missing')
+
+    await openBoard()
+
+    expect(screen.queryByRole('combobox', {
+      name: 'Move Plan launch',
+    })).not.toBeInTheDocument()
+  })
+})
+
+
+describe('Kanban mutations', () => {
+  async function openBoard() {
+    await screen.findByText('Plan launch')
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Kanban board',
+    }))
+
+    const column = await screen.findByRole('region', {
+      name: 'To do',
+    })
+
+    await within(column).findByText('Plan launch')
+  }
+
+  it('moves a task after the mutation succeeds and the board refreshes', async () => {
+    renderTasks('ADMIN', [task], { move: 'success' })
+
+    await openBoard()
+
+    const select = await screen.findByRole('combobox', {
+      name: 'Move Plan launch',
+    })
+
+    fireEvent.change(select, {
+      target: { value: 'IN_PROGRESS' },
+    })
+
+    await screen.findByText('Task status updated to In progress.')
+
+    await waitFor(() => {
+      expect(within(screen.getByRole('region', {
+        name: 'In progress',
+      })).getByText('Plan launch')).toBeInTheDocument()
+    })
+
+    expect(within(screen.getByRole('region', {
+      name: 'To do',
+    })).queryByText('Plan launch')).not.toBeInTheDocument()
+  })
+
+  it('does not move a task when the backend rejects its dependencies', async () => {
+    renderTasks('ADMIN', [task], { move: 'blocked' })
+
+    await openBoard()
+
+    fireEvent.change(await screen.findByRole('combobox', {
+      name: 'Move Plan launch',
+    }), {
+      target: { value: 'IN_PROGRESS' },
+    })
+
+    expect(await screen.findByText(
+      'Complete blocking tasks before starting work',
+    )).toBeInTheDocument()
+
+    expect(within(screen.getByRole('region', {
+      name: 'To do',
+    })).getByText('Plan launch')).toBeInTheDocument()
+  })
+
+  it('requests the next board page using a 50-task offset', async () => {
+    renderTasks('ADMIN', [task], { paginated: true })
+
+    await openBoard()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Next',
+    }))
+
+    expect(await screen.findByText('Last page task'))
+      .toBeInTheDocument()
+
+    expect(screen.getByText(
+      'Page 2 · 1 displayed · 51 matching tasks',
+    )).toBeInTheDocument()
   })
 })

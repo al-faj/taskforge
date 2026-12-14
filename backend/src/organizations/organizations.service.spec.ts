@@ -166,12 +166,13 @@ describe('OrganizationsService', () => {
         select: {
           id: true,
           role: true,
+          designation: true,
           user: {
             select: {
               id: true,
               name: true,
               email: true,
-              createdAt: true,
+              createdAt: true, avatarVersion: true,
             },
           },
         },
@@ -235,12 +236,13 @@ describe('OrganizationsService', () => {
         select: {
           id: true,
           role: true,
+          designation: true,
           user: {
             select: {
               id: true,
               name: true,
               email: true,
-              createdAt: true,
+              createdAt: true, avatarVersion: true,
             },
           },
         },

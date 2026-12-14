@@ -50,4 +50,11 @@ export class CreateTaskInput {
   @Type(() => Date)
   @IsDate()
   dueDate?: Date;
+
+  @Field(() => Date, { nullable: true })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  startDate?: Date | null;
+
 }

@@ -1,0 +1,564 @@
+/* Shared authentication presentation.
+   Authentication behavior remains unchanged. */
+
+.auth-page {
+  background: var(--app-bg);
+  color: var(--app-text);
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.auth-page > section {
+  min-width: 0;
+  max-width: 420px;
+}
+
+.auth-page > section > a:first-child {
+  margin-bottom: 22px;
+  gap: 8px;
+  transform: none !important;
+}
+
+.auth-page > section > a:first-child img {
+  width: 52px;
+  height: 52px;
+}
+
+.auth-page > section > a:first-child span {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.auth-page :is(h1, h2, label) {
+  color: var(--app-text);
+}
+
+.auth-page h1 {
+  font-size: 26px !important;
+  font-weight: 580;
+  letter-spacing: -.03em;
+}
+
+.auth-page [class~="text-white"]:not(button) {
+  color: var(--app-text);
+}
+
+.auth-page [class~="text-zinc-200"],
+.auth-page [class~="text-zinc-300"] {
+  color: var(--app-text);
+}
+
+.auth-page [class~="text-zinc-400"],
+.auth-page [class~="text-zinc-500"],
+.auth-page [class~="text-zinc-600"] {
+  color: var(--app-muted);
+}
+
+.auth-page [class*="bg-[#0a0a0a]"],
+.auth-page [class*="bg-[#080808]"] {
+  background: var(--app-surface);
+}
+
+.auth-page [class*="border-white/"] {
+  border-color: var(--app-border);
+}
+
+.auth-page .emerald-bg {
+  background: radial-gradient(
+    ellipse at top right,
+    color-mix(
+      in srgb,
+      var(--app-secondary) 8%,
+      transparent
+    ),
+    transparent 65%
+  );
+  pointer-events: none;
+}
+
+.auth-page .camo-grid-dense {
+  opacity: .07;
+  pointer-events: none;
+}
+
+.auth-page .bg-noise {
+  opacity: .025;
+  pointer-events: none;
+}
+
+.auth-page :is(input, select, textarea):not([type="hidden"]) {
+  min-height: 42px;
+  max-width: 100%;
+  background: var(--app-bg);
+  color: var(--app-text);
+  border-color: var(--app-border);
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+.auth-page :is(input, select, textarea)::placeholder {
+  color: var(--app-muted);
+}
+
+.auth-page :is(input, select, textarea):focus {
+  border-color: var(--app-focus);
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
+.auth-page :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--app-danger);
+}
+
+.auth-page [class~="text-rose-300"],
+.auth-page [class~="text-rose-400"],
+.auth-page [class~="text-rose-500"] {
+  color: var(--app-danger);
+}
+
+.auth-page [class~="text-emerald-300"],
+.auth-page [class~="text-emerald-400"] {
+  color: var(--app-success);
+}
+
+.auth-page [class~="text-teal-200"],
+.auth-page [class~="text-teal-300"],
+.auth-page [class~="text-teal-400"] {
+  color: var(--app-accent-text);
+}
+
+.auth-page button[type="submit"] {
+  min-height: 42px;
+  background: var(--app-primary-gradient);
+  color: var(--app-on-accent);
+  border-radius: 9px;
+  box-shadow: none;
+  font-weight: 550;
+}
+
+.auth-page form label { font-size: 13px; font-weight: 500; }
+
+.auth-page form,
+.auth-page form > div,
+.auth-page form input { min-width: 0; }
+
+.auth-page > section > div[class*="rounded-3xl"] {
+  border-radius: 14px;
+  box-shadow: var(--app-shadow);
+}
+
+.auth-page > section > div[class*="rounded-3xl"] > div[class*="rounded-"] {
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.auth-page button[type="submit"]:hover:not(:disabled) {
+  background: var(--app-accent-hover);
+}
+
+.auth-page button:disabled {
+  cursor: not-allowed;
+}
+
+.auth-page a:focus-visible,
+.auth-page button:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page *,
+  .auth-page *::before,
+  .auth-page *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-page { padding: 24px 14px; }
+  .auth-page > section > div[class*="rounded-3xl"] > div[class*="rounded-"] { padding: 20px 18px; }
+  .auth-page > section > a:first-child { margin-bottom: 18px; }
+  .auth-page > section > a:first-child img { width: 44px; height: 44px; }
+}
+
+/* Ocean authentication refinement */
+
+.auth-page {
+  background:
+    radial-gradient(
+      ellipse at 90% 0%,
+      rgba(70, 151, 225, .12),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 0% 100%,
+      rgba(70, 151, 225, .055),
+      transparent 55%
+    ),
+    var(--app-bg);
+
+  font-weight: 400;
+}
+
+.auth-page > section {
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth-page > section > div[class*="rounded-3xl"],
+.auth-page > section > div[class*="bg-[#0c1322]"] {
+  background: linear-gradient(
+    145deg,
+    color-mix(
+      in srgb, var(--app-surface) 94%, #4697e1
+    ),
+    var(--app-surface) 75%
+  );
+
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+
+  box-shadow:
+    0 24px 65px -40px rgba(65, 125, 200, .24);
+}
+
+.auth-page > section > div[class*="rounded-3xl"]
+> div[class*="rounded-"] {
+  padding: 24px;
+  background: transparent;
+}
+
+.auth-page :is(h1, h2) {
+  font-weight: 550;
+  letter-spacing: -.035em;
+}
+
+.auth-page label {
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.auth-page :is(input, select, textarea) {
+  font-size: 14px;
+  font-weight: 400;
+  border-radius: 8px;
+}
+
+.auth-page button[type="submit"] {
+  min-height: 42px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.auth-page p {
+  line-height: 1.65;
+}
+
+.auth-page a {
+  font-weight: 450;
+}
+
+.auth-page .emerald-bg,
+.auth-page .camo-grid-dense,
+.auth-page .bg-noise {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .auth-page > section > div[class*="rounded-3xl"]
+  > div[class*="rounded-"] {
+    padding: 20px 18px;
+  }
+}
+
+/* Refined authentication typography */
+
+.auth-page {
+  font-family: var(--app-font);
+}
+
+.auth-page h1 {
+  font-size: 25px !important;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.auth-page p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+.auth-page form label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-page button[type="submit"] {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Geist premium authentication surfaces */
+
+.auth-page {
+  font-family: var(--app-font);
+}
+
+.auth-page > section > div[class*="rounded-3xl"] {
+  background: linear-gradient(
+    150deg,
+    var(--app-elevated),
+    var(--app-surface) 80%
+  );
+
+  border-color: var(--app-card-line);
+  border-radius: 12px;
+  box-shadow: var(--app-card-shadow);
+}
+
+.auth-page h1 {
+  font-size: 25px !important;
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+
+.auth-page p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.auth-page input {
+  font-family: var(--app-font);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.auth-page button[type="submit"] {
+  font-weight: 500;
+}
+
+/* Rich ocean authentication atmosphere */
+
+:root[data-theme='dark'] .auth-page {
+  background:
+    radial-gradient(
+      ellipse at 95% 0%,
+      rgba(35, 105, 180, .25),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 0% 100%,
+      rgba(29, 91, 155, .16),
+      transparent 65%
+    ),
+    var(--app-bg);
+}
+
+:root[data-theme='dark'] .auth-page
+> section > div[class*="rounded-3xl"] {
+  background: linear-gradient(
+    145deg,
+    #19232f,
+    #17191f 65%,
+    #16171c
+  );
+
+  border-color: rgba(130, 170, 220, .17);
+}
+
+/* Final authentication finish START */
+.auth-page > section {
+  max-width: 380px;
+}
+
+.auth-page h1 {
+  font-size: 25px !important;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.auth-page > section > div[class*="rounded-3xl"] {
+  border-radius: 12px;
+}
+
+.auth-page input {
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 400;
+
+  background: color-mix(
+    in srgb,
+    var(--app-bg) 92%,
+    var(--app-secondary)
+  );
+}
+
+.auth-page button[type="submit"] {
+  min-height: 40px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-page :is(label, a) {
+  font-size: 13px;
+}
+/* Final authentication finish END */
+
+/* Final premium authentication design START */
+.auth-page {
+  font-family: var(--app-font);
+  font-weight: 400;
+}
+
+.auth-page > section {
+  width: 100%;
+  max-width: 400px;
+  min-width: 0;
+}
+
+/* Refined branding */
+
+.auth-page > section > a:first-child {
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.auth-page > section > a:first-child span {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+/* Premium card */
+
+:root[data-theme] .auth-page
+> section > div[class*="rounded-3xl"] {
+  border: 1px solid var(--app-card-line);
+  border-radius: 13px;
+
+  background: linear-gradient(
+    145deg,
+    var(--app-elevated),
+    var(--app-surface) 85%
+  );
+
+  box-shadow:
+    0 24px 70px -40px rgba(35, 85, 150, .24);
+}
+
+:root[data-theme='dark'] .auth-page
+> section > div[class*="rounded-3xl"] {
+  background: linear-gradient(
+    145deg,
+    #19232f,
+    #181b23 45%,
+    #17191e
+  );
+
+  border-color: rgba(140, 175, 220, .18);
+}
+
+.auth-page > section > div[class*="rounded-3xl"]
+> div[class*="rounded-"] {
+  padding: 25px;
+  background: transparent;
+}
+
+.auth-page h1 {
+  font-size: 27px !important;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+.auth-page h1 + p {
+  font-size: 14px;
+  line-height: 1.7;
+
+  color: color-mix(
+    in srgb,
+    var(--app-muted) 82%,
+    var(--app-text)
+  );
+}
+
+.auth-page form {
+  margin-top: 24px;
+}
+
+.auth-page form label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -.008em;
+}
+
+.auth-page input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+  min-height: 43px;
+  font-family: var(--app-font);
+  font-size: 14px;
+  font-weight: 400;
+  border-radius: 8px;
+
+  background: color-mix(
+    in srgb,
+    var(--app-bg) 90%,
+    var(--app-secondary)
+  );
+
+  border-color: var(--app-border);
+}
+
+.auth-page input::placeholder {
+  color: var(--app-muted);
+}
+
+.auth-page button[type="submit"] {
+  min-height: 42px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+
+  background: var(--app-primary-gradient);
+  color: var(--app-on-accent);
+
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.auth-page button[type="submit"]:hover:not(:disabled) {
+  background: var(--app-accent-hover);
+
+  box-shadow:
+    0 6px 22px -12px var(--app-accent);
+}
+
+.auth-page form a {
+  font-size: 13px;
+  font-weight: 400;
+  text-underline-offset: 4px;
+}
+
+.auth-page form a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .auth-page > section {
+    max-width: 100%;
+  }
+
+  .auth-page > section > div[class*="rounded-3xl"]
+  > div[class*="rounded-"] {
+    padding: 22px 18px;
+  }
+
+  .auth-page input {
+    font-size: 16px;
+  }
+}
+/* Final premium authentication design END */

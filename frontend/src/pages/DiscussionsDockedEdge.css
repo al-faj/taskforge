@@ -1,0 +1,174 @@
+/* TF_DISCUSSIONS_DOCKED_EDGE_V1
+   This stylesheet is imported LAST, after the v5 + Split Hub styles.
+   Desktop-only: dock the card to the top navbar and give the project sidebar
+   a directly clickable boundary. Smaller screens keep the existing layout.
+*/
+
+/* The rail is a real button, not an invisible 1px click target. */
+.tf-discussions-page .tf-discussions-sidebar-edge {
+  display: none;
+  width: 100%; height: 100%; min-height: 0;
+  appearance: none; border: 0; border-radius: 0;
+  padding: 0; margin: 0; cursor: pointer;
+  position: relative;
+  background: color-mix(in srgb, var(--app-surface) 76%, var(--app-bg));
+  color: var(--app-muted);
+  border-right: 1px solid var(--app-border);
+  border-left: 1px solid var(--app-border);
+  transition: background .16s ease, color .16s ease;
+}
+.tf-discussions-page .tf-discussions-sidebar-edge::before {
+  content: '';
+  width: 2px; height: min(50px, 12%);
+  border-radius: 999px;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--app-text) 22%, transparent);
+  transition: background .16s ease;
+}
+.tf-discussions-page .tf-discussions-sidebar-edge > span {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center;
+  width: 22px; height: 36px; border-radius: 7px;
+  font-size: 19px; font-weight: 650; line-height: 1;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface); color: var(--app-text);
+  opacity: 0; transition: opacity .16s ease;
+  pointer-events: none;
+  box-shadow: 0 6px 16px #0002;
+}
+.tf-discussions-page .tf-discussions-sidebar-edge:hover,
+.tf-discussions-page .tf-discussions-sidebar-edge:focus-visible {
+  background: color-mix(in srgb, var(--app-accent) 12%, var(--app-surface));
+  color: var(--app-accent);
+}
+.tf-discussions-page .tf-discussions-sidebar-edge:hover::before,
+.tf-discussions-page .tf-discussions-sidebar-edge:focus-visible::before {
+  background: var(--app-accent);
+}
+.tf-discussions-page .tf-discussions-sidebar-edge:hover > span,
+.tf-discussions-page .tf-discussions-sidebar-edge:focus-visible > span { opacity: 1; }
+.tf-discussions-page .tf-discussions-sidebar-edge:focus-visible {
+  outline: 2px solid var(--app-focus); outline-offset: -2px; z-index: 8;
+}
+
+@media (min-width: 1200px) {
+  /* Remove the unused strip between the global app navbar and the chat card. */
+  .app-workspace:has(.tf-discussions-page) .app-content {
+    max-width: none !important; width: 100% !important;
+    padding: 0 !important; margin: 0 !important;
+  }
+  .app-workspace:has(.tf-discussions-page) .app-main {
+    padding: 0 !important; min-width: 0; overflow: hidden;
+  }
+  html body .tf-discussions-page:has(> .tf-discussions-shell) {
+    position: relative; overflow: hidden;
+    width: 100%; max-width: none;
+    margin: 0 !important; padding: 0 !important;
+  }
+  /* Existing accessible h1 remains in DOM. The controls are docked in the
+     top 54px of the same panel (not a detached toolbar above the card). */
+  html body .tf-discussions-page:has(> .tf-discussions-shell) > .tf-discussions-heading {
+    position: absolute; z-index: 10;
+    inset: 0 0 auto 0;
+    height: 56px; min-height: 56px !important;
+    margin: 0 !important; padding: 7px 18px !important;
+    justify-content: flex-end; align-items: center;
+    background: color-mix(in srgb, var(--app-surface) 93%, var(--app-bg));
+    border-bottom: 1px solid var(--app-border);
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors {
+    align-items: center; gap: 9px; margin-left: auto;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-view-controls {
+    align-self: center;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-view-controls button {
+    min-height: 34px; padding: 6px 10px;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors label {
+    font-size: 10px; gap: 3px;
+  }
+  .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors select {
+    min-height: 32px; height: 32px;
+    max-width: 208px; font-size: 12px;
+  }
+
+  /* Add space INSIDE the card for the docked selectors, rather than ABOVE it.
+     The card itself now starts at the app navbar's bottom edge. */
+  html body .tf-discussions-page .tf-discussions-shell,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--forge-ai,
+  html body .tf-discussions-page .tf-discussions-shell:has(> .tf-discussions-main > .tf-general) {
+    margin: 0 !important; padding: 56px 0 0 !important;
+    height: calc(100dvh - 60px) !important;
+    min-height: 0 !important; max-height: none !important;
+    border-radius: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    background: var(--app-surface);
+    display: grid !important;
+    grid-template-columns: var(--tf-channel-width, 220px) 12px minmax(0,var(--tf-chat-track,52fr)) 10px minmax(0,var(--tf-hub-track,48fr)) !important;
+    grid-template-rows: minmax(0,1fr) !important;
+    align-items: stretch;
+  }
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--channels-collapsed {
+    --tf-channel-width: 56px;
+  }
+  .tf-discussions-page .tf-discussions-channels {
+    grid-column: 1; grid-row: 1; min-width: 0;
+  }
+  .tf-discussions-page .tf-discussions-sidebar-edge {
+    display: block; grid-column: 2; grid-row: 1;
+  }
+  .tf-discussions-page .tf-discussions-main {
+    grid-column: 3; grid-row: 1;
+    min-width: 0; min-height: 0;
+  }
+  .tf-discussions-page .tf-discussions-splitter {
+    display: block; grid-column: 4; grid-row: 1;
+  }
+  .tf-discussions-page .tf-discussions-hub-region {
+    grid-column: 5; grid-row: 1;
+    min-width: 0; min-height: 0; height: 100%;
+  }
+
+  /* 'Focus chat' must continue to work with the independent sidebar toggle. */
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat,
+  html body .tf-discussions-page .tf-discussions-shell.tf-discussions-shell--focus-chat:has(> .tf-discussions-main > .tf-general) {
+    grid-template-columns: var(--tf-channel-width, 220px) 12px minmax(0,1fr) !important;
+  }
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-splitter,
+  .tf-discussions-page .tf-discussions-shell--focus-chat > .tf-discussions-hub-region {
+    display: none !important;
+  }
+
+  /* Keep a slim icon rail after collapse so channels remain reachable. */
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-channels-top,
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task-group,
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task-copy,
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-pager {
+    display: none !important;
+  }
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task-list {
+    padding: 12px 4px !important; overflow-x: hidden;
+  }
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task {
+    width: 42px; min-height: 42px; height: 42px;
+    padding: 6px !important; margin: 4px auto 8px !important;
+    justify-content: center; gap: 0; border-radius: 10px;
+  }
+  .tf-discussions-page .tf-discussions-shell--channels-collapsed .tf-discussions-task-hash {
+    margin: 0 !important; font-size: 18px; line-height: 1;
+  }
+}
+
+/* On narrower layouts, preserve the existing vertically stacked Project Hub and
+   full-size channels; avoid squeezing or hiding project labels on a phone. */
+@media (max-width: 1199px) {
+  .tf-discussions-page .tf-discussions-sidebar-edge { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-discussions-page .tf-discussions-sidebar-edge,
+  .tf-discussions-page .tf-discussions-sidebar-edge::before,
+  .tf-discussions-page .tf-discussions-sidebar-edge > span { transition: none; }
+}

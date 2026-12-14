@@ -1,3 +1,4 @@
+import { EmailVerificationQueueService } from '../email-verification/email-verification-queue.service.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { AuthResolver } from './auth.resolver.js';
@@ -10,7 +11,14 @@ describe('AuthResolver', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [AuthResolver, { provide: AuthService, useValue: {} }],
+      providers: [
+        {
+          provide: EmailVerificationQueueService,
+          useValue: {
+            request: async () => true,
+          },
+        },
+AuthResolver, { provide: AuthService, useValue: {} }],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({})

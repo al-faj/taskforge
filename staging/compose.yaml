@@ -2,7 +2,7 @@ name: taskforge_interview_stage
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:pg18-trixie
     env_file: ./.state/postgres.env
     volumes:
       - stage_postgres:/var/lib/postgresql
@@ -89,10 +89,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - "127.0.0.1:8088:80"
+      - "127.0.0.1:8088:8080"
 
 volumes:
   stage_postgres:

@@ -1,3 +1,8 @@
+import { validateAssistantEnvironment } from '../ai-assistant/ai-assistant-config.js';
+import { isValidTrustedProxyAddress } from './trusted-proxy.js';
+import { validateGitHubWebhookEnvironment } from '../github-integration/github-webhook-keyring.js';
+import { validateGitHubIntegrationEnvironment } from '../github-integration/github-integration.config.js';
+
 const REQUIRED = [
   'DATABASE_URL',
   'DATABASE_URL_UNPOOLED',
@@ -13,7 +18,24 @@ function containsAsciiControl(value: string, includeSpace = false): boolean {
   });
 }
 
-export function validateEnv(config: Record<string, unknown>) {
+function isPrivateBindHost(host: string): boolean {
+  if (host === '0.0.0.0' || host === '127.0.0.1') return true;
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
+  const octets = host.split('.').map(Number);
+  if (octets.some((n, i) => n > 255 || String(n) !== host.split('.')[i]))
+    return false;
+  const [a, b] = octets;
+  return (
+    a === 10 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168)
+  );
+}
+
+type RuntimeRole = 'all' | 'api' | 'worker';
+
+export function validateEnv(
+  config: Record<string, unknown>,
+  runtimeRole: RuntimeRole = 'all',
+) {
   const errors: string[] = [];
 
   // Required environment variables
@@ -193,6 +215,194 @@ export function validateEnv(config: Record<string, unknown>) {
     }
   }
 
+  // AI Project Planner. Omission is intentionally equivalent to disabled so
+  // existing deployments don't acquire new startup requirements.
+  const aiPlannerProvider = config.AI_PLANNER_PROVIDER;
+  if (
+    aiPlannerProvider !== undefined &&
+    (typeof aiPlannerProvider !== 'string' ||
+      !['disabled', 'mock', 'n8n'].includes(aiPlannerProvider))
+  ) {
+    errors.push('AI_PLANNER_PROVIDER must be disabled, mock, or n8n');
+  }
+
+  if (config.NODE_ENV === 'production' && aiPlannerProvider === 'mock') {
+    errors.push('AI_PLANNER_PROVIDER=mock is forbidden in production');
+  }
+
+  const productionEnabled = config.AI_N8N_PRODUCTION_ENABLED;
+  if (
+    productionEnabled !== undefined &&
+    productionEnabled !== 'true' &&
+    productionEnabled !== 'false'
+  ) {
+    errors.push('AI_N8N_PRODUCTION_ENABLED must be true or false');
+  }
+  if (productionEnabled === 'true' && config.NODE_ENV !== 'production') {
+    errors.push('AI_N8N_PRODUCTION_ENABLED may be true only in production');
+  }
+
+  const generalPlanning = config.AI_N8N_GENERAL_PLANNING;
+
+  if (
+    generalPlanning !== undefined &&
+    generalPlanning !== 'true' &&
+    generalPlanning !== 'false'
+  ) {
+    errors.push('AI_N8N_GENERAL_PLANNING must be true or false');
+  }
+
+  if (
+    generalPlanning === 'true' &&
+    (aiPlannerProvider !== 'n8n' ||
+      (config.NODE_ENV === 'production' && productionEnabled !== 'true'))
+  ) {
+    errors.push('General AI planning requires an enabled n8n provider');
+  }
+
+  if (aiPlannerProvider === 'n8n') {
+    const validateOutbound = runtimeRole === 'all' || runtimeRole === 'worker';
+    const validateVerifier = runtimeRole === 'all';
+    const webhookUrl = config.AI_N8N_WEBHOOK_URL;
+    const hmacSecret = config.AI_N8N_HMAC_SECRET;
+    const internalVerifySecret = config.AI_N8N_INTERNAL_VERIFY_SECRET;
+    const webhookAuth = config.AI_N8N_WEBHOOK_AUTH_SECRET;
+    const originAllowlist = config.AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST;
+    const ipAllowlist = config.AI_N8N_WEBHOOK_IP_ALLOWLIST;
+    const bindHost = config.AI_N8N_VERIFIER_BIND_HOST;
+    const verifierPort = config.AI_N8N_VERIFIER_PORT;
+
+    if (config.NODE_ENV === 'production' && productionEnabled !== 'true') {
+      errors.push('Production n8n requires AI_N8N_PRODUCTION_ENABLED=true');
+    }
+
+    if (
+      validateOutbound &&
+      (typeof webhookUrl !== 'string' || webhookUrl.trim() === '')
+    ) {
+      errors.push(
+        'AI_N8N_WEBHOOK_URL is required for the n8n AI planner provider',
+      );
+    } else if (validateOutbound && typeof webhookUrl === 'string') {
+      try {
+        const url = new URL(webhookUrl);
+        if (config.NODE_ENV === 'production') {
+          if (
+            typeof originAllowlist !== 'string' ||
+            typeof ipAllowlist !== 'string'
+          )
+            throw new Error('missing production allowlist');
+          validateProductionN8nUrl(webhookUrl, originAllowlist);
+          parseIpAllowlist(ipAllowlist);
+        } else if (
+          url.protocol !== 'http:' ||
+          url.hostname !== '127.0.0.1' ||
+          url.port !== '5679' ||
+          url.pathname !== '/webhook/taskforge-ai' ||
+          url.search ||
+          url.username ||
+          url.password ||
+          url.hash
+        )
+          throw new Error('invalid local n8n URL');
+      } catch {
+        errors.push(
+          config.NODE_ENV === 'production'
+            ? 'AI_N8N_WEBHOOK_URL must be an allowlisted HTTPS endpoint and every resolved address must be covered by AI_N8N_WEBHOOK_IP_ALLOWLIST'
+            : 'AI_N8N_WEBHOOK_URL must be the loopback HTTP test endpoint with the exact /webhook/taskforge-ai path',
+        );
+      }
+    }
+
+    if (config.NODE_ENV === 'production' && validateOutbound) {
+      try {
+        if (typeof originAllowlist !== 'string') throw new Error('missing');
+        parseN8nOrigins(originAllowlist);
+      } catch {
+        errors.push(
+          'AI_N8N_WEBHOOK_ORIGIN_ALLOWLIST must contain exact HTTPS origins with DNS hostnames',
+        );
+      }
+      try {
+        if (typeof ipAllowlist !== 'string') throw new Error('missing');
+        parseIpAllowlist(ipAllowlist);
+      } catch {
+        errors.push(
+          'AI_N8N_WEBHOOK_IP_ALLOWLIST must contain canonical IPv4 or IPv6 CIDR ranges',
+        );
+      }
+    }
+
+    if (
+      validateOutbound &&
+      (typeof hmacSecret !== 'string' ||
+        hmacSecret.length < 32 ||
+        containsAsciiControl(hmacSecret, true))
+    ) {
+      errors.push(
+        'AI_N8N_HMAC_SECRET must be at least 32 non-whitespace characters for the n8n AI planner provider',
+      );
+    }
+    if (
+      validateVerifier &&
+      (typeof internalVerifySecret !== 'string' ||
+        internalVerifySecret.length < 32 ||
+        containsAsciiControl(internalVerifySecret, true))
+    ) {
+      errors.push(
+        'AI_N8N_INTERNAL_VERIFY_SECRET must be at least 32 non-whitespace characters for the n8n verifier',
+      );
+    }
+    if (
+      validateOutbound &&
+      (typeof webhookAuth !== 'string' ||
+        webhookAuth.length < 32 ||
+        containsAsciiControl(webhookAuth, true))
+    ) {
+      errors.push(
+        'AI_N8N_WEBHOOK_AUTH_SECRET must be at least 32 non-whitespace characters',
+      );
+    }
+    if (
+      validateVerifier &&
+      (typeof bindHost !== 'string' ||
+        !isPrivateBindHost(bindHost) ||
+        (config.NODE_ENV === 'production' && bindHost === '0.0.0.0'))
+    ) {
+      errors.push(
+        'AI_N8N_VERIFIER_BIND_HOST must be a private IPv4 bind address',
+      );
+    }
+    if (
+      validateVerifier &&
+      ((typeof verifierPort !== 'string' && typeof verifierPort !== 'number') ||
+        !Number.isInteger(Number(verifierPort)) ||
+        Number(verifierPort) < 1 ||
+        Number(verifierPort) > 65535)
+    ) {
+      errors.push(
+        'AI_N8N_VERIFIER_PORT must be an integer between 1 and 65535',
+      );
+    }
+    if (
+      typeof webhookAuth === 'string' &&
+      (webhookAuth === hmacSecret || webhookAuth === internalVerifySecret)
+    ) {
+      errors.push(
+        'AI planner webhook authentication secrets must be different',
+      );
+    }
+    if (
+      typeof hmacSecret === 'string' &&
+      typeof internalVerifySecret === 'string' &&
+      hmacSecret === internalVerifySecret
+    ) {
+      errors.push(
+        'AI_N8N_HMAC_SECRET and AI_N8N_INTERNAL_VERIFY_SECRET must be different',
+      );
+    }
+  }
+
   // Redis port
   const redisPort = config.REDIS_PORT;
 
@@ -239,6 +449,7 @@ export function validateEnv(config: Record<string, unknown>) {
     ['WORKER_DRAIN_DELAY_SECONDS', 1, 180],
     ['OUTBOX_POLL_INTERVAL_MS', 1_000, 60_000],
     ['REMINDER_SCAN_INTERVAL_MS', 60_000, 3_600_000],
+    ['AI_PLANNER_GLOBAL_DAILY_LIMIT', 1, 100],
   ] as const) {
     const raw = config[key];
     if (
@@ -275,8 +486,7 @@ export function validateEnv(config: Record<string, unknown>) {
       !raw.split(',').every((part) => {
         const p = part.trim();
         if (p === '' || p === '*') return false;
-        // Allow IP addresses and CIDR ranges (simple validation).
-        return /^[\d.a-fA-F:./]+$/.test(p);
+        return isValidTrustedProxyAddress(p);
       })
     ) {
       errors.push(
@@ -329,6 +539,20 @@ export function validateEnv(config: Record<string, unknown>) {
     }
   }
 
+  errors.push(...validateAssistantEnvironment(config));
+  const workflowEnabled = config.WORKFLOW_AUTOMATION_ENABLED;
+
+  if (
+    workflowEnabled !== undefined &&
+    workflowEnabled !== 'true' &&
+    workflowEnabled !== 'false'
+  ) {
+    errors.push('WORKFLOW_AUTOMATION_ENABLED must be true or false');
+  }
+
+  errors.push(...validateGitHubIntegrationEnvironment(config));
+  errors.push(...validateGitHubWebhookEnvironment(config));
+
   // Report all validation errors together
   if (errors.length > 0) {
     throw new Error(
@@ -338,3 +562,106 @@ export function validateEnv(config: Record<string, unknown>) {
 
   return config;
 }
+
+export function validateApiEnv(config: Record<string, unknown>) {
+  return validateEnv(config, 'api');
+}
+
+export function validateWorkerEnv(config: Record<string, unknown>) {
+  return validateEnv(config, 'worker');
+}
+
+/**
+ * The private verifier intentionally receives neither API JWT material nor the
+ * outbound n8n/Gemini credentials. Keep this validator narrow so deployment
+ * configuration can enforce that process boundary.
+ */
+export function validateVerifierEnv(config: Record<string, unknown>) {
+  const errors: string[] = [];
+  for (const key of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED'] as const) {
+    if (typeof config[key] !== 'string' || String(config[key]).trim() === '') {
+      errors.push(`${key} is required`);
+    }
+  }
+  if (!NODE_ENVS.includes(String(config.NODE_ENV))) {
+    errors.push(`NODE_ENV must be one of: ${NODE_ENVS.join(', ')}`);
+  }
+  if (config.AI_PLANNER_PROVIDER !== 'n8n') {
+    errors.push('AI_PLANNER_PROVIDER must be n8n for the verifier');
+  }
+  if (
+    config.NODE_ENV === 'production' &&
+    config.AI_N8N_PRODUCTION_ENABLED !== 'true'
+  ) {
+    errors.push('Production n8n requires AI_N8N_PRODUCTION_ENABLED=true');
+  }
+  if (
+    config.NODE_ENV !== 'production' &&
+    config.AI_N8N_PRODUCTION_ENABLED === 'true'
+  ) {
+    errors.push('AI_N8N_PRODUCTION_ENABLED may be true only in production');
+  }
+  if (
+    config.AI_N8N_GENERAL_PLANNING !== undefined &&
+    config.AI_N8N_GENERAL_PLANNING !== 'true' &&
+    config.AI_N8N_GENERAL_PLANNING !== 'false'
+  ) {
+    errors.push('AI_N8N_GENERAL_PLANNING must be true or false');
+  }
+  const hmacSecret = config.AI_N8N_HMAC_SECRET;
+  const verifierSecret = config.AI_N8N_INTERNAL_VERIFY_SECRET;
+  for (const [key, value] of [
+    ['AI_N8N_HMAC_SECRET', hmacSecret],
+    ['AI_N8N_INTERNAL_VERIFY_SECRET', verifierSecret],
+  ] as const) {
+    if (
+      typeof value !== 'string' ||
+      value.length < 32 ||
+      containsAsciiControl(value, true)
+    )
+      errors.push(`${key} must be at least 32 non-whitespace characters`);
+  }
+  if (
+    typeof hmacSecret === 'string' &&
+    typeof verifierSecret === 'string' &&
+    hmacSecret === verifierSecret
+  )
+    errors.push(
+      'AI_N8N_HMAC_SECRET and AI_N8N_INTERNAL_VERIFY_SECRET must be different',
+    );
+
+  const bindHost = config.AI_N8N_VERIFIER_BIND_HOST;
+  if (
+    typeof bindHost !== 'string' ||
+    !isPrivateBindHost(bindHost) ||
+    (config.NODE_ENV === 'production' && bindHost === '0.0.0.0')
+  ) {
+    errors.push(
+      'AI_N8N_VERIFIER_BIND_HOST must be a private IPv4 bind address',
+    );
+  }
+  const port = Number(config.AI_N8N_VERIFIER_PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    errors.push('AI_N8N_VERIFIER_PORT must be an integer between 1 and 65535');
+  }
+  const redisPort = config.REDIS_PORT;
+  if (
+    redisPort !== undefined &&
+    (!Number.isInteger(Number(redisPort)) ||
+      Number(redisPort) < 1 ||
+      Number(redisPort) > 65535)
+  )
+    errors.push('REDIS_PORT must be an integer between 1 and 65535');
+
+  if (errors.length > 0) {
+    throw new Error(
+      `Invalid environment configuration:\n- ${errors.join('\n- ')}`,
+    );
+  }
+  return config;
+}
+import {
+  parseIpAllowlist,
+  parseN8nOrigins,
+  validateProductionN8nUrl,
+} from '../ai-planning/ai-planning-endpoint-security.js';

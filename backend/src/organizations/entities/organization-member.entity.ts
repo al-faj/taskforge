@@ -12,6 +12,9 @@ export class OrganizationMember {
   @Field(() => Role)
   role!: Role;
 
+  @Field(() => String, { nullable: true })
+  designation?: string | null;
+
   @Field(() => User)
   user!: User;
 }

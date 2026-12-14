@@ -9,6 +9,8 @@ import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MEMBER_SELECT } from './organizations.service.js';
 import { UpdateMemberRoleInput } from './dto/update-member-role.input.js';
+import { UpdateMemberDesignationInput } from './dto/update-member-designation.input.js';
+import { normalizeDesignation } from './member-designation.js';
 
 const NOT_A_MEMBER = 'You are not a member of this organization';
 const LAST_ADMIN = 'An organization must have at least one admin';
@@ -87,6 +89,34 @@ export class MemberManagementService {
       return tx.organizationMember.update({
         where: { userId_organizationId: { userId, organizationId } },
         data: { role },
+        select: MEMBER_SELECT,
+      });
+    });
+  }
+
+  async updateDesignation(
+    callerId: string,
+    input: UpdateMemberDesignationInput,
+  ) {
+    const { organizationId, userId } = input;
+
+    return this.runSerializable(async (tx) => {
+      await this.assertAdmin(tx, callerId, organizationId);
+
+      const designation = normalizeDesignation(input.designation);
+
+      const target = await tx.organizationMember.findUnique({
+        where: { userId_organizationId: { userId, organizationId } },
+        select: { id: true },
+      });
+
+      if (!target) {
+        throw new NotFoundException('Member not found');
+      }
+
+      return tx.organizationMember.update({
+        where: { userId_organizationId: { userId, organizationId } },
+        data: { designation },
         select: MEMBER_SELECT,
       });
     });

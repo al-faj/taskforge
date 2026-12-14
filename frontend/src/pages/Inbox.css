@@ -1,5 +1,5 @@
 .inbox-page { max-width: 1100px; margin-inline: auto; }
-.inbox-page h1 { color: var(--app-text); font-size: clamp(28px, 4vw, 36px); font-weight: 650; }
+.inbox-page h1 { color: var(--app-text); font-size: clamp(24px, 3vw, 28px); font-weight: 580; }
 .inbox-page .inbox-notification { border-color: var(--app-border); background: var(--app-surface); color: var(--app-text); box-shadow: var(--app-shadow); opacity: 1; }
 .inbox-page .inbox-notification.is-unread { border-left: 3px solid var(--app-accent); background: var(--app-accent-surface); }
 .inbox-page .inbox-notification.is-read { border-left: 3px solid var(--app-border); }
@@ -20,7 +20,291 @@
 /* TaskForge dark inbox refinement */
 
 [data-theme="dark"] .inbox-page .inbox-notification {
-    border-color: transparent;
-    border-radius: 14px;
+    border-color: var(--app-border);
+    border-radius: 12px;
     box-shadow: var(--app-shadow);
+}
+
+/* Inbox signature design START */
+
+.inbox-page {
+  --inbox-surface: var(--app-surface);
+  --inbox-inner: var(--app-elevated, var(--app-surface));
+  --inbox-line: var(--app-border);
+
+  font-family: var(--app-font);
+  font-weight: 400;
+}
+
+:root[data-theme='dark'] .inbox-page {
+  --inbox-surface: #151c25;
+  --inbox-inner: #121820;
+  --inbox-line: rgba(135,170,210,.15);
+}
+
+/* Workspace alignment */
+
+:root[data-theme] .inbox-page,
+:root[data-theme] [data-tf-inbox~="content"] {
+  width: 100%;
+  max-width: 1600px;
+  min-width: 0;
+  margin-inline: auto;
+  background: transparent;
+}
+
+@media (min-width: 1100px) {
+  :root[data-theme]
+  [data-tf-inbox~="content"]:not(.inbox-page) {
+    padding-inline: 0;
+  }
+}
+
+:root[data-theme] .inbox-page h1 {
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+.inbox-page h1 + p {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--app-muted);
+}
+
+/* Premium notification tabs */
+
+:root[data-theme] [data-tf-inbox~="tabs"] {
+  gap: 8px;
+  border-color: var(--inbox-line);
+}
+
+[data-tf-inbox~="tabs"] button {
+  min-height: 40px;
+  padding-inline: 18px;
+
+  font-size: 13px;
+  font-weight: 450;
+
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+[data-tf-inbox~="tabs"] button:not(:disabled):hover {
+  background: var(--app-control-hover);
+  border-radius: 7px 7px 0 0;
+}
+
+[data-tf-inbox~="tabs"] button:is(
+  [aria-selected="true"],
+  [aria-pressed="true"]
+) {
+  color: var(--app-accent-text);
+  background: var(--app-accent-surface);
+}
+
+/* Notification surfaces */
+
+:root[data-theme] .inbox-page .inbox-notification {
+  padding: 18px;
+  background: var(--inbox-surface);
+  border: 1px solid var(--inbox-line);
+  border-radius: 11px;
+  box-shadow: none;
+
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.inbox-page .inbox-notification :is(h2,h3,h4) {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -.015em;
+}
+
+.inbox-page .inbox-notification p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.inbox-page .inbox-notification time {
+  font-size: 12px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-page .inbox-notification button {
+  min-height: 32px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 450;
+}
+
+:root[data-theme]
+.inbox-page .inbox-notification[data-unread="true"] {
+  border-inline-start: 3px solid var(--app-accent);
+}
+
+/* Refined empty state */
+
+:root[data-theme] [data-tf-inbox~="empty"] {
+  min-height: 290px;
+  padding: 44px 24px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--inbox-surface);
+  border: 1px solid var(--inbox-line);
+  border-radius: 12px;
+  box-shadow: none;
+
+  text-align: center;
+}
+
+[data-tf-inbox~="empty"] :is(div,span):has(> svg) {
+  width: 58px;
+  height: 58px;
+
+  display: grid;
+  place-items: center;
+
+  margin-inline: auto;
+  margin-bottom: 16px;
+
+  background: color-mix(
+    in srgb,
+    var(--icon-blue, var(--app-accent-text)) 10%,
+    transparent
+  );
+
+  color: var(--icon-blue, var(--app-accent-text));
+  border: 1px solid var(--inbox-line);
+  border-radius: 50%;
+}
+
+[data-tf-inbox~="empty"] svg {
+  width: 24px;
+  height: 24px;
+}
+
+[data-tf-inbox~="empty"] :is(h2,h3,h4) {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+[data-tf-inbox~="empty"] p {
+  max-width: 440px;
+  margin-inline: auto;
+
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+[data-tf-inbox~="empty"] p:has(+ p) {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--app-text);
+}
+
+/* Subtle desktop interactions */
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme]
+  .inbox-page .inbox-notification:hover {
+    background: color-mix(
+      in srgb,
+      var(--inbox-surface) 95%,
+      var(--app-secondary)
+    );
+
+    border-color: color-mix(
+      in srgb,
+      var(--app-secondary) 25%,
+      var(--inbox-line)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-page .inbox-notification,
+  [data-tf-inbox~="tabs"] button {
+    transition: none;
+  }
+}
+
+/* Inbox signature design END */
+
+
+/* TF_UI03_WORKSPACE_CONSISTENCY_V1 — Inbox only */
+:root[data-theme] .inbox-page {
+  --inbox-surface: var(--app-surface);
+  --inbox-inner: var(--app-surface);
+  --inbox-line: var(--app-border);
+  font-family: Geist, Inter, ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-theme] .inbox-page h1 { font-weight: 500; letter-spacing: -.04em; }
+:root[data-theme] .inbox-page .inbox-notification {
+  padding: 15px 16px;
+  border: 1px solid var(--inbox-line);
+  border-radius: 9px;
+  box-shadow: none;
+  background: var(--inbox-surface);
+  min-width: 0;
+}
+:root[data-theme] .inbox-page .inbox-notification.is-unread {
+  border-inline-start: 3px solid var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 4%, var(--inbox-surface));
+}
+:root[data-theme] .inbox-page .inbox-notification.is-read {
+  border-inline-start: 3px solid var(--inbox-line);
+}
+:root[data-theme] .inbox-page .inbox-notification:hover {
+  background: var(--app-surface-hover);
+  border-color: var(--inbox-line);
+}
+:root[data-theme] .inbox-page .inbox-notification.is-unread:hover { border-inline-start-color: var(--app-accent); }
+.inbox-page .inbox-notification p { font-weight: 450; line-height: 1.6; overflow-wrap: anywhere; }
+.inbox-page .inbox-notification :is(a, button) { font-weight: 500; border-radius: 6px; }
+.inbox-page [data-tf-inbox~='tabs'] button {
+  min-height: 39px;
+  font-size: 13px;
+  font-weight: 500;
+  background: transparent;
+}
+.inbox-page [data-tf-inbox~='tabs'] button[aria-pressed='true'] {
+  color: var(--app-accent-text);
+  background: transparent;
+  border-bottom-color: var(--app-accent);
+}
+.inbox-page [data-tf-inbox~='tabs'] button:not(:disabled):hover { background: var(--app-surface-hover); }
+:root[data-theme] .inbox-page [data-tf-inbox~='empty'] {
+  background: var(--app-surface);
+  border-color: var(--inbox-line);
+  border-radius: 9px;
+}
+.inbox-page :is(button, a[href], select):not(:disabled):not([aria-disabled='true']) { cursor: pointer; }
+.inbox-page :is(button, select):disabled, .inbox-page [aria-disabled='true'] { cursor: not-allowed; }
+.inbox-page :is(button, a[href], select):focus-visible { outline: 1px solid var(--app-focus); outline-offset: 2px; }
+@media (max-width: 640px) {
+  :root[data-theme] .inbox-page .inbox-notification { padding: 12px; }
+  .inbox-page .inbox-notification > div:last-child { flex-wrap: wrap; max-width: 100%; }
+}
+
+/* TF_UI04_RESPONSIVE_V1 — long organization names and notification actions. */
+@media (max-width: 640px) {
+  .inbox-page { min-width: 0; max-width: 100%; }
+  .inbox-page select[aria-label="Current organization"] { max-width: 100%; min-width: 0; }
+  .inbox-page [data-tf-inbox="tabs"] { flex-wrap: wrap; gap: 2px; }
+  .inbox-page [data-tf-inbox="tabs"] button { min-height: 40px; padding-inline: 12px; }
+  .inbox-page .inbox-notification > div { min-width: 0; }
+  .inbox-page .inbox-notification > div:last-child { align-self: stretch; justify-content: flex-end; gap: 6px; }
+  .inbox-page .inbox-notification :is(a, button) { min-height: 36px; height: auto; padding-block: 7px; white-space: normal; }
 }

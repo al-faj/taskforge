@@ -1,0 +1,692 @@
+/* TaskForge reusable analytics visual system */
+
+:root {
+  --chart-todo: #64748b;
+  --chart-progress: #3679be;
+  --chart-review: #a66b19;
+  --chart-done: #16865e;
+}
+
+:root[data-theme='dark'] {
+  --chart-todo: #64748b;
+  --chart-progress: #79b8f5;
+  --chart-review: #e4b66c;
+  --chart-done: #58c99d;
+}
+
+.tf-donut-layout {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+.tf-chart-ring {
+  position: relative;
+  width: 148px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+
+.tf-chart-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tf-chart-track {
+  stroke: color-mix(
+    in srgb,
+    var(--app-muted) 18%,
+    transparent
+  );
+}
+
+.tf-chart-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.tf-chart-center strong {
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text);
+  line-height: 1.1;
+}
+
+.tf-chart-center span {
+  max-width: 85px;
+  font-size: 11px;
+  color: var(--app-muted);
+  text-align: center;
+  line-height: 1.3;
+}
+
+.tf-completion-stroke {
+  stroke: var(--app-accent);
+  transition: stroke-dasharray 500ms ease;
+}
+
+.tf-chart-legend {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tf-chart-legend-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--app-muted);
+}
+
+.tf-chart-legend-row strong {
+  font-weight: 500;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-chart-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tf-chart-empty {
+  font-size: 12px;
+  color: var(--app-muted);
+  line-height: 1.6;
+}
+
+/* Member workload */
+
+.tf-workload-list {
+  display: grid;
+  gap: 14px;
+}
+
+.tf-workload-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tf-workload-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+
+  background: var(--app-accent-surface);
+  color: var(--app-accent-text);
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tf-workload-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tf-workload-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.tf-workload-heading span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tf-workload-heading strong {
+  flex-shrink: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-workload-track {
+  height: 5px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--app-border);
+  overflow: hidden;
+}
+
+.tf-workload-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--app-accent),
+    var(--chart-progress)
+  );
+  transition: width 500ms ease;
+}
+
+.tf-workload-overdue {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--app-danger);
+}
+
+/* Recent activity timeline */
+
+.tf-activity-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tf-activity-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.tf-activity-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 28px;
+  bottom: -12px;
+  width: 1px;
+  background: var(--app-border);
+}
+
+.tf-activity-marker {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin: 5px;
+  border-radius: 50%;
+  background: var(--app-muted);
+}
+
+.tf-activity-marker[data-tone='blue'] {
+  background: var(--icon-blue);
+}
+
+.tf-activity-marker[data-tone='amber'] {
+  background: var(--icon-amber);
+}
+
+.tf-activity-marker[data-tone='green'] {
+  background: var(--icon-green);
+}
+
+.tf-activity-marker[data-tone='violet'] {
+  background: var(--icon-violet);
+}
+
+.tf-activity-marker[data-tone='rose'] {
+  background: var(--icon-rose);
+}
+
+.tf-activity-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tf-activity-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: capitalize;
+  color: var(--app-text);
+}
+
+.tf-activity-copy span,
+.tf-activity-item time {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+
+.tf-activity-item time {
+  text-align: right;
+}
+
+/* Responsive charts */
+
+@media (max-width: 480px) {
+  .tf-donut-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 18px;
+  }
+
+  .tf-chart-legend {
+    width: 100%;
+  }
+
+  .tf-activity-item {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+
+  .tf-activity-item time {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-completion-stroke,
+  .tf-workload-fill {
+    transition: none;
+  }
+}
+
+
+/* Premium integrated analytics finish */
+
+.tf-donut-layout {
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 20px;
+  padding-block: 12px;
+}
+
+.tf-donut-layout .tf-chart-ring {
+  justify-self: center;
+  width: 156px;
+}
+
+.tf-chart-legend-row {
+  padding: 5px 0;
+}
+
+.tf-donut-segment {
+  transition: opacity 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tf-chart-ring svg:hover .tf-donut-segment {
+    opacity: .65;
+  }
+
+  .tf-chart-ring svg:hover .tf-donut-segment:hover {
+    opacity: 1;
+  }
+}
+
+.dashboard-page
+.dashboard-progress-card .tf-completion-ring {
+  width: 112px;
+}
+
+.dashboard-page
+.dashboard-progress-card .tf-chart-center strong {
+  font-size: 25px;
+}
+
+.dashboard-page
+.dashboard-progress-card .tf-chart-center span {
+  font-size: 10px;
+  max-width: 70px;
+}
+
+.tf-workload-row {
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+
+  background: color-mix(
+    in srgb,
+    var(--app-surface) 90%,
+    var(--app-bg)
+  );
+}
+
+.tf-activity-item {
+  padding: 10px 0;
+}
+
+.tf-activity-copy strong {
+  letter-spacing: -.012em;
+}
+
+.tf-activity-marker {
+  box-shadow: 0 0 0 4px var(--app-surface-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-donut-segment {
+    transition: none;
+  }
+}
+
+
+/* Dashboard member inspection finish */
+
+.tf-member-inspection {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-border);
+}
+
+.tf-member-inspection h4 {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-muted);
+}
+
+.tf-member-inspection button {
+  color: var(--app-accent-text);
+  cursor: pointer;
+  font-weight: 450;
+  text-underline-offset: 4px;
+}
+
+.tf-member-inspection button:hover {
+  text-decoration: underline;
+}
+
+/* Premium chart and timeline balance START */
+.tf-donut-layout {
+  max-width: 480px;
+  gap: 18px;
+  padding-block: 16px;
+}
+
+.tf-donut-layout .tf-chart-ring {
+  width: 168px;
+}
+
+.tf-chart-center strong {
+  font-weight: 500;
+  font-size: 30px;
+}
+
+.tf-chart-legend {
+  gap: 8px;
+}
+
+.tf-chart-legend-row {
+  font-size: 13px;
+  padding-block: 4px;
+}
+
+.tf-workload-row {
+  padding: 12px;
+  border-radius: 9px;
+
+  background: color-mix(
+    in srgb,
+    var(--app-surface) 94%,
+    var(--app-secondary)
+  );
+}
+
+.tf-workload-avatar {
+  width: 34px;
+  height: 34px;
+  font-weight: 500;
+}
+
+/* Recent activity */
+
+.tf-activity-timeline {
+  margin-top: 8px;
+}
+
+.tf-activity-item {
+  padding: 9px 0;
+  gap: 10px;
+}
+
+.tf-activity-copy {
+  gap: 2px;
+}
+
+.tf-activity-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tf-activity-copy span {
+  font-size: 12px;
+}
+
+.tf-activity-item time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-activity-marker {
+  box-shadow: 0 0 0 3px var(--app-surface-hover);
+}
+
+.tf-overdue-indicator {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--app-danger, #be123c);
+}
+
+.tf-overdue-indicator[data-clear='true'] {
+  color: var(--app-success);
+}
+
+@media (max-width: 480px) {
+
+  .tf-donut-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tf-activity-item {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .tf-activity-item time {
+    grid-column: 2;
+  }
+}
+/* Premium chart and timeline balance END */
+
+/* Signature analytics presentation START */
+/* Structured analytics surfaces */
+
+.tf-project-chart-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.tf-project-chart-card,
+.tf-project-activity {
+  min-width: 0;
+  padding: 16px;
+
+  border: 1px solid var(--app-border);
+  border-radius: 11px;
+
+  background: color-mix(
+    in srgb,
+    var(--app-surface) 88%,
+    var(--app-bg)
+  );
+}
+
+.tf-project-chart-card > h4,
+.tf-project-activity > h4 {
+  margin-bottom: 12px;
+  color: var(--app-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Task distribution */
+
+.tf-donut-layout {
+  grid-template-columns:
+    minmax(0, 168px) minmax(0, 1fr);
+
+  max-width: 460px;
+  gap: 24px;
+}
+
+.tf-chart-legend-row {
+  border-bottom:
+    1px solid color-mix(
+      in srgb,
+      var(--app-border) 55%,
+      transparent
+    );
+
+  padding-block: 7px;
+}
+
+.tf-chart-legend-row:last-child {
+  border-bottom: 0;
+}
+
+.tf-donut-layout .tf-chart-ring {
+  width: 168px;
+}
+
+.tf-chart-center strong {
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.tf-chart-center span {
+  letter-spacing: -.01em;
+}
+
+/* Workload */
+
+.tf-workload-heading {
+  font-size: 13px;
+}
+
+.tf-workload-row {
+  border-radius: 9px;
+  background: var(--app-surface);
+}
+
+.tf-workload-avatar {
+  border: 1px solid var(--app-border);
+}
+
+.tf-workload-track {
+  height: 5px;
+}
+
+/* Activity timeline */
+
+.tf-project-activity {
+  margin-top: 14px;
+}
+
+.tf-activity-item {
+  padding: 9px 0;
+}
+
+.tf-activity-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tf-activity-copy span,
+.tf-activity-item time {
+  font-size: 12px;
+}
+
+.tf-activity-item time {
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-activity-marker {
+  box-shadow: 0 0 0 3px var(--app-surface-hover);
+}
+
+/* Controlled chart entrance */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .tf-completion-stroke {
+    animation: tf-ring-fill 750ms
+      cubic-bezier(.2,.65,.3,1) both;
+  }
+
+  .tf-donut-segment {
+    animation: tf-donut-reveal 550ms ease-out both;
+  }
+}
+
+@keyframes tf-ring-fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes tf-donut-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .tf-project-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+
+  .tf-project-chart-card,
+  .tf-project-activity {
+    padding: 12px;
+  }
+
+  .tf-donut-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .tf-activity-item {
+    gap: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-completion-stroke,
+  .tf-donut-segment,
+  .tf-workload-fill {
+    animation: none;
+    transition: none;
+  }
+}
+/* Signature analytics presentation END */

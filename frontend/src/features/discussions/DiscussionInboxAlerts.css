@@ -1,0 +1,335 @@
+.tf-discussion-alerts { background: var(--app-surface, #151824); color: var(--app-text, #f3f4f8); border: 1px solid rgba(148,119,245,.16); border-radius: 16px; padding: 18px; margin: 12px 0 22px; }
+.tf-discussion-alerts-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 13px; }
+.tf-discussion-alerts-kicker { font-size: 10px; letter-spacing: .13em; color: var(--app-accent, #a78bfa); font-weight: 650; }
+.tf-discussion-alerts h2 { margin: 2px 0 0; font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
+.tf-discussion-alerts-org { display: grid; gap: 4px; font-size: 11px; color: var(--app-muted, #aab0be); }
+.tf-discussion-alerts-org select { background: var(--app-bg, #0a0d16); color: var(--app-text, #eee); border: 1px solid rgba(148,119,245,.16); border-radius: 7px; padding: 7px 9px; max-width: 240px; }
+.tf-discussion-alert-item { width: 100%; display:flex; align-items:center; gap:12px; padding:10px; color: inherit; background: transparent; border:0; border-top:1px solid rgba(255,255,255,.07); text-align:left; cursor:pointer; }
+.tf-discussion-alert-item:hover, .tf-discussion-alert-item:focus-visible { background: rgba(148,119,245,.08); outline-offset: -1px; }
+.tf-discussion-alert-item:focus-visible { outline: 2px solid var(--app-accent, #a78bfa); }
+.tf-discussion-alert-item:disabled { cursor: not-allowed; opacity:.55; }
+.tf-discussion-alert-item.unread strong { color: var(--app-text, #fff); }
+.tf-discussion-alert-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:9px; color: #bcaafa; background:rgba(148,119,245,.12); }
+.tf-discussion-alert-copy { min-width:0; flex:1; display:grid; gap:4px; }
+.tf-discussion-alert-copy strong { font-size:13px; font-weight:560; }
+.tf-discussion-alert-copy small { font-size:11px; color:var(--app-muted,#aab0be); }
+.tf-discussion-alert-new { color:var(--app-accent,#b5a1fb); font-size:10px; font-weight:700; }
+.tf-discussion-alert-more { margin-top:10px; padding:7px 12px; border-radius:7px; border:1px solid rgba(148,119,245,.18); background:transparent; color:inherit; cursor:pointer; }
+.tf-discussion-alerts-empty { font-size:13px; color:var(--app-muted,#aab0be); }
+@media(max-width:620px){.tf-discussion-alerts{padding:13px}.tf-discussion-alerts-heading{align-items:flex-start;flex-direction:column}}
+
+/* TF_INBOX_SPLIT_VIEW_50_50_V1
+ * Discussions alerts left, existing Inbox notifications right.
+ * One responsive composition; no GraphQL, data or permission changes.
+ */
+.tf-inbox-dual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  max-width: 1600px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(14px, 2vw, 28px);
+  box-sizing: border-box;
+}
+.tf-inbox-dual > .tf-inbox-dual-column {
+  min-width: 0;
+  min-height: 0;
+  height: clamp(520px, calc(100dvh - 200px), 1100px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--app-border, rgba(148,119,245,.14));
+  border-radius: 16px;
+  background: var(--app-surface, #151824);
+}
+.tf-inbox-dual > .tf-inbox-dual-column:focus-within {
+  border-color: var(--app-border, rgba(148,119,245,.25));
+}
+/* The original Discussion alerts component stays intact inside its panel. */
+.tf-inbox-dual .tf-inbox-dual-discussions > .tf-discussion-alerts {
+  width: 100%;
+  min-height: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+/* Let the pre-existing Inbox page fill the right half rather than retaining
+   its old center-column max-width and outer margin. */
+.tf-inbox-dual .tf-inbox-dual-activity > * {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
+}
+/* Avoid page-wide horizontal overflow when notification titles are long. */
+.tf-inbox-dual .tf-inbox-dual-column * { overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+  .tf-inbox-dual { grid-template-columns: 1fr; gap: 16px; }
+  .tf-inbox-dual > .tf-inbox-dual-column {
+    height: auto;
+    max-height: none;
+    min-height: 230px;
+    overflow: visible;
+  }
+}
+@media (max-width: 620px) {
+  .tf-inbox-dual { padding: 12px; gap: 12px; }
+  .tf-inbox-dual > .tf-inbox-dual-column { border-radius: 12px; }
+}
+
+/* TF_INBOX_PREMIUM_LEFT_V2
+ * Scoped visual polish. Existing Inbox behavior, notifications and GraphQL unchanged.
+ * Desktop: Inbox on left, Discussions alerts on right. Mobile: same order stacked.
+ */
+.tf-inbox-dual {
+  max-width: 1680px;
+  gap: clamp(14px, 1.2vw, 20px);
+  padding: clamp(16px, 2.2vw, 32px);
+  align-items: stretch;
+  isolation: isolate;
+}
+.tf-inbox-dual > .tf-inbox-dual-column {
+  position: relative;
+  height: clamp(520px, calc(100dvh - 190px), 1100px);
+  min-width: 0;
+  border: 1px solid rgba(170, 154, 224, .16);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 90% 50% at 5% -15%, rgba(121, 88, 201, .075), transparent 80%),
+    linear-gradient(165deg, rgba(255, 255, 255, .018), transparent 45%),
+    var(--app-surface, #151824);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .035);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(163, 142, 218, .28) transparent;
+  color: var(--app-text, #f3f4f8);
+}
+.tf-inbox-dual > .tf-inbox-dual-column::before {
+  content: '';
+  position: absolute;
+  inset: 0 22px auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(177, 149, 255, .19), transparent);
+  pointer-events: none;
+}
+.tf-inbox-dual > .tf-inbox-dual-column:focus-within {
+  border-color: rgba(161, 136, 224, .36);
+}
+/* Preserve the original Inbox layout and all its controls, simply let it fill
+   the left panel. Do not hide query errors or replace any notification content. */
+.tf-inbox-dual .tf-inbox-dual-activity > * {
+  max-width: none;
+  width: 100%;
+  min-width: 0;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
+}
+.tf-inbox-dual .tf-inbox-dual-activity :is(h1, h2) {
+  letter-spacing: -.035em;
+}
+/* Right: Discussion alerts component loses its standalone outer card and sits
+   cleanly within the shared premium panel surface. */
+.tf-inbox-dual .tf-inbox-dual-discussions > .tf-discussion-alerts {
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  padding: clamp(18px, 1.65vw, 26px);
+  margin: 0;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+.tf-inbox-dual .tf-discussion-alerts-heading { margin-bottom: 22px; }
+.tf-inbox-dual .tf-discussion-alerts-kicker {
+  font-size: 10px;
+  letter-spacing: .16em;
+  font-weight: 700;
+}
+.tf-inbox-dual .tf-discussion-alerts h2 {
+  margin-top: 5px;
+  font-size: clamp(20px, 1.7vw, 24px);
+  font-weight: 650;
+  letter-spacing: -.04em;
+}
+.tf-inbox-dual .tf-discussion-alert-item {
+  min-width: 0;
+  padding: 15px 13px;
+  margin-top: 8px;
+  border: 1px solid rgba(177, 155, 241, .11);
+  border-radius: 12px;
+  background: rgba(126, 101, 189, .035);
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.tf-inbox-dual .tf-discussion-alert-item:hover:not(:disabled),
+.tf-inbox-dual .tf-discussion-alert-item:focus-visible:not(:disabled) {
+  background: rgba(141, 109, 226, .095);
+  border-color: rgba(177, 155, 241, .28);
+  transform: translateY(-1px);
+}
+.tf-inbox-dual .tf-discussion-alert-icon {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(175, 146, 243, .11);
+  border-radius: 11px;
+}
+.tf-inbox-dual .tf-discussion-alert-copy { gap: 5px; }
+.tf-inbox-dual .tf-discussion-alert-copy strong { line-height: 1.45; }
+.tf-inbox-dual .tf-discussion-alert-copy small { opacity: .88; }
+.tf-inbox-dual .tf-discussion-alerts-empty { line-height: 1.55; }
+.tf-inbox-dual .tf-inbox-dual-column :where(button, a, select) {
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+}
+/* The 1000px breakpoint comes from V1: retain desktop reading order when
+   panels stack; no accessibility or interaction changes. */
+@media (max-width: 1000px) {
+  .tf-inbox-dual { grid-template-columns: minmax(0, 1fr); }
+  .tf-inbox-dual > .tf-inbox-dual-column {
+    height: auto;
+    min-height: 240px;
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 620px) {
+  .tf-inbox-dual { padding: 12px; gap: 12px; }
+  .tf-inbox-dual > .tf-inbox-dual-column { border-radius: 14px; }
+  .tf-inbox-dual .tf-inbox-dual-discussions > .tf-discussion-alerts { padding: 16px; }
+  .tf-inbox-dual .tf-discussion-alert-item { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-inbox-dual .tf-discussion-alert-item { transition: none; }
+  .tf-inbox-dual .tf-discussion-alert-item:hover { transform: none; }
+}
+
+/* TF_PREMIUM_TYPOGRAPHY_INBOX_CHATS_V1 — Inbox visual layer only.
+ * Preserve accessible contrast, error messages, notification semantics and layout.
+ */
+.tf-inbox-dual {
+  --tf-type-font: Geist, Inter, ui-sans-serif, system-ui, sans-serif;
+  --tf-type-hairline: color-mix(in srgb, var(--app-text, #f4f2fa) 9%, transparent);
+  --tf-type-line: color-mix(in srgb, var(--app-text, #f4f2fa) 13%, transparent);
+  font-family: var(--tf-type-font);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  gap: clamp(15px, 1.3vw, 22px);
+}
+/* Restrained depth: the luminous top-edge treatment makes the interface feel
+   intentional without turning notifications into heavy cards or neon tiles. */
+.tf-inbox-dual > .tf-inbox-dual-column {
+  border-radius: 19px;
+  border-color: var(--tf-type-line);
+  background:
+    radial-gradient(ellipse 84% 39% at 52% -20%, color-mix(in srgb, var(--app-accent, #9a83ef) 10%, transparent), transparent 79%),
+    linear-gradient(180deg, color-mix(in srgb, var(--app-text, #fff) 1.2%, transparent), transparent 32%),
+    var(--app-surface, #161720);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .14), inset 0 1px 0 color-mix(in srgb, var(--app-text, #fff) 5%, transparent);
+}
+/* In the previous split the Inbox header sits flush with the panel edge. */
+.tf-inbox-dual .tf-inbox-dual-activity > * {
+  box-sizing: border-box;
+  padding: clamp(17px, 1.6vw, 26px) !important;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+.tf-inbox-dual .tf-inbox-dual-activity :is(h1, h2) {
+  font-family: var(--tf-type-font);
+  font-optical-sizing: auto;
+  font-weight: 615;
+  line-height: 1.18;
+  letter-spacing: -.042em;
+  color: var(--app-text);
+}
+.tf-inbox-dual .tf-inbox-dual-activity h1 { font-size: clamp(24px, 1.85vw, 29px); }
+.tf-inbox-dual .tf-inbox-dual-activity :is(p, small) { line-height: 1.5; }
+.tf-inbox-dual .tf-inbox-dual-activity :is(button, a, select) { font-family: var(--tf-type-font); }
+.tf-inbox-dual .tf-inbox-dual-activity :where(button, a):focus-visible {
+  outline: 2px solid var(--app-focus, var(--app-accent, #a98ff5));
+  outline-offset: 2px;
+}
+/* Keep errors visible and readable—this does not mask the announcementId issue. */
+.tf-inbox-dual .tf-inbox-dual-activity [role='alert'] {
+  padding: 16px 18px;
+  border-radius: 12px;
+  line-height: 1.55;
+  font-size: 12.5px;
+}
+/* The right-hand conversation alerts use the same typographic scale as Inbox. */
+.tf-inbox-dual .tf-inbox-dual-discussions > .tf-discussion-alerts {
+  padding: clamp(17px, 1.6vw, 26px);
+}
+.tf-inbox-dual .tf-discussion-alerts-heading { margin-bottom: 21px; }
+.tf-inbox-dual .tf-discussion-alerts-kicker {
+  font-family: var(--tf-type-font);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: .15em;
+}
+.tf-inbox-dual .tf-discussion-alerts h2 {
+  margin-top: 4px;
+  font-family: var(--tf-type-font);
+  font-size: clamp(21px, 1.65vw, 25px);
+  font-weight: 625;
+  line-height: 1.2;
+  letter-spacing: -.042em;
+}
+.tf-inbox-dual .tf-discussion-alert-item {
+  border-radius: 13px;
+  padding: 15px;
+  gap: 13px;
+  margin-top: 9px;
+  border: 1px solid var(--tf-type-hairline);
+  background: color-mix(in srgb, var(--app-text, #fff) 1.7%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--app-text, #fff) 2.3%, transparent);
+  transform: none;
+}
+.tf-inbox-dual .tf-discussion-alert-item:hover:not(:disabled),
+.tf-inbox-dual .tf-discussion-alert-item:focus-visible:not(:disabled) {
+  background: color-mix(in srgb, var(--app-accent, #9a83ef) 9%, var(--app-surface, #161720));
+  border-color: color-mix(in srgb, var(--app-accent, #9a83ef) 28%, transparent);
+  transform: none;
+}
+.tf-inbox-dual .tf-discussion-alert-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  font-size: 15px;
+  border-radius: 11px;
+  color: var(--app-accent, #b9a4fc);
+  background: color-mix(in srgb, var(--app-accent, #9a83ef) 12%, transparent);
+}
+.tf-inbox-dual .tf-discussion-alert-copy strong {
+  font-size: 13px;
+  font-weight: 625;
+  line-height: 1.5;
+  letter-spacing: -.008em;
+}
+.tf-inbox-dual .tf-discussion-alert-copy small {
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 440;
+  font-variant-numeric: tabular-nums;
+}
+.tf-inbox-dual .tf-discussion-alert-new { letter-spacing: .04em; }
+@media (max-width: 1000px) {
+  .tf-inbox-dual > .tf-inbox-dual-column { border-radius: 16px; }
+  .tf-inbox-dual .tf-inbox-dual-activity > * { padding: clamp(16px, 2vw, 22px) !important; }
+}
+@media (max-width: 620px) {
+  .tf-inbox-dual .tf-inbox-dual-activity > * { padding: 16px !important; }
+  .tf-inbox-dual .tf-inbox-dual-discussions > .tf-discussion-alerts { padding: 16px; }
+  .tf-inbox-dual .tf-discussion-alert-item { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-inbox-dual .tf-discussion-alert-item { transition: none; }
+}

@@ -17,6 +17,7 @@ const SELF = 'common/graphql/format-error.ts';
 
 const KNOWN_CLASSES = [
   'BadRequestException',
+  'UnsupportedMediaTypeException',
   'UnauthorizedException',
   'ForbiddenException',
   'NotFoundException',
@@ -47,9 +48,16 @@ type Thrown = {
   problem?: string;
 };
 
+// Exact reviewed HTTP-only rate-limit calls; any other direct HttpException still fails the audit.
+function isAttachmentRateLimit(file: string, arg: string): boolean {
+  return (file === 'project-discussions/discussion-attachment-stage.ts' && arg === "'Attachment upload limit reached', HttpStatus.TOO_MANY_REQUESTS") ||
+    (file === 'project-discussions/discussion-attachment-lifecycle.ts' && arg === "'Attachment download limit reached', HttpStatus.TOO_MANY_REQUESTS");
+}
+
 function collectThrown(): Thrown[] {
   const result: Thrown[] = [];
-  const classAlternation = '[A-Za-z]*Exception';
+  const classAlternation =
+    '[A-Za-z]*Exception|PlannerDocumentValidationError';
   const call = new RegExp(
     `new\\s+(${classAlternation})\\s*\\(\\s*([^)]*?)\\s*\\)`,
     'gs',
@@ -69,6 +77,47 @@ function collectThrown(): Thrown[] {
     for (const m of text.matchAll(call)) {
       const className = m[1];
       const arg = m[2].trim();
+
+      if (className === 'PlannerDocumentValidationError') {
+        const definition = readFileSync(
+          join(SRC, 'ai-planning/planner-document.ts'),
+          'utf8',
+        );
+
+        const reviewed =
+          /export class PlannerDocumentValidationError extends BadRequestException\s*\{\s*constructor\(readonly reason: PlannerValidationReason\)\s*\{\s*super\('Invalid planner document'\);\s*\}\s*\}/;
+
+        result.push({
+          file,
+          className,
+          message: reviewed.test(definition)
+            ? 'Invalid planner document'
+            : null,
+          problem: reviewed.test(definition)
+            ? undefined
+            : 'Planner validation exception definition changed',
+        });
+        continue;
+      }
+
+      if (className === 'ThrottlerException') {
+        const reviewed =
+          file === 'common/guards/gql-throttler.guard.ts' &&
+          arg === '' &&
+          /import\s*\{[^}]*\bThrottlerException\b[^}]*\}\s*from\s*'@nestjs\/throttler'/.test(text);
+
+        result.push({
+          file,
+          className,
+          message: null,
+          problem: reviewed
+            ? undefined
+            : 'Unreviewed throttling exception usage',
+        });
+        continue;
+      }
+
+      if (className === 'HttpException' && isAttachmentRateLimit(file, arg)) continue;
 
       if (!(KNOWN_CLASSES as readonly string[]).includes(className)) {
         result.push({
@@ -113,7 +162,8 @@ function collectThrown(): Thrown[] {
       });
     }
 
-    if (/new\s+HttpException\s*\(/.test(text)) {
+    const directHttp = [...text.matchAll(/new\s+HttpException\s*\(\s*([^)]*?)\s*\)/gs)];
+    if (directHttp.some(match => !isAttachmentRateLimit(file, match[1].trim()))) {
       result.push({
         file,
         className: 'HttpException',
@@ -124,6 +174,70 @@ function collectThrown(): Thrown[] {
   }
 
   return result;
+}
+
+
+const HTTP_WEBHOOK_FILE =
+  'github-integration/github-webhook.controller.ts';
+
+const HTTP_ONLY_WEBHOOK_MESSAGES = new Set([
+  'GitHub webhook requires JSON',
+  'Invalid GitHub webhook signature',
+  'Invalid GitHub webhook headers',
+  'GitHub webhook temporarily unavailable',
+  'Not Found',
+  'Invalid GitHub webhook',
+  'GitHub webhook delivery conflict',
+]);
+
+// These reviewed operational or internal failures must remain masked in
+// production. They are intentionally not part of PUBLIC_ERROR_MESSAGES.
+const MASKED_FAILURES: readonly Thrown[] = [
+  { file: 'project-discussions/discussion-attachment-stage.ts', className: 'BadRequestException', message: 'Invalid attachment scope' },
+  { file: 'project-discussions/discussion-attachment-stage.ts', className: 'BadRequestException', message: 'Invalid attachment' },
+  { file: 'project-discussions/discussion-attachment-stage.ts', className: 'BadRequestException', message: 'Unsupported attachment content' },
+  { file: 'project-discussions/discussion-attachment-stage.ts', className: 'ForbiddenException', message: 'Attachment access denied' },
+  { file: 'project-discussions/discussion-attachment-stage.ts', className: 'ServiceUnavailableException', message: 'Attachment temporarily unavailable' },
+  { file: 'project-discussions/discussion-attachment-lifecycle.ts', className: 'ServiceUnavailableException', message: 'Attachment temporarily unavailable' },
+  { file: 'project-discussions/discussion-attachment-lifecycle.ts', className: 'NotFoundException', message: 'Attachment not found' },
+  { file: 'project-discussions/discussion-attachment-http.runtime.ts', className: 'NotFoundException', message: 'Attachment not found' },
+  { file: 'project-discussions/discussion-attachment-metadata.ts', className: 'NotFoundException', message: 'Attachment not found' },
+  { file: 'project-discussions/discussion-attachment.controller.ts', className: 'BadRequestException', message: 'Invalid attachment' },
+  {
+    file: 'ai-assistant/ai-assistant-query.ts',
+    className: 'ServiceUnavailableException',
+    message: 'AI assistant temporarily unavailable',
+  },
+  {
+    file: 'ai-assistant/ai-assistant.service.ts',
+    className: 'ServiceUnavailableException',
+    message: 'AI assistant unavailable',
+  },
+  {
+    file: 'ai-assistant/forge-conversation.service.ts',
+    className: 'ServiceUnavailableException',
+    message: 'AI assistant unavailable',
+  },
+  {
+    file: 'ai-assistant/forge-conversation.service.ts',
+    className: 'ServiceUnavailableException',
+    message: 'AI assistant temporarily unavailable',
+  },
+  {
+    file: 'notifications/notifications.service.ts',
+    className: 'BadRequestException',
+    message: 'Invalid discussion notification type',
+  },
+];
+
+function maskedFailureKey(t: Thrown): string {
+  return `${t.file}\0${t.className}\0${t.message ?? ''}`;
+}
+
+const MASKED_FAILURE_KEYS = new Set(MASKED_FAILURES.map(maskedFailureKey));
+
+function isReviewedMaskedFailure(t: Thrown): boolean {
+  return MASKED_FAILURE_KEYS.has(maskedFailureKey(t));
 }
 
 describe('public error messages vs. actual application code', () => {
@@ -142,11 +256,37 @@ describe('public error messages vs. actual application code', () => {
   it('every thrown message is in PUBLIC_ERROR_MESSAGES', () => {
     const missing = thrown
       .filter(
-        (t) => t.message !== null && !PUBLIC_ERROR_MESSAGES.has(t.message),
+        (t) => t.message !== null && !(PUBLIC_ERROR_MESSAGES.has(t.message) || (t.file === HTTP_WEBHOOK_FILE && HTTP_ONLY_WEBHOOK_MESSAGES.has(t.message)) || isReviewedMaskedFailure(t)),
       )
       .map((t) => `${t.file}: "${t.message}"`);
 
     expect(missing).toEqual([]);
+  });
+
+  it('keeps reviewed operational and internal failures masked', () => {
+    const actual = new Set(
+      thrown.filter(isReviewedMaskedFailure).map(maskedFailureKey),
+    );
+
+    expect(actual).toEqual(MASKED_FAILURE_KEYS);
+
+    for (const failure of MASKED_FAILURES) {
+      expect(PUBLIC_ERROR_MESSAGES.has(failure.message!)).toBe(false);
+    }
+  });
+
+  it('keeps webhook HTTP messages separate from GraphQL', () => {
+    const actual = new Set(
+      thrown
+        .filter((t) => t.file === HTTP_WEBHOOK_FILE)
+        .map((t) => t.message),
+    );
+
+    expect(actual).toEqual(HTTP_ONLY_WEBHOOK_MESSAGES);
+
+    for (const message of HTTP_ONLY_WEBHOOK_MESSAGES) {
+      expect(PUBLIC_ERROR_MESSAGES.has(message)).toBe(false);
+    }
   });
 
   it('every PUBLIC_ERROR_MESSAGES entry is still thrown somewhere', () => {
@@ -165,6 +305,25 @@ describe('public error messages vs. actual application code', () => {
  * is reviewed on purpose.
  */
 describe('DTO fields and rules vs. the validation feedback allowlists', () => {
+  function inputTypeClassBodies(source: string): string[] {
+    const bodies: string[] = [];
+    const marker = /@InputType\s*\([^)]*\)\s*(?:export\s+)?class\s+\w+[^{]*{/g;
+
+    for (const match of source.matchAll(marker)) {
+      const open = (match.index ?? 0) + match[0].lastIndexOf('{');
+      let depth = 0;
+      for (let index = open; index < source.length; index += 1) {
+        if (source[index] === '{') depth += 1;
+        if (source[index] === '}') depth -= 1;
+        if (depth === 0) {
+          bodies.push(source.slice(open + 1, index));
+          break;
+        }
+      }
+    }
+    return bodies;
+  }
+
   /** decorator used in DTOs -> constraint name class-validator reports */
   const DECORATOR_TO_CONSTRAINT: Record<string, string | null> = {
     IsNotEmpty: 'isNotEmpty',
@@ -198,6 +357,9 @@ describe('DTO fields and rules vs. the validation feedback allowlists', () => {
   const dtoTexts = texts.filter(({ text }) =>
     /@InputType\(/.test(text) && /from 'class-validator'/.test(text),
   );
+  const inputClasses = dtoTexts.flatMap(({ file, text }) =>
+    inputTypeClassBodies(text).map(body => ({ file, text: body })),
+  );
 
   it('finds the DTO files (guards against a broken scanner)', () => {
     expect(dtoTexts.length).toBeGreaterThanOrEqual(8);
@@ -207,7 +369,7 @@ describe('DTO fields and rules vs. the validation feedback allowlists', () => {
     const decorator =
       /@((?:Is|Has|Min|Max|Length|Matches|Array|Validat|Contains|NotContains|Equals|NotEquals|Allow|Ignore|Custom)\w*)\s*\(/g;
 
-    const unknown = dtoTexts.flatMap(({ file, text }) =>
+    const unknown = inputClasses.flatMap(({ file, text }) =>
       [...text.matchAll(decorator)]
         .map((m) => m[1])
         .filter((name) => !(name in DECORATOR_TO_CONSTRAINT))
@@ -230,7 +392,7 @@ describe('DTO fields and rules vs. the validation feedback allowlists', () => {
   it('every approved constraint is used by some DTO, and every used one is approved', () => {
     const used = new Set<string>();
 
-    for (const { text } of dtoTexts) {
+    for (const { text } of inputClasses) {
       for (const m of text.matchAll(
         /@(Is\w+|Has\w+|Min\w*|Max\w*|Array\w*|Length|Matches)\s*\(/g,
       )) {
@@ -245,7 +407,7 @@ describe('DTO fields and rules vs. the validation feedback allowlists', () => {
   it('APPROVED_FIELDS is exactly the set of DTO properties', () => {
     const props = new Set<string>();
 
-    for (const { text } of dtoTexts) {
+    for (const { text } of inputClasses) {
       // Include both multiline and inline decorator/property declarations.
       for (const m of text.matchAll(/\b([a-z_]\w*)[!?]\s*:\s*[^;]+;/g)) {
         props.add(m[1]);
