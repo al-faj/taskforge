@@ -10,7 +10,6 @@ import { randomUUID } from 'node:crypto';
 import { NotificationType, Prisma, Role, TaskPriority, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { QueuesService } from '../queues/queues.service.js';
 import { AssignTaskInput } from './dto/assign-task.input.js';
 import { ChangeTaskStatusInput } from './dto/change-task-status.input.js';
 import { CreateTaskInput } from './dto/create-task.input.js';
@@ -33,7 +32,6 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
-    private readonly queuesService: QueuesService,
   ) {}
 
   private async recordActivity(

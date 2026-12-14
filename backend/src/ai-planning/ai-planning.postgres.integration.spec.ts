@@ -55,7 +55,7 @@ describe.skipIf(!enabled)('AI planning isolated PostgreSQL integration', () => {
   let projectId: string;
 
   function makeService(dependencies?: TaskDependenciesService) {
-    const tasks = new TasksService(prisma, {} as never, {} as never);
+    const tasks = new TasksService(prisma, {} as never);
     return new AiPlanningService(
       prisma,
       { get: () => 'mock' } as unknown as ConfigService,
@@ -209,7 +209,7 @@ describe.skipIf(!enabled)('AI planning isolated PostgreSQL integration', () => {
       document: JSON.stringify(document),
     });
 
-    const realTasks = new TasksService(prisma, {} as never, {} as never);
+    const realTasks = new TasksService(prisma, {} as never);
     let releaseFirstTask!: () => void;
     let firstTaskEntered!: () => void;
     const release = new Promise<void>((resolve) => { releaseFirstTask = resolve; });

@@ -188,7 +188,6 @@ describe.skipIf(!url)('Project timeline PostgreSQL integration', () => {
     return new TasksService(
       prisma as unknown as PrismaService,
       {} as ConstructorParameters<typeof TasksService>[1],
-      {} as ConstructorParameters<typeof TasksService>[2],
     );
   }
 

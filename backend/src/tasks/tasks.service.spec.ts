@@ -129,17 +129,12 @@ function setup(role: Role | null = Role.ADMIN) {
     createForRecipient: vi.fn().mockResolvedValue({ id: 'notification-1' }),
   };
 
-  const queuesService = {
-    enqueueTaskEvent: vi.fn().mockResolvedValue({ id: 'event-1' }),
-  };
-
   const service = new TasksService(
     prisma as unknown as PrismaService,
     notificationsService as unknown as NotificationsService,
-    queuesService as never,
   );
 
-  return { service, prisma, tx, notificationsService, queuesService };
+  return { service, prisma, tx, notificationsService };
 }
 
 const input = {
@@ -174,7 +169,7 @@ describe('TasksService', () => {
     });
 
     it('writes a task-created event to the transactional outbox', async () => {
-      const { service, tx, queuesService } = setup();
+      const { service, tx } = setup();
 
       await service.create(USER, input);
 
@@ -192,7 +187,6 @@ describe('TasksService', () => {
         },
       });
 
-      expect(queuesService.enqueueTaskEvent).not.toHaveBeenCalled();
     });
 
     it('uses the supplied priority and due date', async () => {
