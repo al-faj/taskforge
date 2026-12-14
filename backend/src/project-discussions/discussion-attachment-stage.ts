@@ -69,12 +69,12 @@ export class DiscussionAttachmentStage {
     if (session.expiresAt <= Date.now()) throw new ForbiddenException(DENIED);
   }
 
-  async stage(session: AttachmentSession, scope: AttachmentScope, fileName: string, contentType: string, input: Buffer) {
+  async stage(session: AttachmentSession, scope: AttachmentScope, fileName: string, contentType: string, input: unknown) {
     session = { ...session };
     scope = { ...scope };
     validateScope(scope);
-    if (!Buffer.isBuffer(input) || input.length > ATTACHMENT_MAX_BYTES) throw new BadRequestException('Invalid attachment');
-    const metadata = validateAttachmentMetadata(fileName, contentType, input.length);
+    if (typeof input === 'string' || Array.isArray(input) || !Buffer.isBuffer(input) || input.byteLength > ATTACHMENT_MAX_BYTES) throw new BadRequestException('Invalid attachment');
+    const metadata = validateAttachmentMetadata(fileName, contentType, input.byteLength);
     if (!metadata) throw new BadRequestException('Invalid attachment');
     if (this.active.size >= MAX_ACTIVE || this.active.has(session.userId)) throw new HttpException('Attachment upload limit reached', HttpStatus.TOO_MANY_REQUESTS);
     this.active.add(session.userId);

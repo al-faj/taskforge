@@ -11,7 +11,7 @@ type SupportedFormat = 'jpeg' | 'png' | 'webp';
 
 function detectFormat(input: Buffer): SupportedFormat | null {
   if (
-    input.length >= 3 &&
+    input.byteLength >= 3 &&
     input[0] === 0xff &&
     input[1] === 0xd8 &&
     input[2] === 0xff
@@ -20,7 +20,7 @@ function detectFormat(input: Buffer): SupportedFormat | null {
   }
 
   if (
-    input.length >= 8 &&
+    input.byteLength >= 8 &&
     input.subarray(0, 8).equals(
       Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     )
@@ -29,7 +29,7 @@ function detectFormat(input: Buffer): SupportedFormat | null {
   }
 
   if (
-    input.length >= 12 &&
+    input.byteLength >= 12 &&
     input.subarray(0, 4).toString('ascii') === 'RIFF' &&
     input.subarray(8, 12).toString('ascii') === 'WEBP'
   ) {
@@ -40,21 +40,21 @@ function detectFormat(input: Buffer): SupportedFormat | null {
 }
 
 export async function processAvatar(
-  input: Buffer,
-  contentType: string,
+  input: unknown,
+  contentType: unknown,
 ): Promise<Buffer> {
   try {
     if (
-      !Buffer.isBuffer(input) ||
-      input.length === 0 ||
-      input.length > AVATAR_UPLOAD_MAX_BYTES
+      typeof input === 'string' || Array.isArray(input) || !Buffer.isBuffer(input) ||
+      input.byteLength === 0 ||
+      input.byteLength > AVATAR_UPLOAD_MAX_BYTES
     ) {
       throw new Error('Invalid image size');
     }
 
     const format = detectFormat(input);
 
-    if (!format || contentType !== `image/${format}`) {
+    if (!format || typeof contentType !== 'string' || contentType !== `image/${format}`) {
       throw new Error('Invalid image format');
     }
 

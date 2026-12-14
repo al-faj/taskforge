@@ -1,4 +1,5 @@
 import './TasksPremium.css'
+import { renderDiscussionMarkdown } from './task-discussion-markdown'
 import { shouldGroupAdjacentMessages } from '../features/discussions/message-grouping'
 import '../features/discussions/DiscussionsPolishOne.css'
 import '../features/discussions/ThreadReplyContext.css'
@@ -877,29 +878,6 @@ function TaskEditModal({
 }
 
 
-function renderDiscussionMarkdown(content: string): React.ReactNode {
-  // Safe, deliberately small Markdown subset; React escapes all plain text.
-  const token = /(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g
-  return content.split(token).map((part, index) => {
-    if (part.startsWith('***') && part.endsWith('***') && part.length > 6) {
-      return <strong key={index}><em>{renderDiscussionMarkdown(part.slice(3, -3))}</em></strong>
-    }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={index}>{renderDiscussionMarkdown(part.slice(2, -2))}</strong>
-    }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return <em key={index}>{renderDiscussionMarkdown(part.slice(1, -1))}</em>
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return <code key={index} className="tf-thread-inline-code">{part.slice(1, -1)}</code>
-    }
-    const link = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part)
-    if (link) {
-      return <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>
-    }
-    return part
-  })
-}
 
 export function TaskCommentsPanel({
   task,

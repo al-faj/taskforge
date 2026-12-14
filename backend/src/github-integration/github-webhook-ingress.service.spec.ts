@@ -104,6 +104,11 @@ describe('GitHub webhook ingress', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it.each(['raw text', [1, 2], { length: 2 }, new Uint8Array([1, 2]), null].map(input => ({ input })))('rejects non-Buffer webhook input before database access', async ({ input }) => {
+    expect(await service.accept(input, headers)).toBe('invalid');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid delivery identifiers', async () => {
     expect(await service.accept(raw, {
       ...headers,

@@ -66,19 +66,27 @@ describe('createGitHubAppJwt', () => {
     },
   );
 
-  it('rejects malformed, non-RSA, and undersized private keys', () => {
+  it('rejects malformed and non-RSA private keys', () => {
     const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-    const weak = generateKeyPairSync('rsa', { modulusLength: 1024 });
 
     for (const privateKey of [
       'not-a-private-key',
       ec.privateKey.export({ format: 'pem', type: 'pkcs8' }) as string,
-      weak.privateKey.export({ format: 'pem', type: 'pkcs8' }) as string,
     ]) {
       expect(() =>
         createGitHubAppJwt({ issuer: 'Iv1.taskforgeclient', privateKey }),
       ).toThrow(GitHubAppJwtError);
     }
+  });
+
+  it('rejects an intentionally undersized RSA test key before signing', () => {
+    // Deliberate negative security fixture: never used to sign a token.
+    const weak = generateKeyPairSync('rsa', { modulusLength: 1024 });
+    expect(weak.privateKey.asymmetricKeyDetails?.modulusLength).toBe(1024);
+    expect(() => createGitHubAppJwt({
+      issuer: 'Iv1.taskforgeclient',
+      privateKey: weak.privateKey.export({ format: 'pem', type: 'pkcs8' }) as string,
+    })).toThrow('GitHub App private key must be a 2048-bit or stronger RSA key');
   });
 
   it('rejects an invalid signing time', () => {

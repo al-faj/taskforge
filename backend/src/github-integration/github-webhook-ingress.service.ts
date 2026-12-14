@@ -110,9 +110,9 @@ export class GitHubWebhookIngressService {
     }
 
     if (
-      !Buffer.isBuffer(raw) ||
-      raw.length < 1 ||
-      raw.length > MAX_WEBHOOK_BYTES
+      typeof raw === 'string' || Array.isArray(raw) || !Buffer.isBuffer(raw) ||
+      raw.byteLength < 1 ||
+      raw.byteLength > MAX_WEBHOOK_BYTES
     ) {
       return 'invalid';
     }

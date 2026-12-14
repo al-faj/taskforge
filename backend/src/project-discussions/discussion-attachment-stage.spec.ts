@@ -26,7 +26,7 @@ function fixture(role: Role = Role.ADMIN) {
   const put = vi.fn(async (_key: string, _bytes: Buffer) => 'a'.repeat(64));
   const scan = vi.fn(async (_bytes: Buffer): Promise<AttachmentScanResult> => 'clean');
   const service = new DiscussionAttachmentStage(prisma, { put }, scan);
-  const stage = (target = scope) => service.stage(session, target, 'notes.txt', 'text/plain', Buffer.from('notes'));
+  const stage = (target = scope, input: unknown = Buffer.from('notes')) => service.stage(session, target, 'notes.txt', 'text/plain', input);
   return { stage, scope, state, query, attachments, put, scan };
 }
 
@@ -40,6 +40,13 @@ describe('internal attachment staging', () => {
     expect(f.scan).toHaveBeenCalledTimes(1);
     expect(f.put).toHaveBeenCalledTimes(1);
     expect(f.attachments.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { state: DiscussionAttachmentState.READY, sha256: 'a'.repeat(64) } }));
+  });
+  it.each(['notes', [1, 2], { length: 5 }, new Uint8Array([1, 2]), null].map(input => ({ input })))('rejects non-Buffer attachment data before reserving or scanning', async ({ input }) => {
+    const f = fixture();
+    await expect(f.stage(f.scope, input)).rejects.toThrow('Invalid attachment');
+    expect(f.attachments.create).not.toHaveBeenCalled();
+    expect(f.scan).not.toHaveBeenCalled();
+    expect(f.put).not.toHaveBeenCalled();
   });
   it('denies nonmembers before scanning or storage', async () => {
     const f = fixture(); f.state.member = false;

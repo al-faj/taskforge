@@ -25,6 +25,11 @@ describe('GitHub webhook key rotation', () => {
 
   const raw = Buffer.from('synthetic private payload');
 
+  it.each(['raw text', [1, 2], { length: 2 }, new Uint8Array([1, 2]), null].map(input => ({ input })))('rejects non-Buffer plaintext before encryption', ({ input }) => {
+    const ring = parseGitHubWebhookKeyring('v1', keys);
+    expect(() => sealGitHubWebhook(input, ring, context)).toThrow('Invalid GitHub webhook payload size');
+  });
+
   it('defaults to disabled', () => {
     expect(validateGitHubWebhookEnvironment({})).toEqual([]);
   });

@@ -92,6 +92,14 @@ describe('secure avatar image processing', () => {
     )).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it.each(['not a buffer', [255, 216, 255], { length: 3 }, new Uint8Array([255, 216, 255]), null].map(input => ({ input })))('rejects non-Buffer image payloads', async ({ input }) => {
+    await expect(processAvatar(input, 'image/jpeg')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects non-string content types', async () => {
+    await expect(processAvatar(await fixture('png'), ['image/png'])).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects empty uploads', async () => {
     await expect(processAvatar(
       Buffer.alloc(0),

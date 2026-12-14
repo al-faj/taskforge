@@ -217,12 +217,12 @@ export class AvatarController {
 
       const body: unknown = request.body;
 
-      if (!Buffer.isBuffer(body) || body.length !== size) {
+      if (typeof body === 'string' || Array.isArray(body) || !Buffer.isBuffer(body) || body.byteLength !== size) {
         response.status(400).end();
         return;
       }
 
-      if (body.length > AVATAR_UPLOAD_MAX_BYTES) {
+      if (body.byteLength > AVATAR_UPLOAD_MAX_BYTES) {
         response.status(413).end();
         return;
       }

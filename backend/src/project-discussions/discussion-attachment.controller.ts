@@ -99,7 +99,7 @@ export class DiscussionAttachmentController {
       if (request.aborted || response.destroyed) return;
       if (status !== 200) { response.status(status).end(); return; }
       const body: unknown = request.body;
-      if (!Buffer.isBuffer(body) || body.length !== size) { response.status(400).end(); return; }
+      if (typeof body === 'string' || Array.isArray(body) || !Buffer.isBuffer(body) || body.byteLength !== size) { response.status(400).end(); return; }
       const result = await services.stage.stage(session, scope, metadata.fileName, metadata.contentType, body);
       if (!response.destroyed) response.status(201).json(result);
     } finally { this.uploads.delete(session.userId); }

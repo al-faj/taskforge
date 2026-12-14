@@ -122,11 +122,11 @@ export function validateGitHubWebhookEnvironment(
 const ENVELOPE_OVERHEAD = 89;
 
 export function sealGitHubWebhook(
-  raw: Buffer,
+  raw: unknown,
   ring: GitHubWebhookKeyring,
   context: GitHubPayloadContext,
 ): { keyId: string; bytes: Buffer } {
-  if (raw.length < 1 || raw.length > MAX_WEBHOOK_BYTES) {
+  if (typeof raw === 'string' || Array.isArray(raw) || !Buffer.isBuffer(raw) || raw.byteLength < 1 || raw.byteLength > MAX_WEBHOOK_BYTES) {
     throw new Error('Invalid GitHub webhook payload size');
   }
 
