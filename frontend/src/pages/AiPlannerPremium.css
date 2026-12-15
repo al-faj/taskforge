@@ -229,12 +229,7 @@
 }
 
 #planner-create-form > button[type="submit"]:not(:disabled):hover {
-  filter: brightness(1.07);
   opacity: 1;
-}
-
-#planner-create-form > button[type="submit"]:not(:disabled):active {
-  filter: brightness(.92);
 }
 
 #planner-create-form > button[type="submit"]:disabled {
@@ -554,26 +549,6 @@ button[data-tf-planner-primary="true"] {
   box-shadow: none !important;
   text-shadow: none !important;
   transition: filter 180ms ease !important;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :root[data-theme="dark"]
-  .tf-planner-page
-  button[data-tf-planner-primary="true"]:not(:disabled):hover {
-    filter: brightness(1.06);
-  }
-
-  :root[data-theme="light"]
-  .tf-planner-page
-  button[data-tf-planner-primary="true"]:not(:disabled):hover {
-    filter: brightness(.96);
-  }
-}
-
-:root[data-theme]
-.tf-planner-page
-button[data-tf-planner-primary="true"]:not(:disabled):active {
-  filter: brightness(.90);
 }
 
 :root[data-theme]

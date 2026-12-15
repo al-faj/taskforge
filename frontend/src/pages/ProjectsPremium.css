@@ -67,10 +67,6 @@
   box-shadow: none;
 }
 
-.tf-projects-create:not(:disabled):hover {
-  filter: brightness(1.05);
-}
-
 /* Project overview metrics */
 
 .tf-projects-stats {
@@ -288,7 +284,6 @@ and (prefers-reduced-motion: no-preference) {
 
   :root[data-theme] .tf-projects-page
   .tf-projects-stats > *:hover {
-    transform: translateY(-2px) scale(1.008);
 
     border-color: color-mix(
       in srgb,
@@ -792,7 +787,6 @@ and (prefers-reduced-motion: no-preference) {
 
   :root[data-theme] .tf-projects-page
   .tf-projects-stats > *:hover {
-    transform: translateY(-2px) scale(1.012);
 
     border-color: color-mix(
       in srgb,

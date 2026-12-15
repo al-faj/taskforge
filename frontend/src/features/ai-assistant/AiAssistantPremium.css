@@ -163,26 +163,6 @@
   filter: brightness(1) !important;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  :root[data-theme="dark"]
-  .tf-assistant
-  button[data-tf-assistant-primary="true"]:not(:disabled):hover {
-    filter: brightness(1.06) !important;
-  }
-
-  :root[data-theme="light"]
-  .tf-assistant
-  button[data-tf-assistant-primary="true"]:not(:disabled):hover {
-    filter: brightness(.96) !important;
-  }
-}
-
-:root[data-theme]
-.tf-assistant
-button[data-tf-assistant-primary="true"]:not(:disabled):active {
-  filter: brightness(.92) !important;
-}
-
 /* Suggested question chips */
 
 :root[data-theme]
@@ -415,11 +395,6 @@ button[data-tf-close="true"] svg {
     color: var(--assistant-close) !important;
   }
 
-  [data-tf-assistant-modal="true"]
-  button[data-tf-close="true"]:hover svg {
-    transform: scale(1.12);
-    filter: drop-shadow(0 0 4px currentColor);
-  }
 }
 
 [data-tf-assistant-modal="true"]

@@ -28,14 +28,34 @@ const progressMock = (percent = 0, checklistPercent = percent, subtaskPercent = 
 const dependencyMock = (taskDependencies: { taskId: string; blockingTaskId: string; blockingTitle: string; blockingStatus: string }[] = []) => ({ request: { query: TASK_DEPENDENCIES, variables: { organizationId: 'org-1', taskId: 'task-1' } }, result: { data: { taskDependencies } } })
 const candidateMock = () => ({ request: { query: DEPENDENCY_CANDIDATES, variables: { organizationId: 'org-1', projectId: 'project-1', filters: { limit: 100 } } }, result: { data: { searchProjectTasks: { tasks: [{ id: 'blocker-1', title: 'Design database', status: 'TODO' }] } } } })
 
-function show(mocks: React.ComponentProps<typeof MockedProvider>['mocks'], role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' = 'EMPLOYEE', initialProgress = progressMock(), eligibleAssigneeIds: string[] = []) {
+function show(mocks: React.ComponentProps<typeof MockedProvider>['mocks'], role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE' = 'EMPLOYEE', initialProgress = progressMock(), eligibleAssigneeIds: string[] = [], onClose = vi.fn()) {
   const supplied = [...(mocks ?? [])]
   if (!supplied.some(mock => mock.request.query === TASK_DEPENDENCIES)) supplied.push(dependencyMock())
   if (role !== 'EMPLOYEE' && !supplied.some(mock => mock.request.query === DEPENDENCY_CANDIDATES)) supplied.push(candidateMock())
-  return render(<MockedProvider mocks={[initialProgress, ...supplied]}><TaskDetailsPanel task={task} organizationId="org-1" role={role} userId="user-1" eligibleAssigneeIds={eligibleAssigneeIds} onClose={vi.fn()} onTaskChanged={vi.fn()} /></MockedProvider>)
+  return render(<MockedProvider mocks={[initialProgress, ...supplied]}><TaskDetailsPanel task={task} organizationId="org-1" role={role} userId="user-1" eligibleAssigneeIds={eligibleAssigneeIds} onClose={onClose} onTaskChanged={vi.fn()} /></MockedProvider>)
 }
 
 describe('task details GraphQL integration', () => {
+  it('mounts details above the workspace, handles Escape and restores focus on unmount', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const close = vi.fn()
+    const view = show([subtaskMock(), checklistMock(), activityMock()], 'EMPLOYEE', progressMock(), [], close)
+    try {
+      const dialog = screen.getByRole('dialog', { name: 'Details for Plan launch' })
+      expect(dialog.parentElement?.parentElement).toBe(document.body)
+      expect(dialog).toHaveFocus()
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      expect(close).toHaveBeenCalledTimes(1)
+      await screen.findByText('No subtasks yet.')
+    } finally {
+      view.unmount()
+      expect(trigger).toHaveFocus()
+      trigger.remove()
+    }
+  })
+
   it('shows blocking tasks to employees without dependency edit controls', async () => {
     show([subtaskMock(), checklistMock(), activityMock(), dependencyMock([{ taskId: 'task-1', blockingTaskId: 'blocker-1', blockingTitle: 'Design database', blockingStatus: 'TODO' }])])
     expect(await screen.findByText(/Design database/)).toBeInTheDocument()

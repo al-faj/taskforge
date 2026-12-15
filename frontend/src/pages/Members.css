@@ -450,7 +450,6 @@ and (prefers-reduced-motion:no-preference) {
 
   :root[data-theme] .members-page
   [data-tf-team="stats"] > *:hover {
-    transform: translateY(-2px) scale(1.008);
 
     border-color: color-mix(
       in srgb,
@@ -827,7 +826,6 @@ and (prefers-reduced-motion: no-preference) {
 
   :root[data-theme]
   .members-page [data-tf-team="stats"] > *:hover {
-    transform: translateY(-2px) scale(1.01);
 
     border-color: color-mix(
       in srgb,
@@ -1093,9 +1091,7 @@ and (prefers-reduced-motion: no-preference) {
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .members-page .member-profile-card:hover {
-    transform: translateY(-2px);
     border-color: var(--app-secondary);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, .12);
   }
 }
 
@@ -1355,22 +1351,16 @@ and (prefers-reduced-motion: no-preference) {
 
   :root[data-theme="dark"]
   .members-page .member-profile-card:hover {
-    transform: translateY(-3px);
 
     border-color: #635a91 !important;
 
-    box-shadow:
-      0 12px 30px rgba(0, 0, 0, .22),
-      0 0 18px rgba(133, 112, 245, .055);
   }
 
   :root[data-theme="light"]
   .members-page .member-profile-card:hover {
-    transform: translateY(-3px);
 
     border-color: #b7afe4 !important;
 
-    box-shadow: 0 10px 24px rgba(72, 59, 130, .10);
   }
 }
 
@@ -1440,14 +1430,9 @@ and (prefers-reduced-motion: no-preference) {
 
   :root[data-theme="dark"]
   .members-page .member-profile-card:hover {
-    transform: translateY(-3px);
 
     border-color: #527d87 !important;
 
-    box-shadow:
-      inset 0 1px 0 rgba(159, 220, 226, .12),
-      0 14px 32px rgba(0, 0, 0, .25),
-      0 0 20px rgba(79, 171, 181, .08);
   }
 }
 

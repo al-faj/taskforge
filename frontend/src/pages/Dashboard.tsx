@@ -90,12 +90,12 @@ function Metric({ label, value, icon, tone = 'default' }: {
 }) {
   const style = metricStyles[tone]
   return (
-    <article data-dashboard-metric={label} className={`dashboard-metric dashboard-tone-${tone} group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 hover:-translate-y-1`}>
+    <article data-dashboard-metric={label} className={`dashboard-metric dashboard-tone-${tone} group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 `}>
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="dashboard-metric-surface relative h-full rounded-[23px] border border-white/[0.06] bg-[#0a0a0a] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors group-hover:bg-[#0c0c0c]">
         <div className="flex items-start justify-between gap-4">
           <p className="dashboard-metric-label text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-500 group-hover:text-zinc-400">{label}</p>
-          <span className={`dashboard-metric-icon grid place-items-center rounded-xl p-2.5 ring-1 ring-white/5 transition-all duration-300 group-hover:scale-110 ${style.bg} ${style.icon} ${style.shadow}`}>
+          <span className={`dashboard-metric-icon grid place-items-center rounded-xl p-2.5 ring-1 ring-white/5 transition-all duration-300  ${style.bg} ${style.icon} ${style.shadow}`}>
             {icon}
           </span>
         </div>
@@ -319,11 +319,11 @@ export default function Dashboard() {
                   <ChevronDownIcon className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
                 </div>
               )}
-              <Link to="/projects" className="group relative inline-flex h-11 items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-6 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all hover:-translate-y-0.5 hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)]">
+              <Link to="/projects" className="group relative inline-flex h-11 items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-6 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all  hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)]">
                 <span className="relative z-10 flex items-center gap-2">
-                  Projects <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
+                  Projects <ArrowRightIcon className="size-4 transition-transform " />
                 </span>
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full " />
               </Link>
             </div>
           </div>
@@ -385,7 +385,7 @@ export default function Dashboard() {
             <div className="mb-5 flex items-end justify-between gap-3">
               <h2 id="projects-heading" className="text-[20px] font-medium tracking-tight text-white">Recent projects</h2>
               <Link to="/projects" className="group inline-flex items-center gap-1.5 text-[13px] font-medium tracking-wide text-teal-400 transition-colors hover:text-teal-300">
-                View all <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                View all <ArrowRightIcon className="size-3.5 transition-transform " />
               </Link>
             </div>
 
@@ -398,7 +398,7 @@ export default function Dashboard() {
                 <div className="mx-auto grid size-14 place-items-center rounded-xl border border-white/10 bg-white/5 text-zinc-400"><FolderIcon className="size-6" /></div>
                 <h3 className="mt-6 text-[20px] font-light tracking-tight text-white">No projects yet</h3>
                 <p className="mx-auto mt-2.5 max-w-md text-[14px] font-light leading-relaxed text-zinc-500">Create one to bring your team&apos;s work together.</p>
-                <Link to="/projects" className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-5 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all hover:-translate-y-0.5 hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)]">
+                <Link to="/projects" className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl border border-white/30 bg-gradient-to-b from-white to-zinc-100 px-5 text-[13.5px] font-medium tracking-wide text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_4px_rgba(0,0,0,0.1)] transition-all  hover:from-white hover:to-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_8px_rgba(0,0,0,0.15)]">
                   Go to projects <ArrowRightIcon className="size-3.5" />
                 </Link>
               </div>
@@ -407,7 +407,7 @@ export default function Dashboard() {
                 {visibleProjects.map((project) => {
                   const name = project.name?.trim() || 'Untitled project'
                   return (
-                    <li key={project.id} className="dashboard-project-card group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 hover:-translate-y-1">
+                    <li key={project.id} className="dashboard-project-card group relative overflow-hidden rounded-3xl p-[1px] transition-all duration-300 ">
                       <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                       <div className="dashboard-project-surface relative flex h-full flex-col rounded-[23px] border border-white/[0.06] bg-[#0a0a0a] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors group-hover:bg-[#0c0c0c]">
 
@@ -427,7 +427,7 @@ export default function Dashboard() {
                         <div className="relative mt-6 flex items-center justify-between border-t border-white/5 pt-4 text-[11.5px] font-medium tracking-wide text-zinc-500">
                           <span>Created {formatDate(project.createdAt)}</span>
                           <span className="grid size-8 place-items-center rounded-lg bg-white/5 transition-colors group-hover:bg-white/10 group-hover:text-white">
-                            <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                            <ArrowRightIcon className="size-3.5 transition-transform " />
                           </span>
                         </div>
                       </div>

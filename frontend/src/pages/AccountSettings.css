@@ -170,11 +170,6 @@
   color: white;
 }
 
-.settings-primary:hover:not(:disabled),
-.settings-danger:hover:not(:disabled) {
-  filter: brightness(1.12);
-}
-
 .settings-form :disabled {
   cursor: not-allowed;
   opacity: .55;
@@ -638,10 +633,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-
-  .settings-page .settings-primary:not(:disabled):hover {
-    filter: brightness(1.06);
-  }
 
   .settings-page .settings-danger:not(:disabled):hover {
     background: color-mix(

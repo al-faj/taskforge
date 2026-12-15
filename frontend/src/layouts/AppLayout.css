@@ -548,15 +548,6 @@ button[aria-label*="search" i] svg {
     transform 180ms ease;
 }
 
-@media (hover: hover)
-and (pointer: fine)
-and (prefers-reduced-motion: no-preference) {
-
-  .app-header .app-icon-button:hover {
-    transform: translateY(-1px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .app-header .app-icon-button {
     transition: none;
