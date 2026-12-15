@@ -1,6 +1,6 @@
 import { gql } from '@apollo/client'
 import { useQuery } from '@apollo/client/react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import ForgeAiPanel from '../features/discussions/ForgeAiPanel'
 import ProjectGeneral, { type GeneralMessage } from '../features/discussions/ProjectGeneral'
@@ -26,6 +26,7 @@ import './DiscussionsUnified.css'
 import './DiscussionsSeamlessSidebar.css'
 import '../features/discussions/DiscussionsPolishOne.css'
 import './DiscussionsFinalPolish.css'
+import './DiscussionsPhone.css'
 
 type Organization = { id: string; name: string }
 type Project = { id: string; organizationId: string; name: string; status: string }
@@ -42,6 +43,11 @@ const DIRECT_TASK = gql`
 `
 
 const PAGE_SIZE = 20
+const PHONE_VIEWPORT = '(max-width: 480px)'
+
+function isPhoneViewport() {
+  return window.matchMedia?.(PHONE_VIEWPORT).matches ?? false
+}
 
 export default function Discussions() {
   const [params] = useSearchParams()
@@ -70,6 +76,7 @@ function DiscussionsWorkspace() {
   const [pageIndex, setPageIndex] = useState(0)
   const [forgeAiOpen, setForgeAiOpen] = useState(false)
   const [contextVisible, setContextVisible] = useState(true)
+  const [phoneContextOpen, setPhoneContextOpen] = useState(announcementsRequested)
   const [chatPercent, setChatPercent] = useState(52)
   const [channelsCollapsed, setChannelsCollapsed] = useState(false)
   const [contextMode, setContextMode] = useState<'overview' | 'announcements' | 'thread' | 'ai'>(
@@ -78,8 +85,49 @@ function DiscussionsWorkspace() {
   const [generalThread, setGeneralThread] = useState<GeneralMessage | null>(null)
   const [threadScope, setThreadScope] = useState('')
   const [replyRefreshSignal, setReplyRefreshSignal] = useState(0)
+  const pageRef = useRef<HTMLDivElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
+  const channelListRef = useRef<HTMLDivElement>(null)
+  const phoneContextToggle = useRef<HTMLButtonElement>(null)
+  const contextSwitcher = useRef<HTMLDivElement>(null)
+  const focusContextTab = useRef(false)
   const resizeActive = useRef(false)
+
+  useEffect(() => {
+    const page = pageRef.current
+    const media = window.matchMedia?.(PHONE_VIEWPORT)
+    if (!page || !media) return
+    const viewport = window.visualViewport
+    const updateHeight = () => {
+      if (!media.matches || (viewport && viewport.scale !== 1)) {
+        page.style.removeProperty('--tf-discussions-viewport-bottom')
+        page.removeAttribute('data-compact-viewport')
+        return
+      }
+      // On-screen keyboards can shrink and pan the visual viewport without resizing the layout viewport.
+      const height = viewport?.height ?? window.innerHeight
+      const bottom = height + (viewport?.offsetTop ?? 0)
+      page.style.setProperty('--tf-discussions-viewport-bottom', `${bottom}px`)
+      page.toggleAttribute('data-compact-viewport', height <= 480)
+    }
+    updateHeight()
+    media.addEventListener('change', updateHeight)
+    window.addEventListener('resize', updateHeight)
+    viewport?.addEventListener('resize', updateHeight)
+    viewport?.addEventListener('scroll', updateHeight)
+    return () => {
+      media.removeEventListener('change', updateHeight)
+      window.removeEventListener('resize', updateHeight)
+      viewport?.removeEventListener('resize', updateHeight)
+      viewport?.removeEventListener('scroll', updateHeight)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!phoneContextOpen || !focusContextTab.current) return
+    focusContextTab.current = false
+    contextSwitcher.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true })
+  }, [phoneContextOpen])
 
   function updateSplit(clientX: number) {
     const shell = shellRef.current
@@ -178,6 +226,26 @@ function DiscussionsWorkspace() {
     ? directTask?.organizationId === organizationId && directTask.projectId === projectId
       ? directTask : undefined
     : tasks[0]
+  const activeTaskMissing = activeTask && !tasks.some(task => task.id === activeTask.id)
+
+  useEffect(() => {
+    const list = channelListRef.current
+    const media = window.matchMedia?.(PHONE_VIEWPORT)
+    if (!list || !media) return
+    const revealSelection = () => {
+      if (!media.matches) return
+      const current = list.querySelector('[aria-current="page"]')
+      if (!current) return
+      const rail = list.getBoundingClientRect()
+      const item = current.getBoundingClientRect()
+      if (item.left < rail.left || item.right > rail.right) {
+        list.scrollLeft += item.left - rail.left - (rail.width - item.width) / 2
+      }
+    }
+    revealSelection()
+    media.addEventListener('change', revealSelection)
+    return () => media.removeEventListener('change', revealSelection)
+  }, [activeTask?.id, generalSelected, projectId, tasks])
 
   function chooseOrganization(id: string) {
     setContextMode('overview')
@@ -194,12 +262,14 @@ function DiscussionsWorkspace() {
     setParams({ organizationId, projectId: id })
   }
   function chooseTask(id: string) {
+    setPhoneContextOpen(false)
     setForgeAiOpen(false)
     setContextMode('overview')
     setGeneralThread(null)
     setParams({ organizationId, projectId, taskId: id })
   }
   function chooseGeneral() {
+    setPhoneContextOpen(false)
     setForgeAiOpen(false)
     setContextMode('overview')
     setGeneralThread(null)
@@ -207,7 +277,7 @@ function DiscussionsWorkspace() {
   }
 
   return (
-    <div className="tf-discussions-page" aria-label="Workspace discussions">
+    <div ref={pageRef} className="tf-discussions-page" aria-label="Workspace discussions" data-phone-context-open={phoneContextOpen || undefined}>
       <header className="tf-discussions-heading">
         <div>
           <span className="tf-discussions-kicker">COLLABORATION / TASKFORGE</span>
@@ -218,6 +288,11 @@ function DiscussionsWorkspace() {
           <span>Project</span>
           <strong title={project?.name ?? 'Select a project'}>{project?.name ?? 'Select a project'}</strong>
         </div>
+        {projectId && <button ref={phoneContextToggle} type="button" className="tf-discussions-phone-context-toggle"
+          aria-expanded={phoneContextOpen} aria-controls="tf-project-hub-panel"
+          onClick={() => setPhoneContextOpen(open => !open)}>
+          {phoneContextOpen ? 'Back to chat' : 'Project Hub'}
+        </button>}
         <div className="tf-discussions-selectors">
           <div className="tf-discussions-view-controls" role="group" aria-label="Discussion layout">
             <button type="button" aria-pressed={!contextVisible} onClick={() => setContextVisible(value => !value)}>{contextVisible ? 'Focus chat' : 'Show Project Hub'}</button>
@@ -250,7 +325,7 @@ function DiscussionsWorkspace() {
           <div className="tf-discussions-channels-top">
             <span>CONVERSATIONS</span>
           </div>
-          <div className="tf-discussions-task-list">
+          <div ref={channelListRef} className="tf-discussions-task-list">
             <p className="tf-discussions-task-group">PROJECT CHANNELS</p>
             <button type="button" className={`tf-discussions-task${generalSelected ? ' is-selected' : ''}`}
               title="General discussion" aria-label="General discussion"
@@ -262,11 +337,11 @@ function DiscussionsWorkspace() {
             {tasksLoading && !taskPage && <p role="status" className="tf-discussions-muted">Loading task threads…</p>}
             {tasksError && <p role="alert" className="tf-discussions-muted">Couldn't load task threads. Check your project access.</p>}
             {!tasksLoading && !tasksError && tasks.length === 0 && <p className="tf-discussions-muted">No tasks on this page.</p>}
-            {tasks.map(task => <button
+            {(activeTaskMissing ? [activeTask, ...tasks] : tasks).map(task => <button
               key={task.id}
               type="button"
               aria-current={activeTask?.id === task.id ? 'page' : undefined}
-              className={`tf-discussions-task${activeTask?.id === task.id ? ' is-selected' : ''}`}
+              className={`tf-discussions-task${activeTask?.id === task.id ? ' is-selected' : ''}${activeTaskMissing && task.id === activeTask.id ? ' tf-discussions-phone-channel' : ''}`}
               title={task.title} aria-label={`Task discussion: ${task.title}`}
               onClick={() => chooseTask(task.id)}
             >
@@ -312,6 +387,10 @@ function DiscussionsWorkspace() {
               setContextVisible(true)
               setForgeAiOpen(false)
               setContextMode('thread')
+              if (isPhoneViewport()) {
+                focusContextTab.current = true
+                setPhoneContextOpen(true)
+              }
             }}
             activeThreadId={contextMode === 'thread' ? scopedGeneralThread?.id : null}
             refreshSignal={replyRefreshSignal}
@@ -342,7 +421,7 @@ function DiscussionsWorkspace() {
           onKeyDown={resizeWithKeyboard} />
 
         <div id="tf-project-hub-panel" className="tf-discussions-hub-region">
-          <div className="tf-context-switcher" role="group" aria-label="Project context views">
+          <div ref={contextSwitcher} className="tf-context-switcher" role="group" aria-label="Project context views">
             <button type="button" aria-pressed={contextMode === 'overview'}
               onClick={() => { setContextMode('overview'); setForgeAiOpen(false) }}>Overview</button>
             <button type="button" aria-pressed={contextMode === 'announcements'}
@@ -384,9 +463,18 @@ function DiscussionsWorkspace() {
                 onJumpToMessage={messageId => {
                   const target = document.getElementById(`tf-discussion-comment-${messageId}`)
                   if (!target) return
-                  target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                  target.classList.add('tf-discussion-comment-highlight')
-                  window.setTimeout(() => target.classList.remove('tf-discussion-comment-highlight'), 1800)
+                  const reveal = () => {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    target.classList.add('tf-discussion-comment-highlight')
+                    window.setTimeout(() => target.classList.remove('tf-discussion-comment-highlight'), 1800)
+                  }
+                  if (isPhoneViewport()) {
+                    setPhoneContextOpen(false)
+                    phoneContextToggle.current?.focus({ preventScroll: true })
+                    window.requestAnimationFrame(reveal)
+                  } else {
+                    reveal()
+                  }
                 }}
               />
             ) : (

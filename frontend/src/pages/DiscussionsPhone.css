@@ -1,0 +1,179 @@
+.tf-discussions-page :is(.tf-discussions-phone-context-toggle, .tf-discussions-phone-channel) {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .app-workspace:has(.tf-discussions-page) > .app-main {
+    padding: 0;
+    scrollbar-gutter: auto;
+  }
+
+  .tf-discussions-page {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: calc(var(--tf-discussions-viewport-bottom, 100dvh) - var(--tf-header-height, 56px));
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .tf-discussions-page .tf-discussions-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    flex: none;
+    min-height: 0;
+    margin-bottom: 6px !important;
+  }
+
+  .tf-discussions-page .tf-discussions-toolbar-project {
+    min-width: 0;
+    margin-right: 0 !important;
+  }
+
+  .tf-discussions-page .tf-discussions-phone-context-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--app-border);
+    background: var(--app-surface);
+    color: var(--app-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .tf-discussions-page .tf-discussions-phone-context-toggle:hover,
+  .tf-discussions-page .tf-discussions-phone-context-toggle[aria-expanded='true'] {
+    background: var(--app-control-hover);
+  }
+
+  html body .tf-discussions-page .tf-discussions-heading .tf-discussions-selectors {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tf-discussions-page .tf-discussions-selectors > label { gap: 2px; }
+  .tf-discussions-page .tf-discussions-selectors select {
+    min-height: 44px;
+    padding-inline: 8px;
+    text-overflow: ellipsis;
+  }
+
+  .tf-discussions-page .tf-discussions-shell {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden !important;
+  }
+
+  .tf-discussions-page .tf-discussions-shell > :is(.tf-discussions-main, .tf-discussions-hub-region) {
+    flex: 1 1 0;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .tf-discussions-page :is(.tf-discussions-view-controls, .tf-discussions-channels-top, .tf-discussions-conversation-actions),
+  .tf-discussions-page:not([data-phone-context-open]) .tf-discussions-shell > .tf-discussions-hub-region,
+  .tf-discussions-page[data-phone-context-open] .tf-discussions-shell > .tf-discussions-main {
+    display: none !important;
+  }
+
+  .tf-discussions-page[data-phone-context-open] .tf-discussions-shell > .tf-discussions-hub-region {
+    display: flex !important;
+    border-top: 0;
+  }
+
+  .tf-discussions-page .tf-discussions-task-list {
+    padding: 4px 6px;
+    gap: 5px;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 6px;
+  }
+
+  .tf-discussions-page .tf-discussions-task {
+    flex: 0 0 auto;
+    align-items: center;
+    width: auto;
+    max-width: 165px;
+    min-height: 44px;
+    gap: 6px;
+    margin: 0;
+    padding: 4px 8px;
+  }
+
+  .tf-discussions-page .tf-discussions-phone-channel { display: flex; }
+  .tf-discussions-page .tf-discussions-task-copy > small { display: none; }
+  .tf-discussions-page .tf-discussions-muted {
+    flex: 0 0 auto;
+    align-self: center;
+    max-width: 72%;
+    padding: 2px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .tf-discussions-page .tf-discussions-pager { padding: 2px 6px; }
+  .tf-discussions-page .tf-discussions-pager > button { min-height: 44px; }
+
+  .tf-discussions-page .tf-context-switcher {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    padding-block: 2px;
+  }
+
+  .tf-discussions-page .tf-context-switcher button { min-height: 44px; }
+  .tf-discussions-page .tf-context-view { min-height: 0; }
+
+  .tf-discussions-page .tf-general .tf-general-header {
+    min-height: 48px !important;
+    padding: 2px 8px !important;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .tf-discussions-page .tf-general .tf-general-pin-toggle {
+    margin-left: auto;
+    min-height: 44px;
+  }
+
+  .tf-discussions-page .tf-general .tf-general-pinboard { max-height: min(180px, 20%); }
+
+  html body .tf-discussions-page .tf-general .tf-general-composer-wrap {
+    padding: 4px 6px !important;
+  }
+
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] > .tf-thread-composer {
+    padding: 4px 6px !important;
+  }
+
+  html body .tf-discussions-page .tf-general :is(.tf-general-composer, .tf-general-thread-compose) textarea,
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-editor textarea:not(.tf-thread-editor-hidden),
+  .tf-discussions-page .tf-forge-panel .tf-forge-ai-question {
+    font-size: 16px !important;
+  }
+
+  html body .tf-discussions-page .tf-general .tf-general-toolbar button[type='submit'],
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-submit {
+    min-height: 44px !important;
+  }
+
+  /* Let the reply form stick to the scrollport below long original messages. */
+  .tf-discussions-page .tf-context-thread-pane .tf-general-thread { display: contents; }
+  .tf-discussions-page .tf-context-thread-pane .tf-general-thread-compose {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .tf-discussions-page[data-compact-viewport]:has(:is(.tf-general-composer, .tf-general-thread-compose, .tf-thread-composer, .tf-forge-premium-composer):focus-within) {
+    & > .tf-discussions-heading,
+    & .tf-discussions-channels {
+      display: none;
+    }
+  }
+
+  .tf-discussions-page[data-compact-viewport] :is(.tf-general-composer-wrap, .tf-general-thread-compose, .tf-thread-composer) {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}

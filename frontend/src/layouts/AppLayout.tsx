@@ -3,7 +3,7 @@ import { getSessionVersion } from '../lib/auth-tokens'
 import GlobalSearch from '../components/LazyGlobalSearch'
 import '../components/GlobalSearch.css'
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { BellIcon, ChevronDownIcon, MoonIcon, SunIcon, DashboardIcon, FolderIcon, InboxIcon, ListIcon, LogOutIcon, MenuIcon, UsersIcon } from '../components/icons'
@@ -13,6 +13,20 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useNotificationStream } from '../hooks/useNotificationStream'
 import { readTheme, setTheme, type Theme } from '../theme'
 import './AppLayout.css'
+
+// Touch browsers can defer :active until the tap completes.
+function updateHeaderTouchPress(event: ReactPointerEvent<HTMLButtonElement | HTMLAnchorElement>) {
+  if (event.pointerType === 'touch' && event.isPrimary) {
+    event.currentTarget.toggleAttribute('data-touch-pressed', event.type === 'pointerdown')
+  }
+}
+
+const headerTouchFeedback = {
+  onPointerDown: updateHeaderTouchPress,
+  onPointerUp: updateHeaderTouchPress,
+  onPointerCancel: updateHeaderTouchPress,
+  onLostPointerCapture: updateHeaderTouchPress,
+}
 
 function SettingsIcon({ className }: { className?: string }) {
   return (
@@ -249,6 +263,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         aria-keyshortcuts="Control+K Meta+K"
         title="Search workspace (Ctrl+K)"
         disabled={!searchScope}
+        {...headerTouchFeedback}
         onClick={() => { setOpenAccountScope(null); setOpenSearchScope(searchScope) }}
       >
         <svg
@@ -264,7 +279,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <path d="m16 16 5 5" />
         </svg>
       </button>
-      <ThemeToggle theme={theme} onToggle={toggleTheme} className="app-theme-toggle" /><NavLink to="/inbox" onClick={clearUpdate} aria-label={hasUpdate ? 'New notifications' : 'Notifications'} className="app-icon-button app-notifications"><BellIcon className="size-5" />{hasUpdate && <span className="app-notification-dot" aria-hidden="true" />}</NavLink>{user && (
+      <ThemeToggle theme={theme} onToggle={toggleTheme} className="app-theme-toggle" />
+      <NavLink to="/inbox" onClick={clearUpdate} aria-label={hasUpdate ? 'New notifications' : 'Notifications'} className="app-icon-button app-notifications" {...headerTouchFeedback}>
+        <BellIcon className="size-5" />
+        {hasUpdate && <span className="app-notification-dot" aria-hidden="true" />}
+      </NavLink>{user && (
         <div
           className="app-profile-area"
           ref={accountArea}
