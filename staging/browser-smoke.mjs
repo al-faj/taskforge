@@ -1,3 +1,4 @@
+import { verifyQaEmail } from './verify-qa-email.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -87,6 +88,7 @@ try {
   };
   await graphql('mutation($input:RegisterInput!){register(input:$input){id}}',
     { input: { name: 'Browser QA Admin', email, password, organizationName: `Browser QA ${randomUUID()}` } });
+  await verifyQaEmail(email, password, graphql);
   const login = await graphql('mutation($input:LoginInput!){login(input:$input){accessToken}}', { input: { email, password } });
   const token = login.login.accessToken;
   const organizations = await graphql('query{myOrganizations{id}}', {}, token);
@@ -118,6 +120,7 @@ try {
   if (!invitationToken) throw new Error('Local staging employee invitation did not arrive');
   const employee = await graphql('mutation($input:RegisterWithInvitationInput!){registerWithInvitation(input:$input){id}}',
     { input: { name: 'Browser QA Employee', email: employeeEmail, password: employeePassword, invitationToken } });
+  await verifyQaEmail(employeeEmail, employeePassword, graphql);
   const employeeLogin = await graphql('mutation($input:LoginInput!){login(input:$input){accessToken}}',
     { input: { email: employeeEmail, password: employeePassword } });
   await graphql(addMember, { organizationId, projectId: project.createProject.id, userId: employee.registerWithInvitation.id }, token);
