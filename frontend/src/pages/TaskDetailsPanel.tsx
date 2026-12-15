@@ -1,3 +1,4 @@
+import { isMobileViewport, canDismissMobile } from '../lib/mobile-dismiss'
 import GitHubTaskReference from '../features/github/GitHubTaskReference'
 import { useApolloClient, useQuery } from '@apollo/client/react'
 import type { DocumentNode } from 'graphql'
@@ -272,11 +273,15 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
   }
 
   return createPortal(
-    <div data-tf-details-overlay="true" data-tf-modal-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
+    <div data-tf-details-overlay="true" data-tf-modal-overlay="true" data-tf-mobile-overlay="true"
+      onClick={event => {
+        if (event.target !== event.currentTarget || !isMobileViewport() || busy) return
+        if (canDismissMobile(Boolean(newSubtaskTitle || newItem || editSubtaskId || editItemId || selectedBlocker))) onClose()
+      }} className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
       <section ref={dialogRef} tabIndex={-1} data-tf-modal="details" role="dialog" aria-modal="true" aria-label={`Details for ${task.title}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-8">
         <header className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
           <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">Task details</p><h2 className="mt-2 break-words text-xl text-white">{task.title}</h2></div>
-          <button data-tf-close="true" type="button" onClick={onClose} aria-label="Close" title="Close" className={buttonClass}>
+          <button data-tf-mobile-close-icon="true" data-tf-close="true" type="button" onClick={onClose} aria-label="Close" title="Close" className={buttonClass}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="m6 6 12 12M18 6 6 18" />
             </svg>

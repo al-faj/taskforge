@@ -1674,3 +1674,39 @@ or (-webkit-background-clip: text) {
   [aria-label="Cancel reply"]
 ):not(:disabled):not([aria-disabled="true"]) svg { transition: none !important; }
 }
+
+/* TaskForge mobile adaptive V1 — opt-in mobile dismissal and readability. */
+@media (max-width: 640px) {
+  /* Hidden visually, but keyboard focus reveals the existing accessible control. */
+  :root[data-theme] body [data-tf-mobile-close-icon="true"]:not(:focus-visible) {
+    position: absolute !important; width: 1px !important; height: 1px !important;
+    min-width: 0 !important; min-height: 0 !important;
+    margin: -1px !important; padding: 0 !important;
+    overflow: hidden !important; clip-path: inset(50%) !important;
+    white-space: nowrap !important; border: 0 !important;
+  }
+  :root[data-theme] body [data-tf-mobile-close-icon="true"]:focus-visible {
+    outline: 2px solid var(--app-focus, var(--app-accent)) !important;
+    outline-offset: 2px;
+  }
+  :root[data-theme] body [data-tf-mobile-overlay="true"] {
+    -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  }
+  :root[data-theme] body [data-tf-mobile-overlay="true"] > [role="dialog"],
+  :root[data-theme] body dialog[data-tf-mobile-native="true"] {
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    min-width: 0;
+    overscroll-behavior: contain;
+    animation: tf-mobile-card-enter 160ms ease-out both;
+  }
+  :root[data-theme] body :is([data-tf-mobile-overlay="true"], dialog[data-tf-mobile-native="true"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]), select, textarea) {
+    font-size: 16px !important;
+    max-width: 100%;
+  }
+  :root[data-theme] body :is([data-tf-mobile-overlay="true"], dialog[data-tf-mobile-native="true"]) :is(button, a[href]) { touch-action: manipulation; }
+}
+@keyframes tf-mobile-card-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-tf-mobile-overlay="true"] > [role="dialog"], dialog[data-tf-mobile-native="true"] { animation: none !important; }
+}

@@ -1049,3 +1049,77 @@ button[aria-label*="search" i] svg {
   border-color: var(--app-border);
   box-shadow: var(--app-shadow);
 }
+
+/* TaskForge mobile adaptive V1 — viewport glass, workspace drawer. */
+:root[data-theme] .app-workspace {
+  --tf-header-height: 58px;
+  --tf-workspace-gutter-top: clamp(18px, 2.2vw, 28px);
+}
+:root[data-theme] .app-header {
+  position: sticky;
+  top: 0;
+  background: var(--app-bg);
+  border-bottom-color: var(--app-border);
+  box-shadow: none;
+}
+@supports ((backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))) {
+  :root[data-theme] .app-header {
+    background: color-mix(in srgb, var(--app-bg) 86%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(115%);
+    backdrop-filter: blur(18px) saturate(115%);
+  }
+}
+/* The header stays in normal flex flow. The scrollport extends beneath it. */
+:root[data-theme] .app-workspace:not(:has(.tf-discussions-page)) > .app-main {
+  margin-top: calc(-1 * var(--tf-header-height));
+  padding-top: calc(var(--tf-header-height) + var(--tf-workspace-gutter-top));
+  scroll-padding-top: calc(var(--tf-header-height) + 12px);
+}
+/* Existing docked chat keeps its own independently scrolling history. */
+@media (max-width: 480px) {
+  :root[data-theme] .app-workspace { --tf-workspace-gutter-top: 16px; --tf-header-height: 56px; }
+  :root[data-theme] .app-header .app-page-title { flex: 1 1 0; }
+  :root[data-theme] .app-header .app-page-title strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-theme] .app-header .app-header-actions .app-icon-button { width: 40px; height: 44px; }
+  :root[data-theme] .app-shell .app-profile-trigger.tf-navbar-profile-link { min-height: 44px; }
+}
+@media (max-width: 900px) {
+  :root[data-theme] .app-menu-button {
+    width: 44px; height: 44px; flex-shrink: 0;
+    background: transparent; border-color: transparent;
+  }
+  .app-mobile-layer { z-index: 1500; }
+  :root[data-theme] .app-mobile-backdrop {
+    background: rgba(8, 8, 12, .52) !important;
+    -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+    animation: tf-mobile-backdrop-enter 180ms ease-out both;
+  }
+  :root[data-theme] .app-sidebar-mobile {
+    width: min(300px, calc(100vw - 40px));
+    max-width: 100%; height: 100%; height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--app-sidebar);
+    border-radius: 0 16px 16px 0;
+    animation: tf-mobile-drawer-enter 220ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .app-sidebar-mobile:focus { outline: none; }
+  .app-sidebar-mobile .app-nav-link { min-height: 44px; }
+  .app-sidebar-mobile .app-sidebar-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .app-sidebar-mobile .tf-mobile-keyboard-dismiss {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0;
+  }
+  .app-sidebar-mobile .tf-mobile-keyboard-dismiss:focus-visible {
+    z-index: 5; width: auto; height: auto; clip-path: none;
+    top: 10px; right: 10px; padding: 8px 12px; border-radius: 8px;
+    color: var(--app-text); background: var(--app-surface);
+    outline: 2px solid var(--app-focus, var(--app-accent));
+  }
+}
+@keyframes tf-mobile-drawer-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes tf-mobile-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 901px) { .app-mobile-layer { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-mobile-backdrop, .app-sidebar-mobile { animation: none !important; }
+}

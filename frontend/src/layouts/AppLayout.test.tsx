@@ -18,6 +18,20 @@ describe('AppLayout navigation and theme controls', () => {
     document.documentElement.dataset.theme = 'dark'
   })
 
+  it('opens the drawer, dismisses its backdrop, and restores opener focus', () => {
+    const { container } = render(<MemoryRouter><AppLayout><p>Content</p></AppLayout></MemoryRouter>)
+    const trigger = container.querySelector<HTMLButtonElement>('.app-menu-button')!
+    fireEvent.click(trigger)
+    expect(container.querySelector('.app-sidebar-mobile')).toBeInTheDocument()
+    expect(container.querySelector('.app-mobile-close')).not.toBeInTheDocument()
+    fireEvent.click(container.querySelector('.app-mobile-backdrop')!)
+    expect(container.querySelector('.app-sidebar-mobile')).not.toBeInTheDocument()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(container.querySelector('.app-sidebar-mobile')).not.toBeInTheDocument()
+  })
+
   it('uses an icon-only persistent theme toggle and preserves active navigation', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/dashboard']}>

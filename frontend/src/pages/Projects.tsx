@@ -1,3 +1,4 @@
+import { isMobileViewport, canDismissMobile } from '../lib/mobile-dismiss'
 import { useAvatarDirectory } from '../components/avatar-directory'
 import { DirectoryAvatar } from '../components/DirectoryAvatar'
 import ProjectStatusFilter from './ProjectStatusFilter'
@@ -420,8 +421,13 @@ function ProjectMembersModal({
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
       role="presentation"
+      data-tf-mobile-overlay="true"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (!isMobileViewport() && e.target === e.currentTarget) onClose()
+      }}
+      onClick={event => {
+        if (isMobileViewport() && event.target === event.currentTarget && !adding && !removing &&
+            canDismissMobile(Boolean(selectedUserId))) onClose()
       }}
     >
       <section
@@ -442,7 +448,7 @@ function ProjectMembersModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close project team"
+            data-tf-mobile-close-icon="true" aria-label="Close project team"
             className="rounded-lg border border-white/10 p-2 text-zinc-400 hover:bg-white/5 hover:text-white"
           >
             <Icon name="close" size={16} />
@@ -578,10 +584,13 @@ function ProjectModal({
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
+      data-tf-mobile-overlay="true"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) {
-          onClose()
-        }
+        if (!isMobileViewport() && event.target === event.currentTarget && !saving) onClose()
+      }}
+      onClick={event => {
+        if (isMobileViewport() && event.target === event.currentTarget && !saving &&
+            canDismissMobile(name !== (project?.name ?? '') || description !== (project?.description ?? ''))) onClose()
       }}
     >
       <section
@@ -610,7 +619,7 @@ function ProjectModal({
               </p>
             </div>
 
-            <button data-tf-close-icon="true" data-tf-close="true"
+            <button data-tf-mobile-close-icon="true" data-tf-close-icon="true" data-tf-close="true"
               type="button"
               onClick={onClose}
               disabled={saving}
@@ -1398,7 +1407,11 @@ export default function Projects({
           project.id === assistantScope.projectId &&
           project.status === 'ACTIVE'
         ) && (
-          <div data-tf-assistant-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm">
+          <div data-tf-assistant-overlay="true" data-tf-mobile-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm"
+            onClick={event => {
+              if (!isMobileViewport() || event.target !== event.currentTarget || event.currentTarget.querySelector('[data-tf-dismiss-busy="true"]')) return
+              if (canDismissMobile(Boolean(event.currentTarget.querySelector('[data-tf-dismiss-dirty="true"]')))) setAssistantScope(null)
+            }}>
             <section data-tf-assistant-modal="true"
               role="dialog"
               aria-modal="true"
@@ -1411,7 +1424,7 @@ export default function Projects({
                     project.id === assistantScope.projectId
                   )?.name}
                 </h2>
-                <button data-tf-close="true" aria-label="Close" title="Close"
+                <button data-tf-mobile-close-icon="true" data-tf-close="true" aria-label="Close" title="Close"
                   type="button"
                   onClick={() => setAssistantScope(null)}
                   className="cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-sm text-[var(--app-text)] hover:bg-white/10"
@@ -1441,7 +1454,11 @@ export default function Projects({
           project.id === workflowScope.projectId &&
           project.status === 'ACTIVE'
         ) && (
-          <div data-tf-workflow-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm">
+          <div data-tf-workflow-overlay="true" data-tf-mobile-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm"
+            onClick={event => {
+              if (!isMobileViewport() || event.target !== event.currentTarget || event.currentTarget.querySelector('[data-tf-dismiss-busy="true"]')) return
+              if (canDismissMobile(Boolean(event.currentTarget.querySelector('[data-tf-dismiss-dirty="true"]')))) setWorkflowScope(null)
+            }}>
             <section data-tf-workflow-modal="true"
               role="dialog"
               aria-modal="true"
@@ -1455,7 +1472,7 @@ export default function Projects({
                   )?.name}
                 </h2>
 
-                <button data-tf-close="true" aria-label="Close" title="Close"
+                <button data-tf-mobile-close-icon="true" data-tf-close="true" aria-label="Close" title="Close"
                   type="button"
                   onClick={() => setWorkflowScope(null)}
                   className="cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-sm text-[var(--app-text)] hover:bg-white/10"
@@ -1477,7 +1494,10 @@ export default function Projects({
         )}
 
       {analyticsProject && selectedOrganizationId && (
-        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
+        <div data-tf-mobile-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation"
+          onClick={event => {
+            if (isMobileViewport() && event.target === event.currentTarget && import.meta.env.VITE_GITHUB_INTEGRATION_ENABLED !== 'true') setAnalyticsProject(null)
+          }}>
           <section role="dialog" aria-modal="true" aria-label={`Analytics for ${analyticsProject.name}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-7">
             <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl text-white">{analyticsProject.name}</h2><button data-tf-close="true" type="button" onClick={() => setAnalyticsProject(null)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300">Close</button></div>
             <ProjectAnalyticsPanel viewerId={user?.id} organizationId={selectedOrganizationId} projectId={analyticsProject.id} canViewMembers={canViewMemberAnalytics} />
@@ -1512,7 +1532,8 @@ export default function Projects({
       )}
 
       {confirmArchive && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-md"
+          onClick={event => { if (isMobileViewport() && event.target === event.currentTarget && !archiving) setConfirmArchive(null) }}>
           <section
             role="alertdialog"
             aria-modal="true"

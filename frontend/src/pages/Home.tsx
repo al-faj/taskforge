@@ -77,6 +77,43 @@ export default function Home() {
   const { user, isAuthenticated, isInitializing, logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const homeMenu = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.tf-home-menu-backdrop')) return
+      if (event.target instanceof Node && !homeMenu.current?.contains(event.target) && !menuTrigger.current?.contains(event.target)) setMenuOpen(false)
+    }
+    const trigger = menuTrigger.current
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    homeMenu.current?.focus()
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setMenuOpen(false); return }
+      if (event.key !== 'Tab' || !homeMenu.current) return
+      const controls = Array.from(homeMenu.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'))
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (!first || !last) { event.preventDefault(); return }
+      const active = document.activeElement
+      if (!homeMenu.current.contains(active) || active === homeMenu.current || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault(); (event.shiftKey ? last : first).focus()
+      }
+    }
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 960px)') : null
+    const resized = () => { if (media && !media.matches) setMenuOpen(false) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    media?.addEventListener?.('change', resized)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+      media?.removeEventListener?.('change', resized)
+      document.body.style.overflow = previousOverflow
+      if (trigger?.isConnected) trigger.focus()
+    }
+  }, [menuOpen])
   const [theme, updateTheme] = useState<Theme>(readTheme)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -107,15 +144,21 @@ export default function Home() {
           <ThemeToggle theme={theme} onToggle={toggleTheme} className="home-theme-toggle" />
           {isInitializing ? <span className="home-auth-loading" aria-live="polite">Loading account…</span> : isAuthenticated ? <><Link to="/dashboard" className="home-login">Dashboard</Link>{user ? <HomeAccount key={`${user.id}:${getSessionVersion()}`} user={user} busy={isLoggingOut} onLogout={handleLogout} /> : <button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button>}</> : <><Link to="/login" className="home-login">Log in</Link><Link to="/register" className="home-nav-cta">Create account <span>→</span></Link></>}
         </div>
-        <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} className="home-menu-button"><MenuIcon open={menuOpen} /></button>
+        <button ref={menuTrigger} type="button" onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={menuOpen ? "tf-home-mobile-menu" : undefined} className="home-menu-button"><MenuIcon open={false} /></button>
       </nav>
-      {menuOpen && <div className="home-mobile-menu">
+    </header>
+    {menuOpen && <div className="tf-home-drawer-layer">
+      <button type="button" tabIndex={-1} className="tf-home-menu-backdrop" aria-label="Dismiss menu backdrop" onClick={closeMenu} />
+      <div ref={homeMenu} id="tf-home-mobile-menu" className="home-mobile-menu" role="dialog" aria-modal="true" aria-label="Mobile navigation" tabIndex={-1}>
+        <div className="tf-home-drawer-top">
+          <button type="button" className="tf-home-drawer-accessible-close" onClick={closeMenu}>Close menu</button>
+        </div>
         <Link to="/" onClick={closeMenu} className="home-nav-link is-current">Home</Link>
         <a href="#features" onClick={closeMenu} className="home-nav-link">Product</a>
         <a href="#about" onClick={closeMenu} className="home-nav-link">Why TaskForge</a>
         <div className="home-mobile-actions">{isInitializing ? <span className="home-auth-loading">Loading account…</span> : isAuthenticated ? <><Link to="/dashboard" onClick={closeMenu} className="home-nav-cta">Dashboard</Link>{user && <Link to="/settings" onClick={closeMenu} className="home-mobile-account"><Avatar userId={user.id} name={user.name} className="home-account-avatar" /> Account settings</Link>}<button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button></> : <><Link to="/login" onClick={closeMenu} className="home-login">Log in</Link><Link to="/register" onClick={closeMenu} className="home-nav-cta">Create account <span>→</span></Link></>}</div>
-      </div>}
-    </header>
+      </div>
+    </div>}
     {logoutError && <p className="home-logout-error" role="alert">{logoutError}</p>}
 
     <main>

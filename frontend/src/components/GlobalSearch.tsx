@@ -1,3 +1,4 @@
+import { isMobileViewport, isNativeBackdrop } from '../lib/mobile-dismiss'
 import type { SearchTarget } from '../lib/search-target'
 import { gql } from '@apollo/client'
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
@@ -228,7 +229,10 @@ export default function GlobalSearch({
   return (
     <dialog
       ref={dialog}
-      className="global-search-dialog"
+      className="global-search-dialog" data-tf-mobile-native="true"
+      onPointerDown={event => {
+        if (isMobileViewport() && isNativeBackdrop(event)) onClose()
+      }}
       aria-labelledby="global-search-title"
       onCancel={event => {
         event.preventDefault()
@@ -238,7 +242,7 @@ export default function GlobalSearch({
       <header className="global-search-header">
         <h2 id="global-search-title">Search workspace</h2>
 
-        <button data-tf-close-icon="true" data-tf-close="true"
+        <button data-tf-mobile-close-icon="true" data-tf-close-icon="true" data-tf-close="true"
           type="button"
           className="global-search-close"
           aria-label="Close search"

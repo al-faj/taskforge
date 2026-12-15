@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { BellIcon, ChevronDownIcon, MoonIcon, SunIcon, CloseIcon, DashboardIcon, FolderIcon, InboxIcon, ListIcon, LogOutIcon, MenuIcon, UsersIcon } from '../components/icons'
+import { BellIcon, ChevronDownIcon, MoonIcon, SunIcon, DashboardIcon, FolderIcon, InboxIcon, ListIcon, LogOutIcon, MenuIcon, UsersIcon } from '../components/icons'
 import { Logo } from '../components/Logo'
 import { Avatar } from '../components/Avatar'
 import { ThemeToggle } from '../components/ThemeToggle'
@@ -57,7 +57,27 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const accountButton = useRef<HTMLButtonElement>(null)
   const [theme, updateTheme] = useState<Theme>(readTheme)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const closeButton = useRef<HTMLButtonElement>(null)
+  const mobileSidebar = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const header = headerRef.current
+    const workspace = header?.parentElement
+    if (!header || !workspace) return
+    const measure = () => {
+      const height = header.getBoundingClientRect().height
+      if (height > 0) workspace.style.setProperty('--tf-header-height', `${height}px`)
+    }
+    measure()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    observer?.observe(header)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+      workspace.style.removeProperty('--tf-header-height')
+    }
+  }, [])
   const { user, logout } = useAuth()
   const { hasUpdate, clearUpdate } = useNotificationStream()
   const location = useLocation()
@@ -125,20 +145,27 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!mobileOpen) return
     const opener = menuButton.current
-    closeButton.current?.focus()
+    mobileSidebar.current?.focus({ preventScroll: true })
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMobileOpen(false)
       if (event.key !== 'Tab') return
-      const sidebar = closeButton.current?.closest('aside')
+      const sidebar = mobileSidebar.current
       const controls = sidebar?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
       if (!controls?.length) return
       const first = controls[0]
       const last = controls[controls.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === sidebar)) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', handleKey)
-    return () => { document.removeEventListener('keydown', handleKey); opener?.focus() }
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 900px)') : null
+    const resized = () => { if (media && !media.matches) setMobileOpen(false) }
+    media?.addEventListener?.('change', resized)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      media?.removeEventListener?.('change', resized)
+      opener?.focus()
+    }
   }, [mobileOpen])
 
   const toggleTheme = () => {
@@ -201,9 +228,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         onClick={() => setCollapsed(value => !value)}
       />
     </aside>
-    {mobileOpen && <div className="app-mobile-layer"><button type="button" className="app-mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} /><aside className="app-sidebar app-sidebar-mobile" aria-label="Mobile navigation"><button data-tf-close-icon="true" ref={closeButton} type="button" className="app-icon-button app-mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><CloseIcon className="size-5" /></button>{sidebarBody(false, () => setMobileOpen(false))}</aside></div>}
-    <div className="app-workspace"><header className="app-header">
-      <button ref={menuButton} type="button" className="app-icon-button app-menu-button" onClick={() => { setOpenAccountScope(null); setOpenSearchScope(null); setMobileOpen(true) }} aria-label="Open navigation" aria-expanded={mobileOpen}><MenuIcon className="size-5" /></button>
+    {mobileOpen && <div className="app-mobile-layer">
+      <button type="button" tabIndex={-1} className="app-mobile-backdrop" aria-label="Dismiss navigation backdrop" onClick={() => setMobileOpen(false)} />
+      <aside ref={mobileSidebar} id="tf-mobile-navigation" tabIndex={-1} className="app-sidebar app-sidebar-mobile" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+        <button type="button" className="tf-mobile-keyboard-dismiss" onClick={() => setMobileOpen(false)}>Close navigation</button>
+        {sidebarBody(false, () => setMobileOpen(false))}
+      </aside>
+    </div>}
+    <div className="app-workspace" inert={mobileOpen}><header ref={headerRef} className="app-header">
+      <button ref={menuButton} type="button" className="app-icon-button app-menu-button" onClick={() => { setOpenAccountScope(null); setOpenSearchScope(null); setMobileOpen(true) }} aria-label="Open navigation" aria-expanded={mobileOpen} aria-controls={mobileOpen ? "tf-mobile-navigation" : undefined}><MenuIcon className="size-5" /></button>
 
       <div className="app-page-title"><span>Workspace</span><strong>{location.pathname.endsWith('/ai-planner') ? 'AI Planner' : currentItem?.label ?? 'Dashboard'}</strong></div>
       <div className="app-header-actions">
