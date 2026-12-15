@@ -1,126 +1,119 @@
 <div align="center">
 
-<img src="frontend/src/assets/taskforge-bee.webp" alt="TaskForge logo" width="150" />
+<img src="frontend/src/assets/taskforge-fox.png" alt="TaskForge fox logo" width="112" />
 
 # TaskForge
 
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)
-![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
-![GraphQL](https://img.shields.io/badge/GraphQL-E10098?logo=graphql&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+**Make progress, not just plans.**
 
-**Multi-tenant project management with task reviews, team discussions and live notifications.**
+AI-powered, multi-tenant project management and collaboration for teams moving work from planning through review.
 
-TaskForge takes work from sprint planning through approval. Teams can track
-dependencies on a Kanban board, discuss a task in context and review workloads
-across projects. The API enforces organization and project permissions on each
-protected operation.
-
-[Features](#features) · [Architecture](#architecture) · [Local setup](#local-setup) · [Verification](#release-verification) · [Deployment](docs/release.md)
+[Live demo](https://taskforge-frontend-695y.onrender.com) · [Features](#features) · [Architecture](#architecture) · [Local development](#local-development) · [Verification](#verification)
 
 </div>
 
-<img src="docs/screenshots/dashboard-dark.webp" alt="TaskForge workspace dashboard with project and task progress" width="100%" />
+TaskForge brings project planning, task execution, team discussions, and progress reporting into one workspace. Organization roles and project membership govern access to protected data. Forge AI can answer questions using authorized project context, with explicit consent and usage limits.
 
 ## Features
 
-| Area | Capabilities |
+| Area | Implemented capabilities |
 | --- | --- |
-| Workspaces | Organization membership, invitations, project teams and role-based access for admins, managers and employees |
-| Planning | Sprint boards, timelines, priorities, due dates, subtasks, checklists and dependency cycle prevention |
-| Task workflow | List and Kanban views, assignments, review submissions, approvals, change requests and activity history |
-| Collaboration | Project discussions, threaded replies, mentions, pinned messages, task comments and announcements |
-| Visibility | Workspace search, project health, workload analytics, live inbox updates and deadline reminders |
-| Accounts | Email verification, password recovery, rotating refresh tokens and profile photos |
+| Project management | Organizations, invitations, project teams, sprints, timelines, dashboards, and project health |
+| Task workflows | List and Kanban views, assignments, priorities, due dates, subtasks, checklists, dependency checks, review submissions, approvals, and change requests |
+| Collaboration | Project channels, task discussions, threaded replies, mentions, pinned messages, and announcements |
+| Visibility | Workspace search, workload and progress analytics, inbox notifications, authenticated live updates, and deadline reminders |
+| Accounts | Role-based authorization, email verification, password recovery, profile photos, and rotating sessions |
+| Forge AI | Project-context questions and conversation analysis through Google Gemini, subject to project consent and user acknowledgment |
 
-GitHub integration, workflow automation, AI planning and project Q&A have
-separate configuration gates. The production profile leaves them disabled.
-Discussion attachments are limited to development.
+The core workflows and live Forge AI project analysis have passed production functional checks. GitHub integration, workflow automation, AI planning, and discussion attachments are implemented with separate configuration or feature gates. Their presence in this repository does not establish that they are enabled in the live demo.
 
-<details>
-<summary>More screenshots</summary>
+## Forge AI
 
-[Home](docs/screenshots/home.webp) · [Light theme](docs/screenshots/dashboard-light.webp) · [Mobile](docs/screenshots/mobile-dashboard.webp) · [Projects](docs/screenshots/projects.webp) · [Tasks](docs/screenshots/tasks.webp) · [Task details](docs/screenshots/task-details.webp) · [Analytics](docs/screenshots/analytics.webp) · [Members](docs/screenshots/members.webp) · [Inbox](docs/screenshots/inbox.webp)
+Forge AI has generated answers in production from real project context using **Google Gemini**. Its direct project-analysis path combines database-calculated project metrics with a bounded selection of task records, General messages, task comments, and announcements. Responses can cite the supplied evidence and indicate when the available context is insufficient.
 
-</details>
+A separate retrieval path indexes task evidence as Gemini embeddings in **pgvector 0.8.7 on Neon Serverless PostgreSQL 18.7**. It retrieves tenant-scoped sources for question answering. Direct project-context analysis and vector retrieval are distinct paths, so a successful direct project answer does not by itself verify live vector retrieval.
+
+Project access checks, project-level privacy consent, user acknowledgment, and quota reservations apply before provider requests. Revoking consent prevents further processing and removes indexed vectors. Provider errors return controlled failures. Google Gemini can be temporarily unavailable, so an AI request may fail even while the rest of the workspace remains usable.
 
 ## Architecture
 
-TaskForge is a modular NestJS application with a separate background worker.
-The API and worker share a backend image and run independent processes.
+The production frontend is a **Render Static Site**. A **Render Web Service** runs a combined supervisor that starts the NestJS API and BullMQ worker processes. Neon hosts the PostgreSQL database and pgvector extension. Upstash provides managed Redis over TLS for BullMQ. Brevo handles transactional email through its HTTPS API.
 
 ```mermaid
 flowchart LR
-    UI[React + Apollo Client] -->|GraphQL| API[NestJS API]
-    API -->|Server-Sent Events| UI
-    API -->|Prisma transactions| DB[(PostgreSQL + pgvector)]
-    API -->|Cache and jobs| Redis[(Redis + BullMQ)]
-    DB -->|Pending outbox events| W[Worker and outbox dispatcher]
-    W -->|Enqueue and consume jobs| Redis
-    W -->|Processing state| DB
-    W -->|Heartbeat| Redis
-    W --> Mail[SMTP or Brevo]
-    API --> Mail
+    Browser[React + Apollo Client - Render Static Site] -->|GraphQL over HTTPS| API[NestJS GraphQL API]
+    API -->|Authenticated SSE notifications| Browser
+
+    subgraph Render[Render Web Service - combined process]
+        API
+        Worker[BullMQ worker + outbox dispatcher]
+    end
+
+    subgraph Neon[Neon managed database]
+        DB[(PostgreSQL 18.7 via Prisma)]
+        Vector[(pgvector 0.8.7)]
+    end
+
+    Queue[(Upstash Redis with TLS)]
+    Gemini[Google Gemini]
+    Brevo[Brevo transactional email]
+
+    API -->|Queries and transactions| DB
+    API -->|Direct bounded project evidence| Gemini
+    API -->|Tenant-scoped vector retrieval| Vector
+    API -->|Answers and embeddings| Gemini
+    DB -->|Transactional outbox records| Worker
+    Worker -->|BullMQ jobs| Queue
+    Queue -->|Job delivery| Worker
+    Worker -->|State and heartbeat| DB
+    Worker -->|Embedding jobs| Gemini
+    Worker -->|HTTPS API| Brevo
+    API -->|HTTPS API| Brevo
 ```
 
-- **Tenant isolation** combines organization and project membership checks with
-  composite foreign keys. A task assignee must belong to the same project.
-- **Concurrent reviews** use conditional status updates so competing decisions
-  cannot both succeed. Employees submit work for approval or receive requests
-  for changes.
-- **Background processing** records task changes and outbox events in one
-  PostgreSQL transaction. A dispatcher publishes pending events to BullMQ.
-  Workers track reminder and delivery state to limit duplicate sends.
-- **Sessions** use bcrypt password hashing, short-lived JWTs and hashed,
-  rotating refresh tokens. The browser holds access tokens in memory and
-  refresh tokens in session storage.
-- **Operations** include structured logs, request IDs, readiness probes,
-  a Redis worker heartbeat and bearer-protected Prometheus metrics.
+The diagram shows the production services and data flows. PostgreSQL and pgvector are database technologies hosted by Neon. Redis is a queue dependency hosted by Upstash. The self-hosted Docker Compose profile uses separate API and worker services with separately provisioned infrastructure. The root Compose file and isolated staging stack are local development and verification environments.
 
-## Technology stack
+### Engineering highlights
 
-| Layer | Tools |
+- Tenant-scoped service checks and composite foreign keys protect organization and project relationships. Role-based authorization controls invitations, team management, assignments, and reviews.
+- Refresh tokens are stored as hashes and rotated on refresh. Short-lived access tokens are held in browser memory.
+- Task changes and outbox events commit in one PostgreSQL transaction. The dispatcher and BullMQ worker process notifications, reminders, and delivery asynchronously.
+- Conditional updates prevent competing task-review decisions. Project-level locking prevents dependency cycles and inconsistent blocked-task transitions.
+- Authenticated Server-Sent Events signal notification changes. The client refetches visible inbox data and reconnects after interruptions.
+- Structured logging, request IDs, readiness checks, worker heartbeat, and protected metrics support operations. AI consent and quota checks constrain provider use.
+
+## Technology stack and infrastructure
+
+| Layer | Technology or managed provider |
 | --- | --- |
-| Web | React 19, TypeScript, Vite, Tailwind CSS, Apollo Client |
-| API | Node.js 22, NestJS 12, GraphQL, Apollo Server, Server-Sent Events |
-| Storage | PostgreSQL 18, pgvector, Prisma 6 |
-| Background jobs | Redis 7, BullMQ, transactional outbox |
-| Delivery | Docker Compose, Nginx, GitHub Actions, pnpm |
-| Tests | Vitest, PostgreSQL and Redis integration tests, Chrome browser smoke tests |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Apollo Client, Render Static Site |
+| Backend | Node.js 22, NestJS 12, GraphQL, Server-Sent Events, Render Web Service |
+| Production database | Neon Serverless PostgreSQL 18.7, Prisma 6 |
+| Vector storage | pgvector 0.8.7 extension on Neon PostgreSQL |
+| Jobs and queue transport | BullMQ, transactional outbox, Upstash managed Redis with TLS |
+| AI and email | Google Gemini, Brevo transactional email |
+| Local infrastructure | Docker Compose, PostgreSQL with pgvector, Redis, Mailpit |
 
-## Local setup
+## Local development
 
-Use Node.js 22, pnpm 10.34.5, a dedicated PostgreSQL 18 database with
-pgvector available, authenticated Redis and a local SMTP sink such as Mailpit.
-The migration history requires `vector` even with AI disabled.
-Use fresh development services isolated from existing data.
+Use Node.js 22 and pnpm 10.34.5. Set up an isolated PostgreSQL 18 database with pgvector, authenticated Redis, and a local SMTP sink such as Mailpit. The migration history requires the `vector` extension even when AI is disabled.
 
-1. Install dependencies from the repository root.
+1. Install dependencies.
 
    ```bash
    (cd backend && pnpm install --frozen-lockfile)
    (cd frontend && pnpm install --frozen-lockfile)
    ```
 
-2. Create `backend/.env` from [the backend template](backend/.env.example)
-   if the file is absent. Set both database URLs to the same local database,
-   using a direct connection for `DATABASE_URL_UNPOOLED`. Configure Redis
-   credentials and the SMTP sink. Generate independent random values for
-   `JWT_ACCESS_SECRET` and `METRICS_ACCESS_TOKEN` of at least 32 characters
-   each. Leave `TRUST_PROXY` unset for direct local access.
-3. Confirm the database target. Generate the Prisma client and apply the
-   repository migrations once.
+2. Copy [the backend environment template](backend/.env.example) to `backend/.env`. Point `DATABASE_URL` and `DATABASE_URL_UNPOOLED` at the same local database, using a direct connection for the latter. Configure local Redis and mail settings, and generate independent secrets. Keep secrets out of frontend build variables and version control.
+3. Generate Prisma Client and apply migrations.
 
    ```bash
    (cd backend && pnpm run prisma:generate && pnpm exec prisma migrate deploy)
    (cd backend && pnpm exec prisma migrate status)
    ```
 
-4. Run each line in a separate terminal from the repository root.
+4. Start the API, worker, and frontend in separate terminals.
 
    ```bash
    (cd backend && pnpm start:dev)
@@ -128,64 +121,64 @@ Use fresh development services isolated from existing data.
    (cd frontend && pnpm dev)
    ```
 
-Open [the app](http://localhost:5173) and register a local workspace.
-The default GraphQL endpoint is `http://localhost:3000/graphql`. If ports
-change, align `CORS_ORIGINS`, `FRONTEND_URL` and the public frontend setting
-`VITE_GRAPHQL_URL`. Keep secrets out of Vite variables and version control.
+Open `http://localhost:5173`. The default GraphQL endpoint is `http://localhost:3000/graphql`. See [isolated Docker staging](staging/README.md) for a local end-to-end environment.
 
-For Docker-based verification see [isolated staging](staging/README.md).
-Use a fresh staging project and volumes. Preserve older PostgreSQL installations
-separately when switching database images.
+## Verification
 
-## Release verification
+The **15 December 2026 local regression snapshot** passed **1,936 backend tests and 487 frontend tests, totaling 2,423**. Some integration suites were excluded from this particular snapshot. Targeted reruns are separate from those totals. See the [testing guide](docs/testing.md) for suite scope and commands.
 
-Local release snapshot on **15 December 2026**. The test totals and audit
-results come from the completed project checks. The release smoke run used
-local Docker images, a development-mode API and two synthetic organizations.
+All **49 production database migrations** were reported successful. Functional QA and Chrome browser QA passed in isolated local staging. Selected workflows were separately verified on the deployed application. Live Forge AI project analysis generated answers from real project context. These production results and the exact Neon PostgreSQL and pgvector versions are release facts supplied for this documentation update. The repository contains the implementation and migration history, but it does not contain a reproducible production QA record or provider version output for independent confirmation.
 
-| Check | Result |
-| --- | --- |
-| Backend and frontend suites | 1,871 backend and 459 frontend tests passed, 2,330 total |
-| Dependency audit | 0 known vulnerabilities reported at audit time |
-| Database | All 49 migrations applied to a fresh PostgreSQL 18 database with pgvector |
-| Desktop Chrome | Login, dashboards, task creation and status change, project messages, task comments, reload and logout passed |
-| Tenant boundary | Owner queries succeeded. A separate tenant received `FORBIDDEN` on both task and discussion reads and could not open a foreign workspace link |
-| Operations | Frontend route, API liveness, PostgreSQL and Redis readiness, worker heartbeat and metrics access checks passed |
-| Recovery | Docker hardening and PostgreSQL, Redis and BullMQ recovery verified in prior local checks |
+## Deployment and operations
 
-## Production deployment
+The live topology uses a Render Static Site for the frontend, a Render Web Service running the combined API and worker processes, Neon Serverless PostgreSQL 18.7 with pgvector 0.8.7 for database and vector storage, Upstash managed Redis with TLS for BullMQ, Brevo for transactional email, and Google Gemini for AI. Render free-tier cold starts can delay API requests. When the web service sleeps, its worker cannot run continuously, so background jobs and reminders can be delayed until it wakes.
 
-For the existing zero-cost Render, Neon and Upstash setup, use the
-[Render Free deployment guide](docs/render-free.md).
+The [Render deployment guide](docs/render-free.md) describes this cloud profile. The [deployment runbook](docs/deployment.md) covers migrations, health checks, and rollback. The [self-hosted Compose plan](docs/release.md) and [production manifest](deploy/production/compose.yaml) document a separate deployment architecture with independently provisioned PostgreSQL and Redis. Local Docker infrastructure does not represent the Neon or Upstash production services.
 
-For a self-hosted release, see the [Compose hosting plan and checklist](docs/release.md).
-The [production manifest](deploy/production/compose.yaml) runs the frontend,
-API and persistent BullMQ worker. Provision the TLS proxy, PostgreSQL 18 with
-pgvector, authenticated Redis with TLS and Brevo separately. The root Compose
-file is for local development. GitHub Actions checks the source. Publishing
-images and deploying require separate approval.
+## Product screenshots
 
-Live mail delivery, target capacity, TLS and recovery still require
-environment-specific verification. The [deployment runbook](docs/deployment.md)
-covers migration sequencing, health checks and rollback.
+Screenshots captured from the deployed application.
+Personal information has been redacted for privacy.
 
-### Running tests
+### Dashboard
 
-With dependencies and generated clients in place, run the self-contained checks
-from the repository root. Use isolated services for database and queue tests.
+<img src="docs/screenshots/dashboard-dark.webp" alt="TaskForge workspace dashboard" width="100%" />
 
-```bash
-(cd backend && pnpm exec vitest run --exclude 'src/auth/token.service.integration.spec.ts' --exclude 'src/task-reminders/task-reminder.integration.spec.ts')
-(cd frontend && pnpm test)
-```
+### Team collaboration
 
-[GitHub Actions](.github/workflows/ci.yml) also runs lint, builds and integration
-checks against dedicated PostgreSQL and Redis services. See the
-[testing guide](docs/testing.md) for test scope and setup.
+<img src="docs/screenshots/discussions.webp" alt="Project discussions and collaboration" width="100%" />
+
+### Forge AI
+
+<img src="docs/screenshots/forge-ai.webp" alt="Forge AI project analysis with supporting evidence" width="100%" />
+
+<details>
+<summary>Explore more product screens</summary>
+
+### Landing page
+
+<img src="docs/screenshots/home.webp" alt="TaskForge landing page" width="100%" />
+
+### Projects
+
+<img src="docs/screenshots/projects.webp" alt="Project management workspace" width="100%" />
+
+### Tasks
+
+<img src="docs/screenshots/tasks.webp" alt="Task management interface" width="100%" />
+
+### Mobile experience
+
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.webp" alt="Mobile dashboard" width="42%" />
+  <img src="docs/screenshots/mobile-discussions.webp" alt="Mobile discussions" width="42%" />
+</p>
+
+</details>
 
 ## Engineering documentation
 
-[Architecture](docs/architecture.md) · [Database](docs/database.md) · [Engineering decisions](docs/engineering-decisions.md) · [Performance benchmarks](docs/performance.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Architecture](docs/architecture.md) · [Database](docs/database.md) · [Security policy](SECURITY.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Deployment](docs/deployment.md) · [Engineering decisions](docs/engineering-decisions.md) · [Changelog](CHANGELOG.md)
 
 ## Author
 
