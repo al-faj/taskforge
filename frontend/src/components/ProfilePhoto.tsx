@@ -1,3 +1,4 @@
+import { isMobileViewport, isNativeBackdrop, canDismissMobile } from '../lib/mobile-dismiss'
 import {
   useEffect,
   useRef,
@@ -78,6 +79,7 @@ export function ProfilePhoto({
     if (!modal) return
 
     if (!modal.open) modal.showModal()
+    if (isMobileViewport()) canvas.current?.focus({ preventScroll: true })
 
     return () => {
       if (modal.open) modal.close()
@@ -380,7 +382,10 @@ export function ProfilePhoto({
       {bitmap && (
         <dialog
           ref={dialog}
-          className="tf-photo-dialog"
+          className="tf-photo-dialog" data-tf-mobile-native="true"
+          onPointerDown={event => {
+            if (isMobileViewport() && !busy && !lock.current && isNativeBackdrop(event) && canDismissMobile(true)) discardCrop()
+          }}
           aria-labelledby="tf-photo-editor-title"
           onCancel={event => {
             event.preventDefault()
@@ -399,7 +404,7 @@ export function ProfilePhoto({
 
               <button
                 type="button"
-                className="tf-photo-close"
+                data-tf-mobile-close-icon="true" className="tf-photo-close"
                 aria-label="Close photo editor"
                 disabled={busy}
                 onClick={discardCrop}

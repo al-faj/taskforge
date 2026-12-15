@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Home from './Home'
 import { THEME_KEY } from '../theme'
@@ -42,7 +42,43 @@ describe('Home navigation', () => {
     expect(screen.getByRole('link', { name: /Start your workspace/ })).toHaveAttribute('href', '/register')
     expect(screen.getAllByRole('link', { name: 'Product' })[0]).toHaveAttribute('href', '#features')
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('uses a full-viewport drawer with no visible close icon and accessible dismissal', () => {
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const trigger = screen.getByRole('button', { name: 'Open menu' })
+    const originalOverflow = document.body.style.overflow
+    fireEvent.click(trigger)
+    const drawer = screen.getByRole('dialog', { name: 'Mobile navigation' })
+    expect(screen.getByRole('banner')).not.toContainElement(drawer)
+    expect(drawer.querySelector('.tf-home-drawer-top svg')).toBeNull()
+    expect(drawer.querySelector('.tf-home-drawer-toggle')).toBeNull()
+    expect(drawer.querySelector('.tf-home-drawer-caption')).toBeNull()
+    expect(drawer).toHaveFocus()
+    expect(document.body.style.overflow).toBe('hidden')
+    fireEvent.click(drawer)
+    expect(drawer).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss menu backdrop' }))
+    expect(drawer).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    expect(document.body.style.overflow).toBe(originalOverflow)
+    fireEvent.click(trigger)
+    const reopenedDrawer = screen.getByRole('dialog', { name: 'Mobile navigation' })
+    const accessibleClose = reopenedDrawer.querySelector('.tf-home-drawer-accessible-close')
+    expect(accessibleClose).toHaveTextContent('Close menu')
+    fireEvent.click(accessibleClose!)
+    expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+  })
+
+  it('dismisses mobile navigation on outside tap and Escape', () => {
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.pointerDown(screen.getByRole('main'))
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus()
   })
 
   it('uses a sticky navigation surface that matches the page background', () => {

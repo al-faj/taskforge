@@ -289,7 +289,7 @@ export default function WorkflowPanel({
   }
 
   return (
-    <section className="tf-workflow space-y-6 text-[var(--app-text)]">
+    <section className="tf-workflow space-y-6 text-[var(--app-text)]" data-tf-dismiss-busy={busy}>
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-400">
           Project automation

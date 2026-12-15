@@ -56,6 +56,24 @@ describe('task details GraphQL integration', () => {
     }
   })
 
+  it('dismisses only on the mobile backdrop, not inside the card or on desktop', async () => {
+    const media = vi.fn().mockReturnValue({ matches: true })
+    vi.stubGlobal('matchMedia', media)
+    const close = vi.fn()
+    const view = show([subtaskMock(), checklistMock(), activityMock()], 'EMPLOYEE', progressMock(), [], close)
+    try {
+      const dialog = screen.getByRole('dialog', { name: 'Details for Plan launch' })
+      fireEvent.click(dialog)
+      expect(close).not.toHaveBeenCalled()
+      fireEvent.click(dialog.parentElement!)
+      expect(close).toHaveBeenCalledTimes(1)
+      media.mockReturnValue({ matches: false })
+      fireEvent.click(dialog.parentElement!)
+      expect(close).toHaveBeenCalledTimes(1)
+      await screen.findByText('No subtasks yet.')
+    } finally { view.unmount(); vi.unstubAllGlobals() }
+  })
+
   it('shows blocking tasks to employees without dependency edit controls', async () => {
     show([subtaskMock(), checklistMock(), activityMock(), dependencyMock([{ taskId: 'task-1', blockingTaskId: 'blocker-1', blockingTitle: 'Design database', blockingStatus: 'TODO' }])])
     expect(await screen.findByText(/Design database/)).toBeInTheDocument()

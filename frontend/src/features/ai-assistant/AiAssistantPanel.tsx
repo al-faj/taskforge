@@ -219,7 +219,7 @@ function AssistantWorkspace({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-tf-dismiss-busy={busy} data-tf-dismiss-dirty={Boolean(question || acknowledged || taskId)}>
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
@@ -534,7 +534,7 @@ export default function AiAssistantPanel({
   }
 
   return (
-    <section className="tf-assistant space-y-5 text-[var(--app-text)]">
+    <section className="tf-assistant space-y-5 text-[var(--app-text)]" data-tf-dismiss-busy={busy} data-tf-dismiss-dirty={acknowledged}>
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-400">
           Project intelligence

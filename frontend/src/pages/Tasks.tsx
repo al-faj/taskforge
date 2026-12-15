@@ -1,3 +1,4 @@
+import { isMobileViewport, canDismissMobile } from '../lib/mobile-dismiss'
 import './TasksPremium.css'
 import { renderDiscussionMarkdown } from './task-discussion-markdown'
 import { shouldGroupAdjacentMessages } from '../features/discussions/message-grouping'
@@ -431,8 +432,13 @@ function TaskModal({
   return (
     <div data-tf-modal-overlay="true"
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
+      data-tf-mobile-overlay="true"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose()
+        if (!isMobileViewport() && event.target === event.currentTarget && !saving) onClose()
+      }}
+      onClick={event => {
+        if (isMobileViewport() && event.target === event.currentTarget && !saving &&
+            canDismissMobile(Boolean(title || description || dueDate || assigneeId || priority !== 'MEDIUM'))) onClose()
       }}
     >
       <section data-tf-task-form-dialog="true" data-tf-modal="task"
@@ -463,7 +469,7 @@ function TaskModal({
               </p>
             </div>
 
-            <button data-tf-close-icon="true" data-tf-close="true"
+            <button data-tf-mobile-close-icon="true" data-tf-close-icon="true" data-tf-close="true"
               type="button"
               onClick={onClose}
               disabled={saving}
@@ -707,8 +713,14 @@ function TaskEditModal({
     <div
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
       role="presentation"
+      data-tf-mobile-overlay="true"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !state.loading) onClose()
+        if (!isMobileViewport() && event.target === event.currentTarget && !state.loading) onClose()
+      }}
+      onClick={event => {
+        if (isMobileViewport() && event.target === event.currentTarget && !state.loading &&
+            canDismissMobile(title !== task.title || description !== (task.description ?? '') || priority !== task.priority ||
+              dueDate !== (task.dueDate?.slice(0, 10) ?? '') || assigneeId !== (task.assigneeId ?? ''))) onClose()
       }}
     >
       <form data-tf-modal="edit-task" data-tf-task-form-dialog="true" role="dialog" aria-modal="true" aria-labelledby="edit-task-heading"
@@ -723,7 +735,7 @@ function TaskEditModal({
             <h2 id="edit-task-heading" className="mt-2 text-2xl font-light text-white">Edit task</h2>
           </div>
           <button
-          data-tf-close="true"
+          data-tf-mobile-close-icon="true" data-tf-close="true"
           type="button"
           onClick={onClose}
           disabled={state.loading}
@@ -1185,10 +1197,15 @@ export function TaskCommentsPanel({
   }, [createState.loading, linkEditorOpen, menuFor, onClose, embedded])
 
   return (
-    <div data-tf-modal-overlay="true" className={embedded ? 'tf-discussion-embedded-frame' : 'fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm'}
+    <div data-tf-modal-overlay="true" data-tf-mobile-overlay={embedded ? undefined : "true"} className={embedded ? 'tf-discussion-embedded-frame' : 'fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm'}
       onPointerDown={(event) => {
         // Only pointer presses directly on the backdrop dismiss the dialog.
-        if (!embedded && event.target === event.currentTarget && !createState.loading) onClose()
+        if (!isMobileViewport() && !embedded && event.target === event.currentTarget && !createState.loading) onClose()
+      }}
+      onClick={event => {
+        if (isMobileViewport() && !embedded && event.target === event.currentTarget && !createState.loading &&
+            !submissionInFlight.current && !deleteState.loading && !pinState.loading && !reportState.loading &&
+            canDismissMobile(Boolean(content || linkEditorOpen || replyTo))) onClose()
       }}
     >
       <section

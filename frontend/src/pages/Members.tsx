@@ -1,3 +1,4 @@
+import { isMobileViewport, canDismissMobile } from '../lib/mobile-dismiss'
 import type { SearchTarget } from '../lib/search-target'
 import { useRef, useState } from 'react'
 import { gql } from '@apollo/client'
@@ -1149,7 +1150,11 @@ export default function Members({
       </div>
 
       {canManageMembers && designationEdit && (
-        <div className="member-designation-overlay">
+        <div className="member-designation-overlay" data-tf-mobile-overlay="true"
+          onClick={event => {
+            if (isMobileViewport() && event.target === event.currentTarget && !designationLock.current && !designationState.loading &&
+                canDismissMobile(true)) setDesignationEdit(null)
+          }}>
           <section
             className="member-designation-dialog"
             role="dialog"
@@ -1219,8 +1224,13 @@ export default function Members({
       {canInvite && inviteOpen && (
         <div
           className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
+          data-tf-mobile-overlay="true"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeInviteModal()
+            if (!isMobileViewport() && event.target === event.currentTarget) closeInviteModal()
+          }}
+          onClick={event => {
+            if (isMobileViewport() && event.target === event.currentTarget && !inviteState.loading &&
+                canDismissMobile(Boolean(inviteEmail || inviteDesignation || inviteToken || inviteRole !== 'EMPLOYEE'))) closeInviteModal()
           }}
         >
           <section data-tf-team-dialog="invite"
@@ -1247,7 +1257,7 @@ export default function Members({
                   </p>
                 </div>
 
-                <button data-tf-close-icon="true" data-tf-close="true"
+                <button data-tf-mobile-close-icon="true" data-tf-close-icon="true" data-tf-close="true"
                   type="button"
                   onClick={closeInviteModal}
                   disabled={inviteState.loading}
@@ -1445,7 +1455,8 @@ export default function Members({
 
       {/* Remove Confirmation Modal */}
       {confirmRemove && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-md"
+          onClick={event => { if (isMobileViewport() && event.target === event.currentTarget && !removeState.loading) setConfirmRemove(null) }}>
           <section
             role="alertdialog"
             aria-modal="true"

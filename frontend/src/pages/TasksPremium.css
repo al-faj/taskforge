@@ -1869,12 +1869,12 @@ button[data-tf-close="true"] {
   padding: 0 !important;
 
   background: transparent !important;
-  color: var(--tf-detail-close-text) !important;
+  color: var(--tf-close-color) !important;
   border: 0 !important;
   box-shadow: none !important;
   filter: none !important;
 
-  transition: none !important;
+  transition: color 160ms ease !important;
 }
 
 [data-tf-modal="details"] button[data-tf-close="true"] svg {
@@ -2711,9 +2711,11 @@ body:has(> [data-tf-details-overlay="true"]) { overflow: hidden; }
     background: var(--tf-primary-hover) !important;
     color: var(--tf-primary-ink) !important;
   }
-  :root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-close="true"]:not(:disabled):hover {
-    background: var(--tf-close-hover-surface) !important;
-    color: var(--app-danger) !important;
+  :root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-close="true"]:not(:disabled):not([aria-disabled="true"]):hover {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--tf-close-hover) !important;
+    box-shadow: none !important;
   }
 }
 :root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-detail-primary="true"]:not(:disabled):not([aria-disabled="true"]):active {
