@@ -1,12 +1,13 @@
 import demoAm from '../assets/home-demo-am.jpg'
 import demoJr from '../assets/home-demo-jr.jpg'
 import demoNk from '../assets/home-demo-nk.jpg'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { Logo } from '../components/Logo'
 import { Avatar } from '../components/Avatar'
 import { getSessionVersion } from '../lib/auth-tokens'
+import { hasAccountEntryHint } from '../lib/account-entry-hint'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { readTheme, setTheme, type Theme } from '../theme'
 import './Home.css'
@@ -73,14 +74,29 @@ function HomeAccount({ user, busy, onLogout }: {
   </div>
 }
 
+const MOBILE_NAV_QUERY = '(max-width: 960px)'
+
+function subscribeMobileNavigation(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const media = window.matchMedia(MOBILE_NAV_QUERY)
+  media.addEventListener?.('change', onChange)
+  return () => media.removeEventListener?.('change', onChange)
+}
+
+function isMobileNavigation() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia(MOBILE_NAV_QUERY).matches
+}
+
 export default function Home() {
+  const isMobile = useSyncExternalStore(subscribeMobileNavigation, isMobileNavigation, () => false)
   const { user, isAuthenticated, isInitializing, logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuTrigger = useRef<HTMLButtonElement>(null)
   const homeMenu = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen || !isMobile) return
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest('.tf-home-menu-backdrop')) return
       if (event.target instanceof Node && !homeMenu.current?.contains(event.target) && !menuTrigger.current?.contains(event.target)) setMenuOpen(false)
@@ -92,16 +108,17 @@ export default function Home() {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); setMenuOpen(false); return }
       if (event.key !== 'Tab' || !homeMenu.current) return
-      const controls = Array.from(homeMenu.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'))
+      const headerControls = Array.from(trigger?.closest('nav')?.querySelectorAll<HTMLElement>('.home-auth-entry, .home-theme-toggle, .home-menu-button') ?? [])
+      const controls = [...headerControls, ...Array.from(homeMenu.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'))]
       const first = controls[0]
       const last = controls[controls.length - 1]
       if (!first || !last) { event.preventDefault(); return }
       const active = document.activeElement
-      if (!homeMenu.current.contains(active) || active === homeMenu.current || (event.shiftKey ? active === first : active === last)) {
+      if (!controls.includes(active as HTMLElement) || active === homeMenu.current || (event.shiftKey ? active === first : active === last)) {
         event.preventDefault(); (event.shiftKey ? last : first).focus()
       }
     }
-    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 960px)') : null
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia(MOBILE_NAV_QUERY) : null
     const resized = () => { if (media && !media.matches) setMenuOpen(false) }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
@@ -111,14 +128,17 @@ export default function Home() {
       document.removeEventListener('keydown', escape)
       media?.removeEventListener?.('change', resized)
       document.body.style.overflow = previousOverflow
-      if (trigger?.isConnected) trigger.focus()
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
     }
-  }, [menuOpen])
+  }, [menuOpen, isMobile])
   const [theme, updateTheme] = useState<Theme>(readTheme)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const logoutInFlight = useRef(false)
-  const destination = isAuthenticated ? '/dashboard' : '/register'
+  const returning = isMobile && hasAccountEntryHint()
+  const guestDestination = returning ? '/login' : '/register'
+  const guestLabel = returning ? 'Sign in' : 'Sign up'
+  const destination = isAuthenticated ? '/dashboard' : guestDestination
   const closeMenu = () => setMenuOpen(false)
   const toggleTheme = () => { const next = theme === 'light' ? 'dark' : 'light'; setTheme(next); updateTheme(next) }
   const handleLogout = async () => {
@@ -141,22 +161,37 @@ export default function Home() {
           <a href="#about" className="home-nav-link">Why TaskForge</a>
         </div>
         <div className="home-nav-actions">
-          <ThemeToggle theme={theme} onToggle={toggleTheme} className="home-theme-toggle" />
-          {isInitializing ? <span className="home-auth-loading" aria-live="polite">Loading account…</span> : isAuthenticated ? <><Link to="/dashboard" className="home-login">Dashboard</Link>{user ? <HomeAccount key={`${user.id}:${getSessionVersion()}`} user={user} busy={isLoggingOut} onLogout={handleLogout} /> : <button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button>}</> : <><Link to="/login" className="home-login">Log in</Link><Link to="/register" className="home-nav-cta">Create account <span>→</span></Link></>}
+          {!isMobile && <ThemeToggle theme={theme} onToggle={toggleTheme} className="home-theme-toggle" />}
+          {isInitializing ? <span className="home-auth-loading" aria-live="polite">Loading account…</span> : isAuthenticated ? <><Link to="/dashboard" className={isMobile ? "home-login home-auth-entry" : "home-login"}>Dashboard</Link>{user ? <HomeAccount key={`${user.id}:${getSessionVersion()}`} user={user} busy={isLoggingOut} onLogout={handleLogout} /> : <button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button>}</> : isMobile ? <Link to={guestDestination} onClick={closeMenu} className="home-auth-entry tf-home-guest-entry"><span className="tf-home-guest-pill">{guestLabel}</span></Link> : <><Link to="/login" className="home-login">Log in</Link><Link to="/register" className="home-nav-cta">Create account <span>→</span></Link></>}
         </div>
-        <button ref={menuTrigger} type="button" onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={menuOpen ? "tf-home-mobile-menu" : undefined} className="home-menu-button"><MenuIcon open={false} /></button>
+        {isMobile && <button ref={menuTrigger} type="button" onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={menuOpen ? "tf-home-mobile-menu" : undefined} className="home-menu-button"><MenuIcon open={false} /></button>}
       </nav>
     </header>
-    {menuOpen && <div className="tf-home-drawer-layer">
+    {isMobile && menuOpen && <div className="tf-home-drawer-layer">
       <button type="button" tabIndex={-1} className="tf-home-menu-backdrop" aria-label="Dismiss menu backdrop" onClick={closeMenu} />
-      <div ref={homeMenu} id="tf-home-mobile-menu" className="home-mobile-menu" role="dialog" aria-modal="true" aria-label="Mobile navigation" tabIndex={-1}>
+      <div ref={homeMenu} id="tf-home-mobile-menu" className="home-mobile-menu" role="dialog" aria-label="Mobile navigation" tabIndex={-1}>
         <div className="tf-home-drawer-top">
           <button type="button" className="tf-home-drawer-accessible-close" onClick={closeMenu}>Close menu</button>
         </div>
         <Link to="/" onClick={closeMenu} className="home-nav-link is-current">Home</Link>
         <a href="#features" onClick={closeMenu} className="home-nav-link">Product</a>
         <a href="#about" onClick={closeMenu} className="home-nav-link">Why TaskForge</a>
-        <div className="home-mobile-actions">{isInitializing ? <span className="home-auth-loading">Loading account…</span> : isAuthenticated ? <><Link to="/dashboard" onClick={closeMenu} className="home-nav-cta">Dashboard</Link>{user && <Link to="/settings" onClick={closeMenu} className="home-mobile-account"><Avatar userId={user.id} name={user.name} className="home-account-avatar" /> Account settings</Link>}<button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button></> : <><Link to="/login" onClick={closeMenu} className="home-login">Log in</Link><Link to="/register" onClick={closeMenu} className="home-nav-cta">Create account <span>→</span></Link></>}</div>
+        <nav className="tf-home-mobile-explore" aria-label="Explore product features">
+          <h2>Explore features</h2>
+          <div className="tf-home-mobile-feature-links">
+            <a href="#feature-1" onClick={closeMenu}>AI project planning</a>
+            <a href="#feature-2" onClick={closeMenu}>Project assistant</a>
+            <a href="#feature-3" onClick={closeMenu}>Workflow automation</a>
+            <a href="#feature-4" onClick={closeMenu}>Projects &amp; sprints</a>
+            <a href="#feature-5" onClick={closeMenu}>GitHub integration</a>
+            <a href="#feature-6" onClick={closeMenu}>Team collaboration</a>
+          </div>
+        </nav>
+        <div className="tf-home-mobile-appearance">
+          <span>Appearance</span>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} className="tf-home-menu-theme-toggle" />
+        </div>
+        {!isInitializing && isAuthenticated && <div className="home-mobile-actions"> <><Link to="/dashboard" onClick={closeMenu} className="home-nav-cta">Dashboard</Link>{user && <Link to="/settings" onClick={closeMenu} className="home-mobile-account"><Avatar userId={user.id} name={user.name} className="home-account-avatar" /> Account settings</Link>}<button data-tf-logout="true" type="button" onClick={handleLogout} disabled={isLoggingOut} className="home-logout">{isLoggingOut ? 'Signing out…' : 'Log out'}</button></></div>}
       </div>
     </div>}
     {logoutError && <p className="home-logout-error" role="alert">{logoutError}</p>}
@@ -171,7 +206,7 @@ export default function Home() {
             </p>
             <div className="home-hero-title-row"><HomeHeroHeading /></div>
             <p className="home-hero-description">Plan with AI, automate recurring work, and keep projects, knowledge, and teams in sync</p>
-            <div className="home-hero-actions"><Link to={destination} className="home-primary-cta">{isAuthenticated ? 'Go to dashboard' : 'Start your workspace'} <span>→</span></Link><a href="#features" className="home-secondary-cta">Explore the product <span>↓</span></a></div>
+            <div className="home-hero-actions"><Link to={destination} className="home-primary-cta">{isAuthenticated ? 'Go to dashboard' : returning ? 'Sign in to your workspace' : 'Start your workspace'} <span>→</span></Link><a href="#features" className="home-secondary-cta">Explore the product <span>↓</span></a></div>
             <div className="home-proof"><span><b>✓</b> Clear ownership</span><span><b>✓</b> Built for teams</span><span><b>✓</b> Progress in context</span></div>
           </div>
           <ProductPreview />
@@ -183,7 +218,7 @@ export default function Home() {
         <div className="home-feature-grid">{features.map(([title, description, symbol], index) => <button key={title} type="button" onClick={() => navigate(isAuthenticated ? '/dashboard' : '/login')} id={`feature-${index + 1}`} className="home-feature-card"><span className="home-feature-number">0{index + 1}</span><span className="home-feature-symbol">{symbol}</span><h3>{title}</h3><p>{description}</p><span className="home-feature-arrow">Explore <b>→</b></span></button>)}</div>
       </section>
 
-      <section id="about" className="home-statement" aria-labelledby="statement-title"><div className="home-statement-inner"><p className="home-eyebrow"><span />From strategy to execution</p><h2 id="statement-title">Your work has a rhythm.<br /><em>Give it a place to flow.</em></h2><div><p>Give your team the clarity to plan effectively, the intelligence to automate routine work, and the visibility to deliver with confidence.</p><Link to={destination} className="home-primary-cta">{isAuthenticated ? 'Open dashboard' : 'Create your account'} <span>→</span></Link></div></div></section>
+      <section id="about" className="home-statement" aria-labelledby="statement-title"><div className="home-statement-inner"><p className="home-eyebrow"><span />From strategy to execution</p><h2 id="statement-title">Your work has a rhythm.<br /><em>Give it a place to flow.</em></h2><div><p>Give your team the clarity to plan effectively, the intelligence to automate routine work, and the visibility to deliver with confidence.</p><Link to={destination} className="home-primary-cta">{isAuthenticated ? 'Open dashboard' : returning ? 'Sign in to your workspace' : 'Create your account'} <span>→</span></Link></div></div></section>
     </main>
     <footer className="home-footer">
       <div className="home-footer-top">
@@ -212,7 +247,7 @@ export default function Home() {
             {isInitializing ? null : isAuthenticated ? (
               <Link to="/dashboard">Dashboard</Link>
             ) : (
-              <><Link to="/login">Log in</Link><Link to="/register">Create account</Link></>
+              isMobile ? <Link to={guestDestination}>{guestLabel}</Link> : <><Link to="/login">Log in</Link><Link to="/register">Create account</Link></>
             )}
           </div>
         </nav>

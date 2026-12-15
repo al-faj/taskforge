@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Home from './Home'
 import { THEME_KEY } from '../theme'
+import { ACCOUNT_ENTRY_HINT_KEY } from '../lib/account-entry-hint'
 
 const auth = vi.hoisted(() => ({
   user: null as { id: string; name: string; email: string } | null,
@@ -13,8 +14,18 @@ const auth = vi.hoisted(() => ({
 
 vi.mock('../auth/useAuth', () => ({ useAuth: () => auth }))
 
+function setMobileViewport(matches: boolean) {
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: media === '(max-width: 960px)' && matches,
+    media, onchange: null,
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+  })))
+}
+
 describe('Home navigation', () => {
   beforeEach(() => {
+    setMobileViewport(false)
     localStorage.clear()
     document.documentElement.dataset.theme = 'dark'
     auth.user = null
@@ -22,6 +33,8 @@ describe('Home navigation', () => {
     auth.isInitializing = false
     auth.logout.mockReset()
   })
+
+  afterEach(() => { vi.unstubAllGlobals() })
 
   it('can pause and resume the illustrative workspace animation', () => {
     render(<MemoryRouter><Home /></MemoryRouter>)
@@ -36,7 +49,28 @@ describe('Home navigation', () => {
     })).toBeInTheDocument()
   })
 
+  it('shows only Sign up in the navbar on an unrecognized browser', () => {
+    setMobileViewport(true)
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(nav.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/register')
+    expect(nav.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+    fireEvent.click(nav.getByRole('button', { name: 'Open menu' }))
+    expect(within(screen.getByRole('dialog', { name: 'Mobile navigation' })).queryByRole('link', { name: /Sign up|Sign in/ })).not.toBeInTheDocument()
+  })
+
+  it('shows only Sign in for a remembered browser, including the hero destination', () => {
+    setMobileViewport(true)
+    localStorage.setItem(ACCOUNT_ENTRY_HINT_KEY, '1')
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(nav.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    expect(nav.queryByRole('link', { name: 'Sign up' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getAllByRole('link', { name: /Sign in to your workspace/ }).every(link => link.getAttribute('href') === '/login')).toBe(true)
+  })
+
   it('keeps landing sections and account calls to action available', () => {
+    setMobileViewport(true)
     render(<MemoryRouter><Home /></MemoryRouter>)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ship projects faster with AI that keeps your team in sync')
     expect(screen.getByRole('link', { name: /Start your workspace/ })).toHaveAttribute('href', '/register')
@@ -45,7 +79,8 @@ describe('Home navigation', () => {
     expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('uses a full-viewport drawer with no visible close icon and accessible dismissal', () => {
+  it('uses a separate navigation panel with no visible close icon and accessible dismissal', () => {
+    setMobileViewport(true)
     render(<MemoryRouter><Home /></MemoryRouter>)
     const trigger = screen.getByRole('button', { name: 'Open menu' })
     const originalOverflow = document.body.style.overflow
@@ -72,6 +107,7 @@ describe('Home navigation', () => {
   })
 
   it('dismisses mobile navigation on outside tap and Escape', () => {
+    setMobileViewport(true)
     render(<MemoryRouter><Home /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     fireEvent.pointerDown(screen.getByRole('main'))
@@ -91,6 +127,54 @@ describe('Home navigation', () => {
     expect(header.className).not.toMatch(/backdrop|shadow/)
     expect(container.querySelector('.home-hero')).toBeInTheDocument()
     expect(container.querySelector('.home-hero-grid')).toBeInTheDocument()
+  })
+
+  it('restores the original desktop login, registration and theme controls even on a remembered browser', () => {
+    localStorage.setItem(ACCOUNT_ENTRY_HINT_KEY, '1')
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(nav.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(nav.getByRole('link', { name: /Create account/ })).toHaveAttribute('href', '/register')
+    expect(nav.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument()
+    expect(nav.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
+  })
+
+  it('places the mobile theme switch inside the menu and persists changes without closing it', () => {
+    setMobileViewport(true)
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(nav.queryByRole('button', { name: /Switch to .* theme/ })).not.toBeInTheDocument()
+    fireEvent.click(nav.getByRole('button', { name: 'Open menu' }))
+    const panel = within(screen.getByRole('dialog', { name: 'Mobile navigation' }))
+    expect(panel.getByText('Appearance')).toBeInTheDocument()
+    fireEvent.click(panel.getByRole('button', { name: 'Switch to light theme' }))
+    expect(localStorage.getItem(THEME_KEY)).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    fireEvent.click(panel.getByRole('button', { name: 'Switch to dark theme' }))
+    expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+    expect(panel.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
+  })
+
+  it('offers six mobile feature shortcuts to real landing sections and closes on selection', () => {
+    setMobileViewport(true)
+    const { container } = render(<MemoryRouter><Home /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = within(screen.getByRole('dialog', { name: 'Mobile navigation' }))
+    const features = within(menu.getByRole('navigation', { name: 'Explore product features' }))
+    const links = features.getAllByRole('link')
+    expect(links).toHaveLength(6)
+    links.forEach((link, index) => {
+      expect(link).toHaveAttribute('href', `#feature-${index + 1}`)
+      expect(container.querySelector(`#feature-${index + 1}`)).toBeInTheDocument()
+    })
+    fireEvent.click(features.getByRole('link', { name: 'Team collaboration' }))
+    expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+  })
+
+  it('does not add the mobile feature shortcut menu to desktop navigation', () => {
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    expect(screen.queryByRole('navigation', { name: 'Explore product features' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
   })
 
   it('persists theme changes from the icon-only navbar control', () => {

@@ -9,6 +9,7 @@ import { gql } from '@apollo/client'
 import { useMutation } from '@apollo/client/react'
 import { apolloClient } from '../lib/apollo'
 import { AuthContext } from './authContext'
+import { rememberAccountEntry } from '../lib/account-entry-hint'
 import {
   clearTokens,
   getRefreshToken,
@@ -165,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restoreSession()
       .then((result) => {
         if (active && version === getSessionVersion()) {
+          if (result.user) rememberAccountEntry()
           setUser(result.user)
           setSessionRecoveryRequired(
             result.unavailable && Boolean(getRefreshToken()),
@@ -212,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Login failed. Please try again.')
       }
 
+      rememberAccountEntry()
       setTokens(data.login.accessToken, data.login.refreshToken)
       setUser(data.login.user)
       setSessionExpired(false)
@@ -239,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!data?.register) {
         throw new Error('Registration failed. Please try again.')
       }
+      rememberAccountEntry()
     },
     [runRegister],
   )
@@ -265,6 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!data?.registerWithInvitation) {
         throw new Error('Invitation registration failed. Please try again.')
       }
+      rememberAccountEntry()
     },
     [runRegisterWithInvitation],
   )
