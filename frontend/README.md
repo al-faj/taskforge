@@ -139,7 +139,7 @@ and consistent navigation across authenticated application screens.
 
 ### Light Theme
 
-![TaskForge light dashboard](../docs/screenshots/dashboard-light.webp)
+![TaskForge workspace dashboard](../docs/screenshots/dashboard-dark.webp)
 
 ### Mobile Workspace
 
