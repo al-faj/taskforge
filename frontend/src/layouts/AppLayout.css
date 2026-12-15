@@ -1080,8 +1080,15 @@ button[aria-label*="search" i] svg {
   :root[data-theme] .app-workspace { --tf-workspace-gutter-top: 16px; --tf-header-height: 56px; }
   :root[data-theme] .app-header .app-page-title { flex: 1 1 0; }
   :root[data-theme] .app-header .app-page-title strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :root[data-theme] .app-header .app-header-actions .app-icon-button { width: 40px; height: 44px; }
-  :root[data-theme] .app-shell .app-profile-trigger.tf-navbar-profile-link { min-height: 44px; }
+  .app-header-actions .app-theme-toggle { display: none; }
+  .app-header-actions .app-profile-area { margin-left: 0; }
+  :root[data-theme] .app-header .app-header-actions .app-icon-button { width: 44px; height: 44px; }
+  .app-header-actions > .app-icon-button:not(:hover, :active) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  :root[data-theme] .app-shell .app-profile-trigger.tf-navbar-profile-link { min-height: 44px !important; }
 }
 @media (max-width: 900px) {
   :root[data-theme] .app-menu-button {
