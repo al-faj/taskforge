@@ -404,7 +404,8 @@
 }
 
 .app-header-actions .app-icon-button svg {
-  color: var(--icon-violet);
+  --app-header-icon-color: var(--icon-violet);
+  color: var(--app-header-icon-color);
 }
 
 .app-header-actions
@@ -412,12 +413,12 @@
   a[href="/inbox"],
   button[aria-label*="notification" i]
 ) svg {
-  color: var(--icon-amber);
+  --app-header-icon-color: var(--icon-amber);
 }
 
 .app-header-actions
 button[aria-label*="search" i] svg {
-  color: var(--icon-blue);
+  --app-header-icon-color: var(--icon-blue);
 }
 
 .app-header-actions .theme-toggle svg {
@@ -1083,10 +1084,29 @@ button[aria-label*="search" i] svg {
   .app-header-actions .app-theme-toggle { display: none; }
   .app-header-actions .app-profile-area { margin-left: 0; }
   :root[data-theme] .app-header .app-header-actions .app-icon-button { width: 44px; height: 44px; }
-  .app-header-actions > .app-icon-button:not(:hover, :active) {
+  .app-header .app-header-actions > .app-icon-button {
     background: transparent;
     border: 0;
     box-shadow: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: none;
+  }
+  .app-header-actions > .app-icon-button > svg {
+    color: color-mix(in srgb, var(--app-header-icon-color), var(--app-text) var(--app-header-icon-feedback, 0%));
+    transition: color 150ms ease;
+  }
+  .app-header-actions > .app-icon-button:not(:disabled):is(
+    :active, [data-touch-pressed], [aria-pressed='true'], [aria-selected='true'], [aria-expanded='true'], [aria-current='page']
+  ) {
+    --app-header-icon-feedback: 28%;
+  }
+  @media (hover: hover) {
+    .app-header-actions > .app-icon-button:hover:not(:disabled) {
+      --app-header-icon-feedback: 28%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-header-actions > .app-icon-button > svg { transition: none; }
   }
   :root[data-theme] .app-shell .app-profile-trigger.tf-navbar-profile-link { min-height: 44px !important; }
 }
