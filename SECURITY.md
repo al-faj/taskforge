@@ -81,3 +81,27 @@ credential-exposure issue.
 
 See [secure deployment](docs/deployment.md) and
 [testing](docs/testing.md) for operational procedures.
+
+
+## External AI processing
+
+Forge AI implements additional privacy and security controls:
+
+- Administrator-managed project consent.
+- Explicit privacy acknowledgment.
+- Organization and project authorization.
+- Bounded external context construction.
+- Tenant-scoped vector retrieval.
+- Transactional usage quota reservations.
+- Embedding and structured answer validation.
+- Permission, consent and evidence revalidation.
+- Transactional embedding deletion on consent revocation.
+
+AI provider credentials remain in backend secret configuration.
+
+Consent revocation cannot retract information already sent
+to an external provider.
+
+Citation validation does not guarantee factual accuracy.
+
+See [Forge AI architecture](docs/forge-ai.md).

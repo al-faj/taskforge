@@ -156,3 +156,54 @@ carried in its JSON payload.
 
 Migration-level constraints and application-level authorization
 must be reviewed alongside the Prisma schema.
+
+
+## Managed database infrastructure
+
+The deployed environment uses Neon Serverless PostgreSQL
+18.7 with pgvector 0.8.7.
+
+PostgreSQL remains the authoritative application data store.
+Prisma manages schema migrations and relational data access.
+
+The verified production release recorded 49 successful
+database migrations.
+
+## Extended domain models
+
+| Domain | Models |
+| --- | --- |
+| Sprint planning | Sprint, SprintTask |
+| Project communication | ProjectGeneralMessage, ProjectAnnouncement |
+| Discussion moderation | TaskCommentReport, TaskCommentModerationEvent |
+| Attachments | DiscussionAttachment |
+| Account security | PasswordResetToken, EmailVerificationToken |
+| Profile data | UserAvatar |
+| AI retrieval | AiAssistantTaskEmbedding |
+| AI consent | AiAssistantProjectPolicy |
+| AI quotas | AiAssistantProviderQuota |
+| AI planning | AiPlanningDraft, AiPlanningDraftVersion, AiPlanningJob, AiUsageBucket, AiProviderDispatch |
+| Workflow automation | WorkflowRule, WorkflowExecution |
+| GitHub integration | GitHubConnectionAttempt, GitHubInstallation, GitHubRepository, GitHubProjectRepository, GitHubWebhookDelivery, GitHubContribution, GitHubTaskContribution |
+
+Model availability does not imply that every corresponding
+integration is enabled in the deployed environment.
+
+## Vector storage and AI integrity
+
+Task embeddings use 768-dimensional vectors stored through
+pgvector. Vector inputs are validated for dimensions, finite
+values and nonzero magnitude before L2 normalization.
+
+Project AI consent is stored with a revision identifier.
+Disabling consent deletes the corresponding task embeddings
+within the policy update transaction.
+
+AI usage accounting uses conditional PostgreSQL upserts to
+enforce application-defined quota limits under concurrency.
+
+Vector similarity does not replace tenant authorization.
+Project access and consent must be validated independently.
+
+Retrieved evidence is checked against current task data
+before and after external answer generation.

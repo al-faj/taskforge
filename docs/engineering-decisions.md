@@ -117,3 +117,58 @@ processing, and failure recovery without production access.
 
 Trade-off: An empty staging database cannot establish
 migration compatibility with existing production data.
+
+
+## 12. Managed cloud infrastructure
+
+Decision: Deploy using Render, Neon PostgreSQL,
+Upstash Redis and Brevo.
+
+Rationale: Reduce infrastructure management overhead
+while preserving clear application boundaries.
+
+Trade-off: Free-tier quotas, cold starts and service
+sleep limit predictable availability.
+
+## 13. PostgreSQL with pgvector
+
+Decision: Store task embeddings alongside relational data.
+
+Rationale: Reuse PostgreSQL infrastructure and maintain
+proximity between task evidence and tenant boundaries.
+
+Trade-off: Vector storage and retrieval increase database
+workload and require embedding freshness management.
+
+## 14. Direct context and RAG
+
+Decision: Maintain separate direct project-context
+and vector-retrieval processing paths.
+
+Rationale: Structured project analysis and semantic
+task retrieval solve different information needs.
+
+Trade-off: Both paths require separate validation
+and operational verification.
+
+## 15. Consent-first AI processing
+
+Decision: Require project consent, user acknowledgment,
+authorization and application-level quota reservations.
+
+Rationale: Limit unauthorized external data processing
+and uncontrolled provider usage.
+
+Trade-off: Additional checks increase processing overhead.
+Revocation cannot undo previously transmitted data.
+
+## 16. Evidence revalidation
+
+Decision: Revalidate retrieved evidence, permissions,
+consent and metrics around external AI generation.
+
+Rationale: Project data and access permissions may
+change while provider requests are running.
+
+Trade-off: Additional database reads increase workload.
+Concurrent changes may require the user to retry.

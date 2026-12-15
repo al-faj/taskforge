@@ -11,7 +11,8 @@ flowchart LR
   DB -->|pending outbox events| Dispatcher[Outbox dispatcher]
   Dispatcher -->|publish task jobs| Queue
   Queue --> Worker[NestJS worker]
-  Worker -->|reminder state and heartbeat| DB
+  Worker -->|reminder state| DB
+  Worker -->|heartbeat| Queue
   Worker -->|SMTP or HTTPS API| Email[Mailpit locally / email provider]
 ```
 
@@ -44,3 +45,47 @@ For an unfinished task, the API averages each nonempty component: checklist comp
 ## Local verification
 
 See the root [README](../README.md) for setup and tests, and [isolated staging instructions](../staging/README.md) for local Docker validation. Staging checks the live GraphQL schema against frontend documents, exercises cross-organization and cross-project denial, and tests invitation, task, analytics, and notification flows.
+
+
+## Production cloud architecture
+
+TaskForge uses managed cloud infrastructure for its
+deployed portfolio environment.
+
+| Component | Infrastructure |
+| --- | --- |
+| Frontend | Render Static Site |
+| GraphQL API | Render Web Service |
+| Background worker | Combined process supervisor |
+| Relational database | Neon Serverless PostgreSQL 18.7 |
+| Vector storage | pgvector 0.8.7 |
+| Queue transport | Upstash Redis with TLS |
+| Transactional email | Brevo HTTPS API |
+| AI inference | Google Gemini |
+
+The API and worker run as separate processes under a
+combined supervisor on Render. The self-hosted Docker
+profile instead uses separate container services.
+
+PostgreSQL is the authoritative data store. Redis provides
+queue transport and operational coordination.
+
+Render free-tier cold starts and service sleep can delay
+requests and background processing.
+
+See [cloud deployment](render-free.md).
+
+## AI processing architecture
+
+Forge AI implements two distinct processing paths:
+
+- Direct project-context analysis using task metrics,
+  project records, discussions and announcements.
+- Retrieval-augmented generation using task embeddings,
+  pgvector retrieval and Google Gemini generation.
+
+Both paths enforce project access, privacy consent,
+usage accounting and evidence validation.
+
+Direct project analysis has been verified in production.
+Live vector retrieval requires separate verification.
