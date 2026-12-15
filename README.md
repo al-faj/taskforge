@@ -178,6 +178,8 @@ Personal information has been redacted for privacy.
 
 ## Engineering documentation
 
+- [Forge AI — Technical Architecture](docs/forge-ai.md)
+
 [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Security policy](SECURITY.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Deployment](docs/deployment.md) · [Engineering decisions](docs/engineering-decisions.md) · [Changelog](CHANGELOG.md)
 
 ## Author
