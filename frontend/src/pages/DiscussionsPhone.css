@@ -147,6 +147,43 @@
     padding: 4px 6px !important;
   }
 
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-editor-footer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    min-width: 0;
+    padding: 2px 4px !important;
+  }
+
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-format-tools {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-format-tools button {
+    flex: 0 0 auto;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-submit-controls {
+    flex: 0 0 44px;
+    margin-left: auto;
+  }
+
+  html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-submit {
+    width: 44px;
+    min-width: 44px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .tf-discussions-page .tf-thread-submit-label { display: none; }
+
   html body .tf-discussions-page .tf-general :is(.tf-general-composer, .tf-general-thread-compose) textarea,
   html body .tf-discussions-page .tf-thread-dialog[data-tf-discussion-embedded='true'] .tf-thread-editor textarea:not(.tf-thread-editor-hidden),
   .tf-discussions-page .tf-forge-panel .tf-forge-ai-question {

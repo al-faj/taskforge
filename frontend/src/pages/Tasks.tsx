@@ -1458,9 +1458,9 @@ export function TaskCommentsPanel({
               </div>
               <div className="tf-thread-submit-controls">
                 <span className="tf-thread-tip">Enter to send · Shift+Enter for new line</span>
-                <button type="submit" className="tf-thread-submit" disabled={(!content.trim() && !attachments.files.length) || attachments.busy || sendingAttachments || createState.loading}>
+                <button type="submit" className="tf-thread-submit" aria-label={createState.loading ? 'Posting comment' : 'Post comment'} disabled={(!content.trim() && !attachments.files.length) || attachments.busy || sendingAttachments || createState.loading}>
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
-                  {createState.loading ? 'Posting…' : 'Post comment'}
+                  <span className="tf-thread-submit-label">{createState.loading ? 'Posting…' : 'Post comment'}</span>
                 </button>
               </div>
             </div>
