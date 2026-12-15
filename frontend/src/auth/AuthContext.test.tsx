@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AuthProvider } from './AuthContext'
 import { useAuth } from './useAuth'
+import { ACCOUNT_ENTRY_HINT_KEY } from '../lib/account-entry-hint'
 import { clearTokens, getRefreshToken, setTokens } from '../lib/auth-tokens'
 import {
   readAttempt,
@@ -42,6 +43,7 @@ const payload = (refreshToken: string) => ({
 let respond: ((value: unknown) => void) | undefined
 
 beforeEach(() => {
+  localStorage.removeItem(ACCOUNT_ENTRY_HINT_KEY)
   sessionStorage.clear()
   clearTokens()
   setTokens('old-access', 'old-refresh')
@@ -107,6 +109,7 @@ describe('logout during refresh rotation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
     await waitFor(() => expect(getRefreshToken()).toBe('other-refresh'))
+    expect(localStorage.getItem(ACCOUNT_ENTRY_HINT_KEY)).toBe('1')
     const clearsBeforeOldResponse = mocks.clearStore.mock.calls.length
     respond?.(payload('rotated-refresh'))
     await waitFor(() => expect(mocks.logout).toHaveBeenCalledWith('rotated-refresh'))

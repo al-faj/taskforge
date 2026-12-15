@@ -1,3 +1,4 @@
+import { verifyQaEmail } from './verify-qa-email.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 const api = 'http://127.0.0.1:3300/graphql';
@@ -94,6 +95,12 @@ async function register(accountValue, organizationName) {
 }
 
 async function login(accountValue) {
+  await verifyQaEmail(
+    accountValue.email,
+    accountValue.password,
+    (query, variables) => request('email verification', query, variables)
+  );
+
   const data = await request(
     `${accountValue.name} login`,
     'mutation($input:LoginInput!){login(input:$input){accessToken user{id email}}}',
