@@ -578,11 +578,7 @@ button:is(
     background: transparent !important;
     box-shadow: none !important;
 
-    transform: scale(1.12);
 
-    filter: drop-shadow(
-      0 0 5px rgba(244, 63, 94, .35)
-    );
   }
 }
 
@@ -729,33 +725,7 @@ button:is(
 
     color: var(--tf-close-hover) !important;
 
-    filter: drop-shadow(
-      0 0 4px var(--tf-close-glow)
-    );
 
-    text-shadow:
-      0 0 7px var(--tf-close-glow);
-  }
-}
-
-/* Smooth enlargement only when motion is allowed */
-
-@media (hover: hover)
-and (pointer: fine)
-and (prefers-reduced-motion: no-preference) {
-
-  :root[data-theme] body button:is(
-    [data-tf-close-icon="true"],
-    .global-search-close
-  ):not(:disabled):hover {
-    scale: 1.2 !important;
-  }
-
-  :root[data-theme] body button:is(
-    [data-tf-close-icon="true"],
-    .global-search-close
-  ):not(:disabled):active {
-    scale: .95 !important;
   }
 }
 
@@ -873,27 +843,6 @@ and (prefers-reduced-motion: no-preference) {
   animation: none !important;
 }
 
-/* Smooth hover color */
-
-@media (hover: hover) and (pointer: fine) {
-
-  :root[data-theme] :is(
-    .auth-page button[type="submit"],
-  .home-login,
-  .home-nav-cta,
-  .home-primary-cta,
-  .home-secondary-cta,
-  .app-shell :is(button, a):is(
-    .tf-projects-create,
-    [data-tf-plan="primary"],
-    [class~="bg-teal-500"],
-    [class~="bg-gradient-to-b"][class~="from-white"]
-  )
-  ):not(:disabled):not([aria-disabled="true"]):hover {
-    filter: brightness(1.06) !important;
-  }
-}
-
 /* Deeper color while pressing */
 
 :root[data-theme] :is(
@@ -909,7 +858,6 @@ and (prefers-reduced-motion: no-preference) {
     [class~="bg-gradient-to-b"][class~="from-white"]
   )
 ):not(:disabled):not([aria-disabled="true"]):active {
-  filter: brightness(.88) !important;
   transform: none !important;
 }
 
@@ -1557,3 +1505,83 @@ or (-webkit-background-clip: text) {
   }
 }
 /* TF_SUBTLE_SELECTION_V1 END */
+
+/* TaskForge calm interaction standard: color feedback, not movement. */
+:root[data-theme="dark"] {
+  --tf-primary-rest: #8b7cf0;
+  --tf-primary-hover: #9b8df5;
+  --tf-primary-pressed: #8071dd;
+  --tf-primary-ink: #15131e;
+  --tf-close-hover-surface: #302229;
+}
+:root[data-theme="light"] {
+  --tf-primary-rest: #594bc0;
+  --tf-primary-hover: #4e42ad;
+  --tf-primary-pressed: #443995;
+  --tf-primary-ink: #ffffff;
+  --tf-close-hover-surface: #fce9ee;
+}
+
+:root[data-theme] body :is(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary) {
+  transition-property: background-color, border-color, color !important;
+  transition-duration: 160ms !important;
+  transition-timing-function: ease !important;
+}
+:root[data-theme] body :is(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary):not(:disabled):not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+:root[data-theme] body :is(button, a[href], [role="button"], [role="tab"], [role="menuitem"]):is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+/* Existing primary actions only; keep destructive/selected controls distinct. */
+:root[data-theme] body :is(
+  .auth-page button[type="submit"],
+  .home-primary-cta, .home-nav-cta,
+  .app-shell :is(button, a):is(.tf-projects-create, [data-tf-plan="primary"], [class~="bg-teal-500"], [class~="bg-gradient-to-b"][class~="from-white"]),
+  .settings-page .settings-primary,
+  button[data-tf-planner-primary="true"],
+  button[data-tf-assistant-primary="true"],
+  button[data-tf-workflow-action="primary"]
+):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--tf-primary-rest) !important;
+  color: var(--tf-primary-ink) !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme] body :is(
+    .auth-page button[type="submit"],
+    .home-primary-cta, .home-nav-cta,
+    .app-shell :is(button, a):is(.tf-projects-create, [data-tf-plan="primary"], [class~="bg-teal-500"], [class~="bg-gradient-to-b"][class~="from-white"]),
+    .settings-page .settings-primary,
+    button[data-tf-planner-primary="true"],
+    button[data-tf-assistant-primary="true"],
+    button[data-tf-workflow-action="primary"]
+  ):not(:disabled):not([aria-disabled="true"]):hover {
+    background: var(--tf-primary-hover) !important;
+    color: var(--tf-primary-ink) !important;
+  }
+  :root[data-theme] body button:is([data-tf-close-icon="true"], [data-tf-close="true"], .global-search-close):not(:disabled):not([aria-disabled="true"]):hover {
+    background: var(--tf-close-hover-surface) !important;
+    color: var(--app-danger) !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+}
+:root[data-theme] body :is(
+  .auth-page button[type="submit"], .home-primary-cta, .home-nav-cta,
+  .app-shell :is(button, a):is(.tf-projects-create, [data-tf-plan="primary"], [class~="bg-teal-500"], [class~="bg-gradient-to-b"][class~="from-white"]),
+  .settings-page .settings-primary,
+  button[data-tf-planner-primary="true"],
+  button[data-tf-assistant-primary="true"],
+  button[data-tf-workflow-action="primary"]
+):not(:disabled):not([aria-disabled="true"]):active {
+  background: var(--tf-primary-pressed) !important;
+  color: var(--tf-primary-ink) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] body :is(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary) {
+    transition: none !important;
+  }
+}

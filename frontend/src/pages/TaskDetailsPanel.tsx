@@ -2,6 +2,8 @@ import GitHubTaskReference from '../features/github/GitHubTaskReference'
 import { useApolloClient, useQuery } from '@apollo/client/react'
 import type { DocumentNode } from 'graphql'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import './TasksPremium.css'
 import {
   ADD_CHECKLIST_ITEM, ASSIGN_SUBTASK, CHANGE_SUBTASK_STATUS, CREATE_SUBTASK,
   ADD_TASK_DEPENDENCY, DEPENDENCY_CANDIDATES, REMOVE_TASK_DEPENDENCY, TASK_DEPENDENCIES,
@@ -140,6 +142,44 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
   onClose: () => void; onTaskChanged: () => void
 }) {
   const client = useApolloClient()
+  const dialogRef = useRef<HTMLElement>(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose }, [onClose])
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const previous = document.activeElement
+    dialog.focus({ preventScroll: true })
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
+      // Do not intercept a different nested/topmost dialog.
+      const active = document.activeElement
+      const activeDialog = active?.closest('[role="dialog"], [role="alertdialog"]')
+      if (activeDialog && activeDialog !== dialog) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeRef.current()
+      } else if (event.key === 'Tab') {
+        const elements = Array.from(dialog.querySelectorAll<HTMLElement>(
+          'button, a[href], input, select, textarea, summary, [tabindex], [contenteditable="true"]',
+        )).filter((element) => element.tabIndex >= 0 && !element.matches(':disabled, [aria-disabled="true"], [type="hidden"]') && !element.closest('[hidden], [inert]') && element.getClientRects().length > 0)
+        const first = elements[0]
+        const last = elements[elements.length - 1]
+        if (!first || !last) {
+          event.preventDefault()
+          dialog.focus()
+        } else if (!elements.includes(active as HTMLElement) || (event.shiftKey ? active === first : active === last)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [task.id])
   const canManage = role === 'ADMIN' || role === 'MANAGER'
   const canComplete = canManage || (role === 'EMPLOYEE' && task.assigneeId === userId)
   const [busy, setBusy] = useState('')
@@ -231,9 +271,9 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
     finally { setBusy('') }
   }
 
-  return (
-    <div data-tf-modal-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
-      <section data-tf-modal="details" role="dialog" aria-modal="true" aria-label={`Details for ${task.title}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-8">
+  return createPortal(
+    <div data-tf-details-overlay="true" data-tf-modal-overlay="true" className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation">
+      <section ref={dialogRef} tabIndex={-1} data-tf-modal="details" role="dialog" aria-modal="true" aria-label={`Details for ${task.title}`} className="my-6 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#101012] p-5 shadow-2xl sm:p-8">
         <header className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
           <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-400">Task details</p><h2 className="mt-2 break-words text-xl text-white">{task.title}</h2></div>
           <button data-tf-close="true" type="button" onClick={onClose} aria-label="Close" title="Close" className={buttonClass}>
@@ -243,6 +283,7 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
             <span className="sr-only">Close</span>
           </button>
         </header>
+        <div className="tf-task-details-body">
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-teal-500/20 bg-teal-500/10 p-3 text-sm text-teal-200">{notice}</p>}
         <div className="mt-6 space-y-5">
@@ -329,7 +370,9 @@ export function TaskDetailsPanel({ task, organizationId, role, userId, eligibleA
           )}
           <ActivityTimeline key={task.id} organizationId={organizationId} taskId={task.id} refreshKey={activityRefresh} avatarDirectory={avatarDirectory} />
         </div>
+        </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -429,15 +429,6 @@
       var(--task-line)
     );
 
-    box-shadow: 0 8px 24px -18px rgba(75, 145, 225, .3);
-  }
-}
-
-@media (hover: hover)
-and (pointer: fine)
-and (prefers-reduced-motion: no-preference) {
-  [data-tf-task-ui~="stats"] > *:hover {
-    transform: translateY(-2px) scale(1.008);
   }
 }
 
@@ -892,7 +883,6 @@ and (prefers-reduced-motion: no-preference) {
   }
 
   [data-tf-task-ui~="page"] .kanban-card:hover {
-    transform: translateY(-1px);
 
     border-color: color-mix(
       in srgb,
@@ -900,8 +890,6 @@ and (prefers-reduced-motion: no-preference) {
       var(--task-line)
     );
 
-    box-shadow:
-      0 10px 24px -20px rgba(70, 140, 220, .35);
   }
 }
 
@@ -1542,11 +1530,6 @@ button[class~="bg-teal-500"] {
 @media (hover: hover) and (pointer: fine) {
 
   [data-tf-modal]
-  button:not(:disabled):hover {
-    filter: brightness(1.06);
-  }
-
-  [data-tf-modal]
   :is(input, textarea, select):not(:focus):hover {
     border-color: color-mix(
       in srgb,
@@ -1906,11 +1889,6 @@ button[data-tf-close="true"] {
     color: var(--tf-detail-close-text) !important;
   }
 
-  [data-tf-modal="details"]
-  button[data-tf-close="true"]:hover svg {
-    transform: scale(1.12);
-    filter: drop-shadow(0 0 4px currentColor);
-  }
 }
 
 :root[data-theme]
@@ -2656,3 +2634,98 @@ button[data-tf-close="true"]:not(:disabled):active {
 :root[data-theme] .app-shell [data-tf-task-ui~='page'] .kanban-card:not(.is-dragging):hover { border-color: var(--tf-ui-border-hover); }
 :root[data-theme] .app-shell [data-tf-task-ui~='create'] { background: var(--app-accent); color: var(--app-on-accent); box-shadow: none; }
 :root[data-theme] .app-shell [data-tf-task-ui~='create']:not(:disabled):hover { background: var(--app-accent-hover); }
+
+/* Task Details is a viewport portal, not a child of the scrolling workspace. */
+:root[data-theme] body > [data-tf-details-overlay="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2000 !important;
+  display: grid !important;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 16px !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+  background: rgba(8, 8, 12, .62) !important;
+  backdrop-filter: blur(5px);
+}
+body:has(> [data-tf-details-overlay="true"]) { overflow: hidden; }
+:root[data-theme] body > [data-tf-details-overlay="true"] > [data-tf-modal="details"][role="dialog"] {
+  --modal-surface: var(--app-surface);
+  --modal-inner: var(--app-bg);
+  --modal-line: var(--app-border);
+  --tf-detail-card: var(--app-bg);
+  --tf-detail-line: var(--app-border);
+  display: flex !important;
+  flex-direction: column;
+  width: min(780px, 100%);
+  max-width: 100% !important;
+  max-height: min(90vh, calc(100vh - 32px)) !important;
+  max-height: min(90dvh, calc(100dvh - 32px)) !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: var(--modal-surface) !important;
+  color: var(--app-text);
+  border: 1px solid var(--modal-line);
+  border-radius: 13px;
+}
+:root[data-theme] body > [data-tf-details-overlay="true"] > [data-tf-modal="details"] > header {
+  position: relative;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 16px 22px !important;
+  background: var(--modal-surface) !important;
+  border-bottom: 1px solid var(--modal-line) !important;
+}
+.tf-task-details-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 16px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border) transparent;
+}
+.tf-task-details-body > .space-y-5 { margin-top: 0; }
+:root[data-theme] body [data-tf-modal="details"] [data-tf-detail-section] {
+  padding: 14px;
+  margin-block: 12px;
+}
+:root[data-theme] body [data-tf-modal="details"] :is(.text-white, .text-zinc-100, .text-zinc-200, .text-zinc-300) {
+  color: var(--app-text);
+}
+:root[data-theme] body [data-tf-modal="details"] :is(.text-zinc-400, .text-zinc-500, .text-zinc-600) {
+  color: var(--app-muted);
+}
+:root[data-theme] body [data-tf-modal="details"] :is(.text-rose-300, .text-rose-400) { color: var(--app-danger); }
+:root[data-theme] body [data-tf-modal="details"] :is(.text-teal-200, .text-teal-400) { color: var(--app-accent-text); }
+:root[data-theme] body [data-tf-modal="details"] select option { background: var(--app-surface); color: var(--app-text); }
+:root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-detail-primary="true"]:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--tf-primary-rest) !important;
+  color: var(--tf-primary-ink) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-detail-primary="true"]:not(:disabled):not([aria-disabled="true"]):hover {
+    background: var(--tf-primary-hover) !important;
+    color: var(--tf-primary-ink) !important;
+  }
+  :root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-close="true"]:not(:disabled):hover {
+    background: var(--tf-close-hover-surface) !important;
+    color: var(--app-danger) !important;
+  }
+}
+:root[data-theme] body [data-tf-modal="details"][role="dialog"][aria-modal="true"] button[data-tf-detail-primary="true"]:not(:disabled):not([aria-disabled="true"]):active {
+  background: var(--tf-primary-pressed) !important;
+  color: var(--tf-primary-ink) !important;
+}
+@media (max-width: 640px) {
+  :root[data-theme] body > [data-tf-details-overlay="true"] { padding: 12px !important; }
+  :root[data-theme] body > [data-tf-details-overlay="true"] > [data-tf-modal="details"][role="dialog"] {
+    max-height: calc(100vh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+  :root[data-theme] body > [data-tf-details-overlay="true"] > [data-tf-modal="details"] > header { padding: 12px 14px !important; }
+  .tf-task-details-body { padding: 12px 14px 16px; }
+}

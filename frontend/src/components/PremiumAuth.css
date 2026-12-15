@@ -533,8 +533,6 @@
 .auth-page button[type="submit"]:hover:not(:disabled) {
   background: var(--app-accent-hover);
 
-  box-shadow:
-    0 6px 22px -12px var(--app-accent);
 }
 
 .auth-page form a {

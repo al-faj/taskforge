@@ -172,7 +172,6 @@
 .tf-inbox-dual .tf-discussion-alert-item:focus-visible:not(:disabled) {
   background: rgba(141, 109, 226, .095);
   border-color: rgba(177, 155, 241, .28);
-  transform: translateY(-1px);
 }
 .tf-inbox-dual .tf-discussion-alert-icon {
   width: 38px;

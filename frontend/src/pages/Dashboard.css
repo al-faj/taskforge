@@ -818,7 +818,6 @@
   .dashboard-page
   .dashboard-project-card:hover
   .dashboard-project-surface {
-    transform: translateY(-2px);
 
     background: color-mix(
       in srgb,
@@ -832,8 +831,6 @@
       var(--app-border)
     );
 
-    box-shadow:
-      0 12px 30px -24px rgba(70, 151, 225, .25);
   }
 }
 
@@ -1091,7 +1088,6 @@
       var(--app-border)
     );
 
-    transform: translateY(-2px);
 
     background: color-mix(
       in srgb,
@@ -1282,10 +1278,6 @@
 @media (hover: hover)
 and (pointer: fine)
 and (prefers-reduced-motion: no-preference) {
-
-  .dashboard-page .dashboard-metric:hover {
-    transform: translateY(-2px) scale(1.012);
-  }
 
   .dashboard-page .dashboard-metric:hover
   .dashboard-metric-surface {
@@ -1529,7 +1521,6 @@ and (prefers-reduced-motion: no-preference) {
   }
   :root[data-theme='light'] .dashboard-page .dashboard-metric:hover .dashboard-metric-surface {
     border-color: #c8d2e2;
-    box-shadow: 0 6px 18px -12px rgba(35, 51, 79, .26);
   }
 }
 
