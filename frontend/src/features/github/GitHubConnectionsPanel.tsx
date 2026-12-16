@@ -3,6 +3,7 @@ import { useApolloClient, useQuery } from '@apollo/client/react'
 import { getSessionVersion } from '../../lib/auth-tokens'
 import {
   BEGIN_GITHUB_CONNECTION,
+  PREPARE_GITHUB_AUTHORIZATION,
   BEGIN_GITHUB_RECONNECT,
   DISCONNECT_GITHUB_CONNECTION,
   GITHUB_CONNECTIONS,
@@ -91,6 +92,86 @@ export default function GitHubConnectionsPanel({
         organizationId,
         state: url.searchParams.get('state')!,
         expiresAt: Date.parse(start.expiresAt),
+      })
+
+      window.location.assign(url.toString())
+    })
+  }
+
+  function connectExisting() {
+    const installationId = window.prompt(
+      'Enter your existing GitHub App installation ID.',
+    )?.trim()
+
+    if (!installationId) return
+
+    if (!/^[1-9]\\d{0,19}$/.test(installationId)) {
+      setFailed(true)
+      return
+    }
+
+    void run(async (valid) => {
+      const result = await client.mutate<{
+        beginGitHubConnection: {
+          installationUrl: string
+          expiresAt: string
+        }
+      }>({
+        mutation: BEGIN_GITHUB_CONNECTION,
+        variables: { organizationId },
+        fetchPolicy: 'no-cache',
+      })
+
+      const start = result.data?.beginGitHubConnection
+      if (!start || !valid()) return
+
+      const installUrl = validateGitHubUrl(
+        start.installationUrl,
+        'install',
+      )
+      const state = installUrl.searchParams.get('state')!
+
+      const prepared = await client.mutate<{
+        prepareGitHubAuthorization: {
+          authorizationUrl: string
+          expiresAt: string
+        }
+      }>({
+        mutation: PREPARE_GITHUB_AUTHORIZATION,
+        variables: {
+          input: { organizationId, installationId, state },
+        },
+        fetchPolicy: 'no-cache',
+      })
+
+      if (!valid()) return
+
+      const next = prepared.data?.prepareGitHubAuthorization
+      if (!next) throw new Error('Authorization unavailable')
+
+      const url = validateGitHubUrl(
+        next.authorizationUrl,
+        'authorize',
+      )
+
+      if (
+        url.searchParams.get('state') !== state ||
+        url.searchParams.get('redirect_uri') !==
+          window.location.origin + GITHUB_CALLBACK_PATH ||
+        url.searchParams.get('code_challenge_method') !== 'S256'
+      ) {
+        throw new Error('Invalid authorization redirect')
+      }
+
+      saveAttempt({
+        userId,
+        organizationId,
+        installationId,
+        state,
+        expiresAt: Math.min(
+          Date.parse(start.expiresAt),
+          Date.parse(next.expiresAt),
+        ),
       })
 
       window.location.assign(url.toString())
@@ -232,6 +313,15 @@ export default function GitHubConnectionsPanel({
           onClick={connect}
         >
           Connect GitHub
+        </button>
+
+        <button
+          type="button"
+          className={button}
+          disabled={busy || loading || Boolean(error)}
+          onClick={connectExisting}
+        >
+          Use existing installation
         </button>
       </div>
 
