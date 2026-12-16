@@ -1,3 +1,4 @@
+import { prefetchWorkspaceRoute } from '../lib/workspace-routes'
 import { readSearchTarget } from '../lib/search-target'
 import { getSessionVersion } from '../lib/auth-tokens'
 import GlobalSearch from '../components/LazyGlobalSearch'
@@ -200,7 +201,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <nav className="app-sidebar-nav" aria-label="Primary navigation">
       {navigation.map(group => <div className="app-nav-group" key={group.label}>
         {!isCollapsed && <p className="app-nav-heading">{group.label}</p>}
-        <ul>{group.items.map(item => { const Icon = item.icon; return <li key={item.to}><NavLink to={item.to} onClick={onNavigate} aria-label={isCollapsed ? item.label : undefined} title={isCollapsed ? item.label : undefined} className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}${isCollapsed ? ' is-collapsed' : ''}`}><Icon className="size-[18px] shrink-0" />{!isCollapsed && <span>{item.label}</span>}</NavLink></li> })}</ul>
+        <ul>{group.items.map(item => { const Icon = item.icon; return <li key={item.to}><NavLink to={item.to} onClick={onNavigate} onMouseEnter={() => prefetchWorkspaceRoute(item.to)} onFocus={() => prefetchWorkspaceRoute(item.to)} aria-label={isCollapsed ? item.label : undefined} title={isCollapsed ? item.label : undefined} className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}${isCollapsed ? ' is-collapsed' : ''}`}><Icon className="size-[18px] shrink-0" />{!isCollapsed && <span>{item.label}</span>}</NavLink></li> })}</ul>
       </div>)}
     </nav>
     <div className="app-sidebar-footer">{user && (
@@ -280,7 +281,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </svg>
       </button>
       <ThemeToggle theme={theme} onToggle={toggleTheme} className="app-theme-toggle" />
-      <NavLink to="/inbox" onClick={clearUpdate} aria-label={hasUpdate ? 'New notifications' : 'Notifications'} className="app-icon-button app-notifications" {...headerTouchFeedback}>
+      <NavLink to="/inbox" onClick={clearUpdate} onMouseEnter={() => prefetchWorkspaceRoute('/inbox')} onFocus={() => prefetchWorkspaceRoute('/inbox')} aria-label={hasUpdate ? 'New notifications' : 'Notifications'} className="app-icon-button app-notifications" {...headerTouchFeedback}>
         <BellIcon className="size-5" />
         {hasUpdate && <span className="app-notification-dot" aria-hidden="true" />}
       </NavLink>{user && (

@@ -1573,12 +1573,26 @@ export default function Tasks({
     skip: !canManageTasks || !selectedProjectId,
     fetchPolicy: searchTarget ? 'no-cache' : 'cache-and-network',
   })
-  const projectMemberIds = new Set(projectMembersData?.projectMembers.map((member) => member.userId) ?? [])
-  const eligibleAssignees = !projectMembersLoading && !projectMembersError
-    ? (membersData?.organizationMembers ?? []).filter((member) =>
-      projectMemberIds.has(member.user.id) &&
-      (currentRole === 'ADMIN' || member.role === 'EMPLOYEE'))
-    : []
+  const projectMemberIds = useMemo(
+    () => new Set(
+      projectMembersData?.projectMembers.map(member => member.userId) ?? []
+    ),
+    [projectMembersData?.projectMembers],
+  )
+  const eligibleAssignees = useMemo(
+    () => !projectMembersLoading && !projectMembersError
+      ? (membersData?.organizationMembers ?? []).filter(member =>
+        projectMemberIds.has(member.user.id) &&
+        (currentRole === 'ADMIN' || member.role === 'EMPLOYEE'))
+      : [],
+    [
+      projectMembersLoading,
+      projectMembersError,
+      membersData?.organizationMembers,
+      projectMemberIds,
+      currentRole,
+    ],
+  )
 
   const destinationReady = Boolean(
     focusedId &&
@@ -1665,27 +1679,6 @@ export default function Tasks({
     receivedPage.offset === offset
     ? receivedPage
     : undefined
-  const tasks = useMemo(
-    () => (page?.tasks ?? []).filter(task =>
-      task.organizationId === selectedOrganizationId &&
-      task.projectId === selectedProjectId
-    ),
-    [page, selectedOrganizationId, selectedProjectId],
-  )
-  const totalCount = page?.totalCount ?? 0
-  const hasNextPage = page?.hasNextPage ?? false
-  const pageNumber = Math.floor(offset / pageSize) + 1
-
-  const taskCounts = useMemo(
-    () => ({
-      TODO: tasks.filter((task) => task.status === 'TODO').length,
-      IN_PROGRESS: tasks.filter((task) => task.status === 'IN_PROGRESS').length,
-      IN_REVIEW: tasks.filter((task) => task.status === 'IN_REVIEW').length,
-      DONE: tasks.filter((task) => task.status === 'DONE').length,
-    }),
-    [tasks],
-  )
-
   const boardScope = JSON.stringify([
     user?.id,
     selectedOrganizationId,
@@ -1696,6 +1689,83 @@ export default function Tasks({
     offset,
     taskView,
   ])
+
+  const [confirmedStatus, setConfirmedStatus] = useState<{
+    scope: string
+    page: SearchTasksData['searchProjectTasks']
+    task: Task
+    previousUpdatedAt: Task['updatedAt']
+  } | null>(null)
+
+  const showConfirmedStatus = Boolean(
+    statusBusy &&
+    currentRole &&
+    !membersLoading &&
+    !membersError &&
+    !tasksError &&
+    confirmedStatus &&
+    confirmedStatus.scope === boardScope &&
+    confirmedStatus.page === page &&
+    (currentRole !== 'MANAGER' ||
+      (!projectMembersLoading && !projectMembersError &&
+        user && projectMemberIds.has(user.id)))
+  )
+
+  const tasks = useMemo(
+    () => (page?.tasks ?? [])
+      .filter(task =>
+        task.organizationId === selectedOrganizationId &&
+        task.projectId === selectedProjectId
+      )
+      .map(task => {
+        if (
+          !statusBusy ||
+          !currentRole ||
+          membersLoading ||
+          membersError ||
+          tasksError ||
+          !confirmedStatus ||
+          confirmedStatus.scope !== boardScope ||
+          confirmedStatus.page !== page ||
+          confirmedStatus.task.id !== task.id ||
+          confirmedStatus.previousUpdatedAt !== task.updatedAt
+        ) return task
+
+        return { ...task, ...confirmedStatus.task }
+      }),
+    [
+      page,
+      selectedOrganizationId,
+      selectedProjectId,
+      confirmedStatus,
+      boardScope,
+      statusBusy,
+      currentRole,
+      membersLoading,
+      membersError,
+      tasksError,
+    ],
+  )
+  const totalCount = page?.totalCount ?? 0
+  const hasNextPage = page?.hasNextPage ?? false
+  const pageNumber = Math.floor(offset / pageSize) + 1
+
+  const taskCounts = useMemo(() => {
+    const counts = {
+      TODO: 0,
+      IN_PROGRESS: 0,
+      IN_REVIEW: 0,
+      DONE: 0,
+    }
+
+    for (const task of tasks) {
+      counts[task.status] += 1
+    }
+
+    return counts
+  }, [tasks])
+
+
 
   useLayoutEffect(() => {
     statusEpoch.current += 1
@@ -1826,6 +1896,21 @@ export default function Tasks({
         throw new Error('Unable to confirm task status change.')
       }
 
+      if (
+        page &&
+        !searchTarget &&
+        !statusFilter &&
+        !priorityFilter &&
+        !debouncedSearch
+      ) {
+        setConfirmedStatus({
+          scope: boardScope,
+          page,
+          task: changed,
+          previousUpdatedAt: task.updatedAt,
+        })
+      }
+
       setNotice(`Task status updated to ${STATUS_LABELS[status]}.`)
 
       try {
@@ -1843,6 +1928,7 @@ export default function Tasks({
       }
     } finally {
       statusInFlight.current = false
+      setConfirmedStatus(null)
       setStatusBusy(false)
     }
   }
@@ -2215,7 +2301,9 @@ export default function Tasks({
                 Create a project or select another organization to start managing tasks.
               </p>
             </div>
-          ) : tasksLoading && (taskView === 'board' || !page) ? (
+          ) : tasksLoading && (
+            (taskView === 'board' && !showConfirmedStatus) || !page
+          ) ? (
             <div className="grid min-h-[300px] place-items-center rounded-3xl border border-white/[0.06] bg-[#0a0a0a]/50">
               <div className="text-center">
                 <div className="mx-auto size-8 animate-spin rounded-full border-2 border-zinc-800 border-t-teal-500" />
@@ -2228,7 +2316,11 @@ export default function Tasks({
             <div className="space-y-4">
               <KanbanBoard
                 key={boardScope}
-                tasks={tasksLoading || tasksError ? [] : tasks}
+                tasks={
+                  tasksError || (tasksLoading && !showConfirmedStatus)
+                    ? []
+                    : tasks
+                }
                 busy={statusBusy || statusState.loading || tasksLoading || Boolean(tasksError)}
                 canMove={canMoveTask}
                 onMove={(task, status) => {

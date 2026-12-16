@@ -43,6 +43,8 @@ function renderTasks(
   options: {
     move?: 'success' | 'blocked'
     paginated?: boolean
+    refreshDelay?: number
+    onRefresh?: () => void
   } = {},
 ) {
   const members = role === 'missing' ? [] : [
@@ -117,7 +119,10 @@ function renderTasks(
         query: SEARCH_PROJECT_TASKS,
         variables: boardVariables,
       },
-      result: {
+      delay: options.refreshDelay ?? 0,
+      result: () => {
+        options.onRefresh?.()
+        return {
         data: {
           searchProjectTasks: {
             tasks: [changedTask],
@@ -127,6 +132,7 @@ function renderTasks(
             offset: 0,
           },
         },
+        }
       },
     }] : []),
     ...(options.paginated ? [{
@@ -408,6 +414,40 @@ describe('Kanban mutations', () => {
     expect(within(screen.getByRole('region', {
       name: 'To do',
     })).queryByText('Plan launch')).not.toBeInTheDocument()
+  })
+
+  it('shows the confirmed task move before background reconciliation completes', async () => {
+    const onRefresh = vi.fn()
+
+    renderTasks('ADMIN', [task], {
+      move: 'success',
+      refreshDelay: 1500,
+      onRefresh,
+    })
+
+    await openBoard()
+
+    fireEvent.change(await screen.findByRole('combobox', {
+      name: 'Move Plan launch',
+    }), {
+      target: { value: 'IN_PROGRESS' },
+    })
+
+    await screen.findByText('Task status updated to In progress.')
+
+    expect(onRefresh).not.toHaveBeenCalled()
+
+    expect(within(screen.getByRole('region', {
+      name: 'In progress',
+    })).getByText('Plan launch')).toBeInTheDocument()
+
+    expect(within(screen.getByRole('region', {
+      name: 'To do',
+    })).queryByText('Plan launch')).not.toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(onRefresh).toHaveBeenCalledOnce()
+    }, { timeout: 3000 })
   })
 
   it('does not move a task when the backend rejects its dependencies', async () => {

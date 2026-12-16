@@ -1,3 +1,4 @@
+import { createNotificationRefreshQueue, settleNotificationRefreshBatch } from '../lib/notification-refresh-queue'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { apolloClient } from '../lib/apollo'
@@ -17,23 +18,32 @@ export function useNotificationStream() {
     let delay = 1000
     const sessionVersion = getSessionVersion()
 
+    const refreshQueue = createNotificationRefreshQueue(
+      () => settleNotificationRefreshBatch(apolloClient.refetchQueries({
+        include: 'active',
+        onQueryUpdated: query => {
+          if (
+            controller.signal.aborted ||
+            sessionVersion !== getSessionVersion()
+          ) return false
+
+          return query.queryName === 'MyNotifications'
+            || query.queryName === 'UnreadCount'
+        },
+      })),
+      () => !controller.signal.aborted &&
+        sessionVersion === getSessionVersion(),
+    )
+
     const connect = async () => {
       try {
         const result = await readNotificationStream(controller.signal, (kind) => {
-          if (controller.signal.aborted) return
+          if (
+            controller.signal.aborted ||
+            sessionVersion !== getSessionVersion()
+          ) return
           if (kind === 'changed') setHasUpdate(true)
-          // Refresh only notification queries that are currently active.
-          void Promise.resolve(apolloClient.refetchQueries({
-            include: 'active',
-            onQueryUpdated: (query) => {
-              if (controller.signal.aborted) return false
-
-              return query.queryName === 'MyNotifications'
-                || query.queryName === 'UnreadCount'
-            },
-          })).catch(() => {
-            // Individual queries retain their own error state.
-          })
+          refreshQueue.request()
         })
         if (controller.signal.aborted) return
         if (result === 'unauthorized') {
@@ -51,6 +61,7 @@ export function useNotificationStream() {
     }
     void connect()
     return () => {
+      refreshQueue.dispose()
       controller.abort()
       clearTimeout(reconnect)
     }
