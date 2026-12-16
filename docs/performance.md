@@ -129,3 +129,42 @@ Redis commands. The final configuration reduced that estimate by 38.8%.
   and SMTP integration suites.
 - Cold startup remains slow under constrained CPU.
 - Production capacity and availability are not established.
+
+## Large-Dataset GraphQL Benchmark — December 16, 2026
+
+### Environment
+
+- Isolated local Docker staging.
+- 14,500 synthetic tasks across 20 projects.
+- 200 checklist items, 200 activities, 100 notifications and 50 dependencies.
+- Eight GraphQL workloads, 30 measured requests per workload.
+- Request concurrency: 2.
+- Total measured requests: 240.
+- Failed measured requests: 0.
+
+### Results
+
+| Operation | p50 (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| Projects | 21.44 | 25.35 |
+| Task listing | 24.05 | 72.10 |
+| Filtered tasks | 25.20 | 32.19 |
+| Task details | 15.47 | 25.97 |
+| Dashboard | 25.98 | 37.19 |
+| Notification inbox | 22.56 | 28.50 |
+| Activity history | 18.32 | 28.25 |
+| Task dependencies | 19.19 | 21.11 |
+
+All eight workloads achieved p95 latency below 73 ms.
+All 240 measured requests completed without errors.
+
+### Limitations
+
+- Paced throughput ranged from 1.30 to 1.32 requests per second.
+- The benchmark intentionally respected API rate limits.
+- Results do not establish maximum throughput or production user capacity.
+- Measurements were collected on a memory-constrained local host.
+- Exact correspondence between the running staging images and the latest
+  repository revision was not independently established.
+- The existing email verification helper was used to recover the synthetic
+  benchmark account without bypassing authentication.

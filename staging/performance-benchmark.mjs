@@ -1,3 +1,4 @@
+import { verifyQaEmail } from './verify-qa-email.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
@@ -130,6 +131,11 @@ if (mode === 'seed') {
         organizationName: `Performance QA ${randomUUID()}`,
       },
     },
+  );
+  await verifyQaEmail(
+    email,
+    password,
+    (query, variables) => graphql(query, variables),
   );
   const login = await graphql(
     'mutation($input:LoginInput!){login(input:$input){accessToken}}',
