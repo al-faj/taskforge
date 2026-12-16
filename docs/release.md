@@ -85,7 +85,7 @@ until the corresponding backend is verified.
   configuration](ai-planner-n8n-production.md) for the private verifier,
   endpoint allowlists, signing secrets and provider credentials.
 - **Automation** uses `WORKFLOW_AUTOMATION_ENABLED` and `VITE_WORKFLOW_AUTOMATION_ENABLED`.
-  Leave `DISCUSSION_ATTACHMENTS_ENABLED` off. Attachments are development-only.
+  Leave `DISCUSSION_ATTACHMENTS_ENABLED` off. See the [attachment deployment and acceptance guide](discussion-attachments-deployment.md).
 
 ## Release checklist
 

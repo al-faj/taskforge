@@ -94,7 +94,19 @@ export class DiscussionAttachmentController {
     const { metadata, scope } = uploadMetadata(request.headers['x-attachment-metadata'], organizationId, projectId, size);
     if (this.uploads.size >= MAX_ACTIVE || this.uploads.has(session.userId)) { response.status(429).end(); return; }
     this.uploads.add(session.userId);
+    let lease: { release: () => Promise<void> } | null = null;
     try {
+      try {
+        lease = await services.admission.acquire('upload', session.userId);
+      } catch {
+        response.status(503).end();
+        return;
+      }
+      if (!lease) {
+        response.status(429).end();
+        return;
+      }
+      if (request.aborted || response.destroyed) return;
       const status = await this.readBody(request, response);
       if (request.aborted || response.destroyed) return;
       if (status !== 200) { response.status(status).end(); return; }
@@ -102,7 +114,15 @@ export class DiscussionAttachmentController {
       if (typeof body === 'string' || Array.isArray(body) || !Buffer.isBuffer(body) || body.byteLength !== size) { response.status(400).end(); return; }
       const result = await services.stage.stage(session, scope, metadata.fileName, metadata.contentType, body);
       if (!response.destroyed) response.status(201).json(result);
-    } finally { this.uploads.delete(session.userId); }
+    } finally {
+      try {
+        await lease?.release();
+      } catch {
+        // The unique reservation expires automatically.
+      } finally {
+        this.uploads.delete(session.userId);
+      }
+    }
   }
 
   @Get('metadata')
@@ -126,7 +146,19 @@ export class DiscussionAttachmentController {
     if (!ID.test(organizationId) || !ID.test(projectId) || !validAttachmentIds([id])) { response.status(404).end(); return; }
     if (this.downloads.size >= MAX_ACTIVE || this.downloads.has(session.userId)) { response.status(429).end(); return; }
     this.downloads.add(session.userId);
+    let lease: { release: () => Promise<void> } | null = null;
     try {
+      try {
+        lease = await services.admission.acquire('download', session.userId);
+      } catch {
+        response.status(503).end();
+        return;
+      }
+      if (!lease) {
+        response.status(429).end();
+        return;
+      }
+      if (request.aborted || response.destroyed) return;
       const result = await services.reader.read(session, organizationId, projectId, id);
       if (response.destroyed) return;
       if (!validateAttachmentMetadata(result.fileName, result.contentType, result.sizeBytes) || result.bytes.length !== result.sizeBytes) { response.status(503).end(); return; }
@@ -140,6 +172,14 @@ export class DiscussionAttachmentController {
         response.once('finish', finish); response.once('close', finish);
         response.status(200).end(result.bytes);
       });
-    } finally { this.downloads.delete(session.userId); }
+    } finally {
+      try {
+        await lease?.release();
+      } catch {
+        // The unique reservation expires automatically.
+      } finally {
+        this.downloads.delete(session.userId);
+      }
+    }
   }
 }
