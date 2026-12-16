@@ -83,6 +83,47 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('Existing GitHub installation', () => {
+  it('does not authorize when installation selection is cancelled', () => {
+    vi.spyOn(window, 'prompt').mockReturnValue(null)
+    setup()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use existing installation' }),
+    )
+    expect(mocks.mutate).not.toHaveBeenCalled()
+  })
+
+  it.each(['0', '-123', 'abc', '123abc', '01'])(
+    'rejects invalid installation ID: %s',
+    async (installationId) => {
+      vi.spyOn(window, 'prompt').mockReturnValue(installationId)
+      setup()
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use existing installation' }),
+      )
+      expect(await screen.findByRole('alert')).toBeTruthy()
+      expect(mocks.mutate).not.toHaveBeenCalled()
+    },
+  )
+
+  it('initiates authorization for an existing installation', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('123456')
+    setup()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use existing installation' }),
+    )
+    await waitFor(() => {
+      expect(mocks.mutate).toHaveBeenCalledTimes(1)
+    })
+    expect(mocks.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: { organizationId: props.organizationId },
+        fetchPolicy: 'no-cache',
+      }),
+    )
+  })
+})
+
 describe('GitHub repository management', () => {
   it('links repositories using the current project scope', async () => {
     setup()
