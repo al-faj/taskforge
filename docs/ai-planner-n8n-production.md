@@ -174,3 +174,25 @@ quotas, reuse nonces, roll back migrations, or restore the n8n database without
 also reconciling possible provider side effects. Re-enable only after the
 worker, verifier, TLS allowlists, workflow version, and credentials have been
 revalidated.
+
+### Final quota-compliant lifecycle verification
+
+On December 16, 2026, the corrected isolated production-mode
+lifecycle verifier passed all checks:
+
+- Mandatory privacy acknowledgement.
+- Request replay and conflict protection.
+- Live GENERATE, ADD and IMPROVE on the same draft.
+- Immutable draft versions 2, 3 and 4.
+- User and organization quota settlement.
+- Fourth request rejection without an additional reservation.
+- Unchanged draft version after quota rejection.
+- Approval replay and task creation/readback.
+- Cross-tenant access denial.
+
+REGENERATE passed independent live provider verification.
+
+The verifier respects the existing three-request user daily
+limit. No application quota or security policy was weakened.
+
+Remote production deployment remains pending.

@@ -227,10 +227,6 @@ async function verifyLifecycle() {
       "IMPROVE",
       "Improve existing task descriptions and acceptance checklists without expanding project scope.",
     ],
-    [
-      "REGENERATE",
-      "Regenerate a concise plan for the same fictional e-commerce demo requirements.",
-    ],
   ];
 
   for (const [action, instruction] of operations) {
@@ -297,11 +293,43 @@ async function verifyLifecycle() {
     assert.ok(row.limit > 0);
     assert.equal(row.inFlight, 0);
     assert.equal(row.reservedRequests, 0);
-    assert.equal(row.usedRequests, prior.usedRequests + 4);
+    assert.equal(row.usedRequests, prior.usedRequests + operations.length);
     assert.ok(row.inputTokens > prior.inputTokens);
     assert.ok(row.outputTokens > prior.outputTokens);
   }
   console.log("PASS live user/organization quota accounting");
+
+
+  const userQuota = after.find(row => row.scope === "USER");
+  assert.ok(userQuota);
+  assert.equal(userQuota.limit, 3);
+  assert.equal(userQuota.usedRequests, userQuota.limit);
+  assert.equal(userQuota.reservedRequests, 0);
+
+  await assert.rejects(
+    gql(requestMutation, {
+      input: {
+        organizationId: primary.organizationId,
+        draftId,
+        expectedVersion: version,
+        action: "REGENERATE",
+        instruction: "Regenerate the existing fictional project plan.",
+        privacyAcknowledged: true,
+        idempotencyKey: randomUUID(),
+      },
+    }),
+    /GraphQL request failed: CONFLICT/,
+  );
+
+  assert.deepEqual(
+    await usage(primary.organizationId, projectId),
+    after,
+  );
+
+  const unchangedDraft = await getDraft(primary.organizationId, draftId);
+  assert.equal(unchangedDraft.currentVersion, version);
+
+  console.log("PASS daily quota enforcement without additional reservation");
 
   const approvalKey = randomUUID();
   const approvalInput = {
