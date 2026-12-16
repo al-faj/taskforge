@@ -105,7 +105,7 @@ export default function GitHubConnectionsPanel({
 
     if (!installationId) return
 
-    if (!/^[1-9]\\d{0,19}$/.test(installationId)) {
+    if (!/^[1-9]\d{0,19}$/.test(installationId)) {
       setFailed(true)
       return
     }
