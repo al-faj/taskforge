@@ -1,3 +1,4 @@
+import { loadDashboard, loadProjects, loadTasks, loadMembers, loadDiscussions, loadInbox, loadAccountSettings, loadDiscussionInboxAlerts } from './lib/workspace-routes'
 import { SessionRecoveryPanel } from './components/SessionRecoveryPanel'
 import { readSearchTarget } from './lib/search-target'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +8,7 @@ import {
   BrowserRouter,
   Link,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
@@ -14,12 +16,12 @@ import {
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import { apolloClient } from './lib/apollo'
-import AppLayout from './layouts/AppLayout'
 import { Logo } from './components/Logo'
 
-const Tasks = lazy(() => import('./pages/Tasks'))
+const AppLayout = lazy(() => import('./layouts/AppLayout'))
+const Tasks = lazy(loadTasks)
 const Home = lazy(() => import('./pages/Home'))
-const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Dashboard = lazy(loadDashboard)
 const Login = lazy(() => import('./pages/Login'))
 const ForgotPassword = lazy(() =>
   import('./pages/PasswordRecovery').then(module => ({
@@ -32,15 +34,15 @@ const ResetPassword = lazy(() =>
   })),
 )
 const Register = lazy(() => import('./pages/Register'))
-const Projects = lazy(() => import('./pages/Projects'))
+const Projects = lazy(loadProjects)
 const AiPlanner = lazy(() => import('./pages/AiPlanner'))
-const Members = lazy(() => import('./pages/Members'))
-const AccountSettings = lazy(() => import('./pages/AccountSettings'))
+const Members = lazy(loadMembers)
+const AccountSettings = lazy(loadAccountSettings)
 const EmailVerification = lazy(() => import('./pages/EmailVerification'))
 const AcceptInvitation = lazy(() => import('./pages/AcceptInvitation'))
-const DiscussionInboxAlerts = lazy(() => import('./features/discussions/DiscussionInboxAlerts'))
-const Inbox = lazy(() => import('./pages/Inbox'))
-const Discussions = lazy(() => import('./pages/Discussions'))
+const DiscussionInboxAlerts = lazy(loadDiscussionInboxAlerts)
+const Inbox = lazy(loadInbox)
+const Discussions = lazy(loadDiscussions)
 const GitHubCallback = lazy(() => import('./features/github/GitHubCallback'))
 
 function PageLoader() {
@@ -60,6 +62,24 @@ function PageLoader() {
         </p>
       </div>
     </main>
+  )
+}
+
+function WorkspacePageLoader() {
+  return (
+    <div
+      className="grid min-h-[240px] place-items-center text-[var(--app-muted)]"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className="size-7 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        <span className="text-sm">Loading workspace…</span>
+      </div>
+    </div>
   )
 }
 
@@ -211,21 +231,29 @@ function AppRoutes() {
         />
 
         <Route
-          path="/dashboard"
           element={
             <ProtectedRoute>
               <AppLayout>
-                <Dashboard />
+                <Suspense fallback={<WorkspacePageLoader />}>
+                  <Outlet />
+                </Suspense>
               </AppLayout>
             </ProtectedRoute>
+          }
+        >
+          <Route
+          path="/dashboard"
+          element={
+            <>
+                <Dashboard />
+              </>
           }
         />
 
         <Route
           path="/inbox"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 {/* TF_INBOX_SPLIT_VIEW_50_50_V1 */}
                 <div className="tf-inbox-dual">
                   {/* TF_INBOX_PREMIUM_LEFT_V2 */}
@@ -236,88 +264,77 @@ function AppRoutes() {
                     <DiscussionInboxAlerts />
                   </div>
                 </div>
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/discussions"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 <Discussions />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/projects"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 {target?.kind === 'projects' && selectionNotice()}
                 <Projects
                   key={target?.kind === 'projects' ? location.key : 'default'}
                   searchTarget={target?.kind === 'projects' ? target : undefined}
                 />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/projects/:organizationId/:projectId/ai-planner"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 <AiPlanner />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/tasks"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 {target?.kind === 'tasks' && selectionNotice()}
                 <Tasks
                   key={target?.kind === 'tasks' ? location.key : 'default'}
                   searchTarget={target?.kind === 'tasks' ? target : undefined}
                 />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/members"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 {target?.kind === 'members' && selectionNotice()}
                 <Members
                   key={target?.kind === 'members' ? location.key : 'default'}
                   searchTarget={target?.kind === 'members' ? target : undefined}
                 />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
 
         <Route
           path="/settings"
           element={
-            <ProtectedRoute>
-              <AppLayout>
+            <>
                 <AccountSettings />
-              </AppLayout>
-            </ProtectedRoute>
+              </>
           }
         />
+
+        </Route>
 
         <Route path="/github/callback" element={<GitHubCallback />} />
 
