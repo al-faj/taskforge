@@ -1,9 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { withStartupTimeout } from '../common/startup-timeout.js';
+import { connectDatabaseAtStartup } from './database-startup.js';
 import { withDatabasePoolLimits } from '../config/runtime-tuning.js';
-
-const DATABASE_STARTUP_TIMEOUT_MS = 10_000;
 
 @Injectable()
 export class PrismaService
@@ -20,11 +18,7 @@ export class PrismaService
   }
 
   async onModuleInit() {
-    await withStartupTimeout(
-      'PostgreSQL connection',
-      this.$connect(),
-      DATABASE_STARTUP_TIMEOUT_MS,
-    );
+    await connectDatabaseAtStartup(() => this.$connect());
   }
 
   async onModuleDestroy() {
