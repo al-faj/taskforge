@@ -849,7 +849,11 @@ export class GitHubIntegrationService {
               },
             });
           },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          {
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            maxWait: 5_000,
+            timeout: 15_000,
+          },
         );
         return this.connectionView(row);
       } catch (error) {
