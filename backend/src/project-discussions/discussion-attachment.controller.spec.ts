@@ -19,6 +19,8 @@ const stage = vi.fn();
 const read = vi.fn();
 const list = vi.fn();
 const requireEnabled = vi.fn();
+const acquire = vi.fn();
+const release = vi.fn();
 const metadata = (value: unknown = { fileName: 'notes.txt', contentType: 'text/plain', kind: 'GENERAL' }) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 describe('discussion attachment HTTP transport', () => {
@@ -36,7 +38,14 @@ describe('discussion attachment HTTP transport', () => {
   });
   beforeEach(() => {
     vi.resetAllMocks();
-    requireEnabled.mockReturnValue({ stage: { stage }, reader: { read }, metadata: { list } });
+    acquire.mockResolvedValue({ release });
+    release.mockResolvedValue(undefined);
+    requireEnabled.mockReturnValue({
+      stage: { stage },
+      reader: { read },
+      metadata: { list },
+      admission: { acquire },
+    });
     prisma.user.findUnique.mockResolvedValue({ authVersion: 4 });
     stage.mockResolvedValue({ id: FILE, fileName: 'notes.txt', contentType: 'text/plain', sizeBytes: 5, expiresAt: new Date() });
     read.mockResolvedValue({ fileName: 'notes.txt', contentType: 'text/plain', sizeBytes: 5, bytes: Buffer.from('notes') });
@@ -44,6 +53,43 @@ describe('discussion attachment HTTP transport', () => {
   afterAll(async () => { await app.close(); });
   const post = () => request(app.getHttpServer()).post(URL).set('Authorization', `Bearer ${token}`).set('Content-Type', 'application/octet-stream');
   const get = () => request(app.getHttpServer()).get(`${URL}/${FILE}`).set('Authorization', `Bearer ${token}`);
+
+  it('rejects uploads when distributed capacity is exhausted', async () => {
+    acquire.mockResolvedValue(null);
+    await post().set('x-attachment-metadata', metadata())
+      .send(Buffer.from('notes')).expect(429);
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when upload admission is unavailable', async () => {
+    acquire.mockRejectedValue(new Error('Redis unavailable'));
+    await post().set('x-attachment-metadata', metadata())
+      .send(Buffer.from('notes')).expect(503);
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('rejects downloads when distributed capacity is exhausted', async () => {
+    acquire.mockResolvedValue(null);
+    await get().expect(429);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when download admission is unavailable', async () => {
+    acquire.mockRejectedValue(new Error('Redis unavailable'));
+    await get().expect(503);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('releases upload admission after completion', async () => {
+    await post().set('x-attachment-metadata', metadata())
+      .send(Buffer.from('notes')).expect(201);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases download admission after completion', async () => {
+    await get().expect(200);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
 
   it('returns 404 when disabled without contacting storage or auth', async () => {
     requireEnabled.mockImplementation(() => { throw new NotFoundException('Attachment not found'); });

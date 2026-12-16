@@ -1,3 +1,7 @@
+import { Redis } from 'ioredis';
+import { createRedisConfig } from '../config/redis.config.js';
+import { withStartupTimeout } from '../common/startup-timeout.js';
+import { DiscussionAttachmentAdmission } from './discussion-attachment-admission.js';
 import { Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -11,11 +15,12 @@ import { scanDiscussionAttachment } from './discussion-attachment-scanner.js';
 import { DiscussionAttachmentMetadataReader } from './discussion-attachment-metadata.js';
 import { DiscussionAttachmentCleanup } from './discussion-attachment-cleanup.js';
 
-export type AttachmentHttpServices = { stage: DiscussionAttachmentStage; reader: DiscussionAttachmentReader; metadata: DiscussionAttachmentMetadataReader };
+export type AttachmentHttpServices = { stage: DiscussionAttachmentStage; reader: DiscussionAttachmentReader; metadata: DiscussionAttachmentMetadataReader; admission: DiscussionAttachmentAdmission };
 
 @Injectable()
 export class DiscussionAttachmentHttpRuntime implements OnModuleDestroy, OnModuleInit {
   private client?: S3Client;
+  private redis?: Redis;
   private services?: AttachmentHttpServices;
   private cleanup?: DiscussionAttachmentCleanup;
   private timer?: ReturnType<typeof setInterval>;
@@ -43,11 +48,26 @@ export class DiscussionAttachmentHttpRuntime implements OnModuleDestroy, OnModul
       if (url.username || url.password || url.search || url.hash || url.pathname !== '/' ||
           (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1'))) throw invalid();
     }
+    this.redis = new Redis({
+      ...createRedisConfig(config),
+      lazyConnect: true,
+      connectTimeout: 1000,
+      commandTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      enableOfflineQueue: false,
+      // The server may already have applied an admission command whose reply was lost.
+      autoResendUnfulfilledCommands: false,
+      retryStrategy: times => Math.min(times * 500, 2000),
+    });
+    // Do not log connection credentials or raw provider errors.
+    this.redis.on('error', () => undefined);
+
     this.client = new S3Client({ region, ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
       credentials: { accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}) }, maxAttempts: 1 });
     const storage = new DiscussionAttachmentStorage(this.client, bucket);
     this.services = { stage: new DiscussionAttachmentStage(prisma, storage, bytes => scanDiscussionAttachment(bytes, socketPath)),
-      reader: new DiscussionAttachmentReader(prisma, storage), metadata: new DiscussionAttachmentMetadataReader(prisma) };
+      reader: new DiscussionAttachmentReader(prisma, storage), metadata: new DiscussionAttachmentMetadataReader(prisma),
+      admission: new DiscussionAttachmentAdmission(this.redis) };
     this.cleanup = new DiscussionAttachmentCleanup(prisma, storage);
   }
 
@@ -56,7 +76,18 @@ export class DiscussionAttachmentHttpRuntime implements OnModuleDestroy, OnModul
     return this.services;
   }
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
+    if (this.redis) {
+      try {
+        await withStartupTimeout(
+          'Attachment admission Redis',
+          this.redis.connect(),
+          5000,
+        );
+      } catch {
+        // Admission requests fail closed while Redis is unavailable.
+      }
+    }
     const cleanup = this.cleanup;
     if (!cleanup) return;
     this.timer = setInterval(() => {
@@ -70,6 +101,7 @@ export class DiscussionAttachmentHttpRuntime implements OnModuleDestroy, OnModul
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     await this.cleanupRun;
+    this.redis?.disconnect();
     this.client?.destroy();
   }
 }

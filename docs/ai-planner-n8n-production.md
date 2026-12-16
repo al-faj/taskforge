@@ -138,6 +138,28 @@ Real Gemini credentials are required only for the final provider smoke test. If
 they are unavailable, leave the workflow inactive and the production gate off;
 the release remains blocked rather than substituting the mock provider.
 
+### 16 December 2026 isolated verification
+
+The latest failed `GENERATE` had a dispatch ledger entry and completed about
+five seconds after dispatch. The corresponding n8n log recorded upstream
+HTTP 503 (`UNAVAILABLE`). The production-mode QA replay passed consent,
+idempotent replay, conflict protection and live `GENERATE`. The subsequent
+`ADD` was dispatched once, settled its reservation and returned another
+upstream HTTP 503. The lifecycle verifier stopped at that failure. The
+retained n8n execution-data count after the failed runs was zero.
+
+The independent refinement check then passed live `IMPROVE` and `REGENERATE`,
+followed by a single `ADD` request on a separate seeded draft. The addition
+preserved both existing tasks and their dependency. The checks verified
+immutable draft versions, user and organization quota settlement, approval
+replay, task readback and cross-tenant denial. The worker also verified the
+internal n8n TLS hostname, health endpoint and nine UI assets. The verifier,
+n8n and the runner each had zero published host ports.
+
+All four actions passed individually in the isolated environment. The full
+single-draft lifecycle and a production rollout still require verification.
+Keep the existing retry policy and production gate.
+
 ## Rollback
 
 First set `AI_N8N_PRODUCTION_ENABLED=false` (or
